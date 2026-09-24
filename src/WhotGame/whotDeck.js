@@ -1,0 +1,385 @@
+const ACTION_VALUES = {
+    1: 'HOLD ON',
+    2: 'PICK TWO',
+    5: 'PICK THREE',
+    8: 'SUSPENSION',
+    14: 'GENERAL MARKET',
+    20: 'WHOT',
+};
+/** Exact 54-card Whot deck composition */
+export function createDeck() {
+    const cards = [];
+    let idCounter = 1;
+    // Circles (11 cards)
+    const circlesRanks = [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14];
+    for (const val of circlesRanks) {
+        cards.push({
+            id: `c-${val}-${idCounter++}`,
+            suit: 'circles',
+            value: val,
+            label: ACTION_VALUES[val] || `${val}`,
+            isAction: val === 1 || val === 2 || val === 5 || val === 8 || val === 14,
+            isWild: false,
+        });
+    }
+    // Triangles (11 cards)
+    const trianglesRanks = [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14];
+    for (const val of trianglesRanks) {
+        cards.push({
+            id: `t-${val}-${idCounter++}`,
+            suit: 'triangles',
+            value: val,
+            label: ACTION_VALUES[val] || `${val}`,
+            isAction: val === 1 || val === 2 || val === 5 || val === 8 || val === 14,
+            isWild: false,
+        });
+    }
+    // Crosses (10 cards)
+    const crossesRanks = [1, 2, 3, 5, 7, 8, 10, 11, 12, 14];
+    for (const val of crossesRanks) {
+        cards.push({
+            id: `x-${val}-${idCounter++}`,
+            suit: 'crosses',
+            value: val,
+            label: ACTION_VALUES[val] || `${val}`,
+            isAction: val === 1 || val === 2 || val === 5 || val === 8 || val === 14,
+            isWild: false,
+        });
+    }
+    // Squares (10 cards)
+    const squaresRanks = [1, 2, 3, 5, 7, 8, 10, 11, 12, 14];
+    for (const val of squaresRanks) {
+        cards.push({
+            id: `s-${val}-${idCounter++}`,
+            suit: 'squares',
+            value: val,
+            label: ACTION_VALUES[val] || `${val}`,
+            isAction: val === 1 || val === 2 || val === 5 || val === 8 || val === 14,
+            isWild: false,
+        });
+    }
+    // Stars (7 cards)
+    const starsRanks = [1, 2, 3, 4, 5, 7, 8];
+    for (const val of starsRanks) {
+        cards.push({
+            id: `st-${val}-${idCounter++}`,
+            suit: 'stars',
+            value: val,
+            label: ACTION_VALUES[val] || `${val}`,
+            isAction: val === 1 || val === 2 || val === 5 || val === 8 || val === 14,
+            isWild: false,
+        });
+    }
+    // 5 Whot (20) Wild cards
+    for (let i = 1; i <= 5; i++) {
+        cards.push({
+            id: `w-20-${idCounter++}`,
+            suit: 'whot',
+            value: 20,
+            label: 'WHOT',
+            isAction: true,
+            isWild: true,
+        });
+    }
+    return cards;
+}
+/** Cryptographically secure unpredictable Fisher-Yates shuffle */
+export function shuffleDeck(cards) {
+    const arr = [...cards];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const buffer = new Uint32Array(1);
+        crypto.getRandomValues(buffer);
+        const j = Number(BigInt(buffer[0]) % BigInt(i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+/** Check if card is a valid legal play according to Whot rules */
+export function isValidPlay(card, topDiscard, activeSuit, pendingPenalty, penaltyType = null) {
+    if (!topDiscard)
+        return true;
+    // If there is an active stacked penalty (e.g. from 2 or 5)
+    if (pendingPenalty > 0 && penaltyType) {
+        if (penaltyType === 'two' && card.value === 2)
+            return true;
+        if (penaltyType === 'three' && card.value === 5)
+            return true;
+        return false;
+    }
+    // Wild 20 is always playable when not blocked by penalty
+    if (card.isWild || card.value === 20)
+        return true;
+    // If a wild suit was picked, card must match that suit or have same number
+    if (activeSuit && activeSuit !== 'whot') {
+        return card.suit === activeSuit || card.value === topDiscard.value;
+    }
+    // Normal matching: suit or value
+    return card.suit === topDiscard.suit || card.value === topDiscard.value;
+}
+/** Alias for backward compatibility */
+export const isCardPlayable = isValidPlay;
+/** Check if any card in hand is playable */
+export function hasPlayableCard(hand, topDiscard, activeSuit, pendingPenalty, penaltyType) {
+    return hand.some((c) => isValidPlay(c, topDiscard, activeSuit, pendingPenalty, penaltyType));
+}
+/** Initialize a fresh game */
+export function initGame(mode = 'standard', botTiers = {
+    Kofi: 'chill',
+    Amaka: 'sharp',
+    Tunde: 'ruthless',
+}) {
+    let deck = shuffleDeck(createDeck());
+    const playerNames = ['You', 'Kofi', 'Amaka', 'Tunde'];
+    const players = playerNames.map((name, idx) => ({
+        id: `player-${idx}`,
+        name,
+        isHuman: idx === 0,
+        hand: [],
+        calledLastCard: false,
+        botTier: idx === 0 ? 'chill' : botTiers[name] || 'chill',
+    }));
+    // Deal 6 cards to each player
+    for (let round = 0; round < 6; round++) {
+        for (const player of players) {
+            if (deck.length > 0) {
+                player.hand.push(deck.pop());
+            }
+        }
+    }
+    // Flip top card for discard pile (avoid wild 20 or re-pick if 20)
+    let firstDiscard = deck.pop();
+    while (firstDiscard.isWild && deck.length > 0) {
+        deck.unshift(firstDiscard);
+        deck = shuffleDeck(deck);
+        firstDiscard = deck.pop();
+    }
+    const discardPile = [firstDiscard];
+    const state = {
+        mode,
+        deck,
+        discardPile,
+        players,
+        currentTurnIndex: 0,
+        activeSuit: null,
+        pendingPenalty: 0,
+        penaltyType: null,
+        hasDrawnThisTurn: false,
+        status: 'playing',
+        winner: null,
+        turnLog: [`Game started (${mode.toUpperCase()} MODE). First card is ${firstDiscard.value} of ${firstDiscard.suit.toUpperCase()}.`],
+        awaitingSuitPickPlayerIndex: null,
+        pendingPlay: null,
+        bannerMessage: null,
+    };
+    // If first discard is an action card, apply initial effect
+    applyInitialCardEffect(state, firstDiscard);
+    return state;
+}
+/** Apply initial discard card effect on start */
+function applyInitialCardEffect(state, card) {
+    if (card.value === 2) {
+        state.pendingPenalty = 2;
+        state.penaltyType = 'two';
+        state.turnLog.push(`Start card is PICK TWO! Player ${state.players[0].name} must play 2 or draw 2.`);
+    }
+    else if (card.value === 5) {
+        state.pendingPenalty = 3;
+        state.penaltyType = 'three';
+        state.turnLog.push(`Start card is PICK THREE! Player ${state.players[0].name} must play 5 or draw 3.`);
+    }
+    else if (card.value === 8) {
+        const skipCount = card.suit === 'stars' ? 2 : 1;
+        state.currentTurnIndex = (state.currentTurnIndex + skipCount) % state.players.length;
+        state.turnLog.push(`Start card is SUSPENSION! Turn moved to ${state.players[state.currentTurnIndex].name}.`);
+    }
+    else if (card.value === 14) {
+        drawGeneralMarket(state, -1);
+        state.turnLog.push(`Start card is GENERAL MARKET! All players drew 1 card.`);
+    }
+}
+/** Reshuffle discards into deck if stock empty with crypto shuffle */
+export function ensureDeckHasCards(state, countNeeded = 1) {
+    if (state.deck.length >= countNeeded)
+        return;
+    if (state.discardPile.length <= 1)
+        return;
+    const top = state.discardPile.pop();
+    const toReshuffle = shuffleDeck(state.discardPile);
+    state.deck = [...toReshuffle, ...state.deck];
+    state.discardPile = [top];
+    state.turnLog.push('Deck replenished & crypto-shuffled from discard pile.');
+}
+/** General Market: all players except excludedIndex draw 1 card */
+export function drawGeneralMarket(state, excludedPlayerIndex) {
+    for (let i = 0; i < state.players.length; i++) {
+        if (i !== excludedPlayerIndex) {
+            ensureDeckHasCards(state, 1);
+            if (state.deck.length > 0) {
+                state.players[i].hand.push(state.deck.pop());
+                if (state.players[i].hand.length > 1) {
+                    state.players[i].calledLastCard = false;
+                }
+            }
+        }
+    }
+}
+/** Apply penalty for illegal play in Brutality mode */
+export function applyPickupPenalty(state, offenderIndex, illegalCard, previousTopDiscard) {
+    const offender = state.players[offenderIndex];
+    // Return illegal card to offender
+    offender.hand.push(illegalCard);
+    // Offender picks up entire discard pile
+    const pickedUpCount = state.discardPile.length;
+    offender.hand.push(...state.discardPile);
+    state.discardPile = [];
+    // If previous top card existed, restore it as discard pile, or draw one from deck
+    if (previousTopDiscard) {
+        state.discardPile.push(previousTopDiscard);
+    }
+    else {
+        ensureDeckHasCards(state, 1);
+        if (state.deck.length > 0) {
+            state.discardPile.push(state.deck.pop());
+        }
+    }
+    offender.calledLastCard = false;
+    return pickedUpCount + 1;
+}
+/** Resolve challenge outcome in Brutality mode */
+export function resolveChallenge(state, challengerIndex) {
+    if (!state.pendingPlay) {
+        return { wasIllegal: false, message: 'No pending play to challenge.' };
+    }
+    const { playerIndex: offenderIndex, card, wasLegal, previousTopDiscard } = state.pendingPlay;
+    const offender = state.players[offenderIndex];
+    const challenger = state.players[challengerIndex];
+    if (!wasLegal) {
+        // Illegal play detected!
+        const pickedCount = applyPickupPenalty(state, offenderIndex, card, previousTopDiscard);
+        const text = `ILLEGAL PLAY — ${offender.name} picked up ${pickedCount} cards!`;
+        state.bannerMessage = { text, type: 'penalty' };
+        state.turnLog.push(`Challenge Succeeded: ${text}`);
+        // Turn passes to player after offender
+        state.currentTurnIndex = (offenderIndex + 1) % state.players.length;
+        state.pendingPlay = null;
+        state.status = 'playing';
+        return { wasIllegal: true, message: text };
+    }
+    else {
+        // False challenge penalty: challenger draws 2 cards
+        ensureDeckHasCards(state, 2);
+        const drew = [];
+        for (let i = 0; i < 2; i++) {
+            if (state.deck.length > 0)
+                drew.push(state.deck.pop());
+        }
+        challenger.hand.push(...drew);
+        challenger.calledLastCard = false;
+        const text = `FALSE CHALLENGE — ${challenger.name} drew 2 cards penalty!`;
+        state.bannerMessage = { text, type: 'info' };
+        state.turnLog.push(`Failed Challenge: ${text}`);
+        return { wasIllegal: false, message: text };
+    }
+}
+/** AI card selection based on bot difficulty tiers */
+export function selectBotCard(bot, topDiscard, activeSuit, pendingPenalty, penaltyType, allPlayers) {
+    // Find all legal plays
+    const legalCards = bot.hand.filter((c) => isValidPlay(c, topDiscard, activeSuit, pendingPenalty, penaltyType));
+    if (legalCards.length === 0) {
+        return { card: null, namedSuit: null };
+    }
+    const opponentLowOnCards = allPlayers.some((p) => p.id !== bot.id && p.hand.length <= 2);
+    let chosenCard = legalCards[0];
+    if (bot.botTier === 'chill') {
+        // Chill: Pick random valid card
+        const buffer = new Uint32Array(1);
+        crypto.getRandomValues(buffer);
+        const idx = Number(BigInt(buffer[0]) % BigInt(legalCards.length));
+        chosenCard = legalCards[idx];
+    }
+    else if (bot.botTier === 'sharp') {
+        // Sharp:
+        // 1. If someone low on cards, play 2s or 5s
+        const attackCard = legalCards.find((c) => c.value === 2 || c.value === 5);
+        if (opponentLowOnCards && attackCard) {
+            chosenCard = attackCard;
+        }
+        else {
+            // Prefer highest-value non-wild/action first, hold 20 & 1 until needed
+            const nonWilds = legalCards.filter((c) => !c.isWild && c.value !== 1);
+            if (nonWilds.length > 0) {
+                nonWilds.sort((a, b) => b.value - a.value);
+                chosenCard = nonWilds[0];
+            }
+            else {
+                chosenCard = legalCards[0];
+            }
+        }
+    }
+    else if (bot.botTier === 'ruthless') {
+        // Ruthless:
+        // If bot has <= 2 cards, use Suspension (8) or Hold On (1) or Wild (20) to close game
+        const winningAction = legalCards.find((c) => c.value === 8 || c.value === 1 || c.isWild);
+        if (bot.hand.length <= 2 && winningAction) {
+            chosenCard = winningAction;
+        }
+        else if (opponentLowOnCards) {
+            // Ambush with 2s, 5s, or General Market (14)
+            const ambush = legalCards.find((c) => c.value === 2 || c.value === 5 || c.value === 14);
+            if (ambush) {
+                chosenCard = ambush;
+            }
+            else {
+                legalCards.sort((a, b) => b.value - a.value);
+                chosenCard = legalCards[0];
+            }
+        }
+        else {
+            // Normal play: save actions (2, 5, 8, 20), dump high numbers
+            const nonActions = legalCards.filter((c) => !c.isAction);
+            if (nonActions.length > 0) {
+                nonActions.sort((a, b) => b.value - a.value);
+                chosenCard = nonActions[0];
+            }
+            else {
+                legalCards.sort((a, b) => b.value - a.value);
+                chosenCard = legalCards[0];
+            }
+        }
+    }
+    // Pick optimal suit if Wild 20 chosen
+    let namedSuit = null;
+    if (chosenCard.isWild || chosenCard.value === 20) {
+        const suitCounts = {};
+        for (const c of bot.hand) {
+            if (c.id !== chosenCard.id && c.suit !== 'whot') {
+                suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1;
+            }
+        }
+        const suits = ['circles', 'crosses', 'squares', 'triangles', 'stars'];
+        namedSuit = suits.reduce((best, s) => (suitCounts[s] || 0) > (suitCounts[best] || 0) ? s : best, 'circles');
+    }
+    return { card: chosenCard, namedSuit };
+}
+/** Check if bot should challenge a play in Brutality mode */
+export function botShouldChallenge(bot, wasLegal) {
+    const buffer = new Uint32Array(1);
+    crypto.getRandomValues(buffer);
+    const roll = Number(BigInt(buffer[0]) % 100n); // 0-99
+    if (!wasLegal) {
+        // If play was illegal, bots detect it with probability based on tier
+        if (bot.botTier === 'ruthless')
+            return roll < 95; // 95% catch rate
+        if (bot.botTier === 'sharp')
+            return roll < 80; // 80% catch rate
+        return roll < 45; // 45% catch rate
+    }
+    else {
+        // If play was legal, bots may make rare false accusations
+        if (bot.botTier === 'chill')
+            return roll < 8; // 8% false challenge
+        if (bot.botTier === 'sharp')
+            return roll < 3; // 3% false challenge
+        return false; // 0% false challenge for Ruthless
+    }
+}

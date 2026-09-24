@@ -5,6 +5,7 @@ import './index.css'
 
 const Craps = lazy(() => import('./pages/Craps'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const WhotGame = lazy(() => import('./WhotGame/WhotGame'))
 
 function PageFallback() {
   return (
@@ -22,6 +23,7 @@ function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/craps" element={<Craps />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/whot" element={<WhotGame />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

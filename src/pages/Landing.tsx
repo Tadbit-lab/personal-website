@@ -13,13 +13,16 @@ function Landing() {
       <section className="landing-content" aria-labelledby="landing-title">
         <p className="eyebrow">PERSONAL SYSTEMS / 01</p>
         <h1 id="landing-title">Personal Systems</h1>
-        <p className="landing-subtitle">Craps game simulation and stocks dashboard.</p>
+        <p className="landing-subtitle">Craps simulation, stock intelligence, and Whot card game.</p>
         <div className="landing-actions">
           <Link className="action-button" to="/craps">
             Launch Craps Game <span aria-hidden="true">↗</span>
           </Link>
           <Link className="action-button" to="/dashboard">
             Open Stock Dashboard <span aria-hidden="true">↗</span>
+          </Link>
+          <Link className="action-button" to="/whot">
+            Launch Whot Game <span aria-hidden="true">↗</span>
           </Link>
         </div>
       </section>

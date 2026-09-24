@@ -1,74 +1,187 @@
-# React + TypeScript + Vite
+# Personal Systems — Portfolio & Interactive Web Suite
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern, high-performance web application built with **React 19**, **TypeScript**, and **Vite**. The project combines an interactive 3D casino gaming simulation with a comprehensive real-time financial market analytics dashboard.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 📑 Table of Contents
 
-## React Compiler
+- [Overview](#overview)
+- [Architecture & Tech Stack](#architecture--tech-stack)
+- [Core Features & Modules](#core-features--modules)
+  - [1. Landing Hub & Dynamic Quotes](#1-landing-hub--dynamic-quotes)
+  - [2. 3D Craps Game Simulation](#2-3d-craps-game-simulation)
+  - [3. Stock Analysis & Financial Intelligence Dashboard](#3-stock-analysis--financial-intelligence-dashboard)
+- [Project Directory Structure](#project-directory-structure)
+- [Data Flow & API Integration](#data-flow--api-integration)
+- [Getting Started & Installation](#getting-started--installation)
+- [Environment Variables](#environment-variables)
+- [Available Scripts](#available-scripts)
+- [Deployment](#deployment)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## 🌟 Overview
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**Personal Systems** (by TABIT-LABs) delivers two distinct, deeply-engineered applications unified within a single sleek interface:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+1. **Craps Casino Experience**: A physics-driven 3D dice roller featuring realistic table betting rules, audio feedback, and state-managed wagering mechanics.
+2. **Stock Analysis Dashboard**: An institutional-grade market visualization hub providing OHLCV candlestick/line charts, fundamental metrics, multi-year income statements, valuation multiples, news feeds, and sentiment analysis.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+---
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## 🛠 Architecture & Tech Stack
+
+- **Frontend Core**: [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/)
+- **Routing**: [React Router DOM v7](https://reactrouter.com/) with code splitting and lazy-loaded route views
+- **3D Graphics & Physics**: [Three.js](https://threejs.org/) custom canvas-textured 3D dice engine & `@3d-dice/dice-box-threejs`
+- **Data Visualization**: [Chart.js](https://www.chartjs.org/) & [react-chartjs-2](https://react-chartjs-2.js.org/)
+- **Styling**: Modular CSS3 design system with custom CSS variables, dark-mode aesthetics, and responsive mobile-first layouts
+- **Audio Engine**: Web Audio HTML5 sound effect pipeline with preload caches and mount safeguards
+
+---
+
+## 🚀 Core Features & Modules
+
+### 1. Landing Hub & Dynamic Quotes
+- **Hero Interface**: Fast navigation portal routing to the Craps simulator or the Market Dashboard.
+- **Resilient Quote Engine**: Multi-tiered API fallback system querying:
+  1. API Ninjas (`VITE_QUOTES_API_KEY`)
+  2. Quotable API
+  3. DummyJSON Quotes API
+
+### 2. 3D Craps Game Simulation
+- **Realistic Rules & Phases**:
+  - **Come-Out Roll**:
+    - Natural 7 or 11 (Pass wins, Don't Pass loses).
+    - Craps 2, 3, or 12 (Pass loses; Don't Pass wins or pushes on 12).
+    - Establishes Point on 4, 5, 6, 8, 9, or 10.
+  - **Point Phase**:
+    - Hit Point: Pass wins, Don't Pass loses.
+    - Seven Out (7): Pass loses, Don't Pass wins.
+    - Other numbers: Re-roll.
+  - **Proposition & Multi-Bets**:
+    - **Field Bet**: One-roll wager on 2, 3, 4, 9, 10, 11, 12 (Double payout on 2 & 12).
+    - **Place 6 & Place 8**: Multi-roll bets paying 7:6 odds when the selected number hits before a 7.
+- **3D Dice Roller Engine**: Custom Three.js renderer featuring dynamic canvas face textures, realistic roll physics, and spatial rotation animations.
+- **Audio Integration**: Dynamic SFX for dice tossing, table impacts, chip movements, and win/loss feedback.
+
+### 3. Stock Analysis & Financial Intelligence Dashboard
+- **Live Market Watchlist**: Real-time quote polling with 10-second background intervals, price deltas, volume tracking, and market cap calculations.
+- **Advanced Interactive Charts**:
+  - Timeframe toggles (`1M`, `6M`, `1Y`, `5Y`, `MAX`).
+  - Dynamic dataset rendering for historical closing trends, volume histograms, and moving averages.
+- **Fundamental & Valuation Breakdown**:
+  - P/E ratio, EPS, YoY Revenue Growth, YoY EPS Growth, Profit Margin, ROE.
+  - Enterprise Value, EV/EBITDA, P/B, P/S, PEG ratios.
+- **Financial Statements**: Multi-year income statement breakdown tracking Revenue, Gross Profit, Operating Income, and EBITDA.
+- **News & Sentiment Engine**: Real-time aggregated financial headlines paired with automated sentiment analysis doughnut visualizers and keyword tag clouds.
+- **Client-Side In-Memory Cache**: Automatic response caching to minimize duplicate network roundtrips and avoid rate limits.
+
+---
+
+## 📁 Project Directory Structure
+
+```text
+personal-website/
+├── public/
+│   ├── images/               # Hero and background assets
+│   ├── sounds/               # Audio effects (dice-roll, win, lose, chip, etc.)
+│   └── favicon.svg
+├── src/
+│   ├── AboutMe/              # Profile view components and styles
+│   ├── CrapsGame/            # Craps game UI, chip betting, and table styling
+│   ├── StockAnalysisDashboard/ # Market dashboard views, charts, and API clients
+│   │   ├── CompanyInfoView.tsx       # Financial metrics, ratios, income history
+│   │   ├── DashboardSidebar.tsx      # View navigation sidebar
+│   │   ├── GraphView.tsx             # Interactive Chart.js graph container
+│   │   ├── NewsSentimentDoughnut.tsx # Sentiment analysis chart
+│   │   ├── defeatbetaClient.ts       # Typed API client with in-memory caching
+│   │   └── StockDashboard.tsx        # Main dashboard state & orchestration
+│   ├── components/           # Reusable UI components (Quotes, Watchlist, Charts)
+│   ├── dice/
+│   │   └── DiceRoller.ts     # Three.js 3D dice physics and rendering engine
+│   ├── pages/
+│   │   ├── Landing.tsx       # Root landing page
+│   │   ├── Craps.tsx         # Craps game page entry point
+│   │   └── Dashboard.tsx     # Stock dashboard page entry point
+│   ├── App.tsx               # Main routing configuration
+│   ├── index.css             # Global stylesheet & design system tokens
+│   └── main.tsx              # React DOM root entry point
+├── .env                      # Environment configuration
+├── package.json              # Project dependencies and npm scripts
+├── tsconfig.json             # TypeScript compiler configuration
+└── vite.config.ts            # Vite bundler configuration
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 🔌 Data Flow & API Integration
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```mermaid
+graph TD
+  A[User Action / Search Symbol] --> B[Dashboard Controller]
+  B --> C[defeatbetaClient / API Service]
+  C -->|Check Cache| D{In-Memory Cache?}
+  D -->|Hit| E[Return Cached Data]
+  D -->|Miss| F[Fetch from Remote API]
+  F --> G[Render API / Backend Server]
+  G -->|Candles / OHLCV| H[Alpha Vantage Source]
+  G -->|Fundamentals / Income / Valuation| I[DefeatBeta Source]
+  G -->|News & Analysis| J[Financial News Feed]
+  F --> K[Store in Map Cache]
+  K --> E
+  E --> L[Chart.js / Metrics Grid / Sentiment Visualizer]
 ```
-  
+
+---
+
+## ⚙️ Getting Started & Installation
+
+### Prerequisites
+- **Node.js**: v18.0.0 or higher
+- **npm**: v9.0.0 or higher
+
+### 1. Clone & Install Dependencies
+```bash
+git clone <repository-url>
+cd personal-website
+npm install
+```
+
+### 2. Configure Environment
+Create a `.env` file in the root directory:
+```env
+VITE_API_BASE_URL=https://text-analysis-tool-a0kx.onrender.com
+# Optional:
+VITE_QUOTES_API_KEY=your_api_ninjas_key_here
+```
+
+### 3. Run Development Server
+```bash
+npm run dev
+```
+Open your browser at `http://localhost:5173`.
+
+---
+
+## 📜 Available Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Starts the Vite development server with Hot Module Replacement (HMR) and network host exposed. |
+| `npm run build` | Runs TypeScript type checking (`tsc -b`) and produces an optimized production bundle in `dist/`. |
+| `npm run preview` | Locally serves the production build from `dist/` for verification. |
+| `npm run lint` | Analyzes code for stylistic and syntax errors using ESLint. |
+| `npm run deploy` | Builds the application and deploys the `dist/` bundle to GitHub Pages via `gh-pages`. |
+
+---
+
+## 🌐 Deployment
+
+The project is pre-configured for seamless static hosting on **GitHub Pages**, **Vercel**, or **Netlify**:
+
+- **GitHub Pages**: Run `npm run deploy`.
+- **Vercel / Netlify**:
+  - Build Command: `npm run build`
+  - Output Directory: `dist`
