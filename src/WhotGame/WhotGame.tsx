@@ -65,6 +65,7 @@ const WhotGame: React.FC = () => {
   const [showSuitPicker, setShowSuitPicker] = useState(false)
   const [muted, setMutedState] = useState<boolean>(() => isMuted())
   const [botThoughts, setBotThoughts] = useState<Record<string, string>>({})
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
 
   // Session & Match tracking
   const [sessionId] = useState(() => generateSessionId())
@@ -100,6 +101,10 @@ const WhotGame: React.FC = () => {
   const latestMessage = turnLog[turnLog.length - 1] || ''
   const mobileSystemMessage = [...turnLog].reverse().find((message) => !/^(Kofi|Amaka|Tunde): /.test(message)) || latestMessage
   const mobileBotMessage = [...turnLog].reverse().find((message) => /^(Kofi|Amaka|Tunde): /.test(message)) || ''
+
+  useEffect(() => {
+    setSelectedCardId(null)
+  }, [currentTurnIndex])
 
   const showBotThought = (botId: string, message: string) => {
     setBotThoughts((current) => ({ ...current, [botId]: message }))
@@ -338,6 +343,7 @@ const WhotGame: React.FC = () => {
   }
 
   const handlePlayCard = (card: CardType) => {
+    setSelectedCardId(null)
     if (!isHumanTurn) return
 
     const wasLegal = isValidPlay(card, topDiscard, activeSuit, pendingPenalty, penaltyType)
@@ -696,6 +702,8 @@ const WhotGame: React.FC = () => {
                 penaltyType={penaltyType}
                 isPlayerTurn={isHumanTurn}
                 onPlayCard={handlePlayCard}
+                selectedCardId={selectedCardId}
+                onSelectCard={setSelectedCardId}
               />
             </div>
           </div>
@@ -823,6 +831,8 @@ const WhotGame: React.FC = () => {
               penaltyType={penaltyType}
               isPlayerTurn={isHumanTurn}
               onPlayCard={handlePlayCard}
+              selectedCardId={selectedCardId}
+              onSelectCard={setSelectedCardId}
             />
 
             <div className="whot-docked-controls glass-panel">

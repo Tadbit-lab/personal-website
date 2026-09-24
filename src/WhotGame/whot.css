@@ -2903,3 +2903,82 @@
   .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: -8px; }
   .whot-control-bar { width: calc(100% - 8px); margin: 0 4px 2px; }
 }
+
+/* Touch selection for the player hand. Card face styling stays above; these
+   rules only control interaction feedback and the hand's mobile affordance. */
+@media (max-width: 900px) {
+  .panel-hand .whot-card-wrapper {
+    touch-action: manipulation;
+  }
+
+  .panel-hand .whot-card {
+    min-height: 48px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    pointer-events: auto;
+    overflow: visible;
+  }
+
+  .panel-hand .whot-card > * {
+    pointer-events: none;
+  }
+
+  .panel-hand .whot-card-wrapper.selected {
+    z-index: 999 !important;
+  }
+
+  .panel-hand .whot-card.selected {
+    transform: translateY(-14px);
+    z-index: 999;
+    box-shadow:
+      0 8px 20px rgba(0,0,0,0.5),
+      0 0 0 2px color-mix(in srgb, var(--teal) 70%, transparent),
+      inset 0 1px 0 rgba(255,255,255,0.4);
+  }
+
+  .panel-hand .whot-card:active {
+    transform: translateY(-8px) scale(0.98);
+    transition: transform 0.1s ease;
+  }
+
+  .panel-hand .whot-card.selected:active {
+    transform: translateY(-10px) scale(0.98);
+  }
+
+  .panel-hand .whot-card.selected::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--teal) 60%, transparent);
+    transform: translateX(-50%);
+  }
+
+  .taps-hint {
+    display: block;
+    font-size: 9px;
+    color: rgba(255,255,255,0.35);
+    text-align: center;
+    padding: 2px 0;
+  }
+}
+
+@media (min-width: 901px) {
+  .taps-hint { display: none; }
+}
+
+@media (max-width: 400px) {
+  .panel-hand .whot-card { min-height: 44px; }
+
+  .panel-hand .whot-card.selected::after {
+    width: 5px;
+    height: 5px;
+    bottom: -6px;
+  }
+
+  .taps-hint { font-size: 8px; }
+}
