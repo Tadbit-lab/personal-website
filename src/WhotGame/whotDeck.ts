@@ -215,7 +215,8 @@ export function initGame(
     Kofi: 'chill',
     Amaka: 'sharp',
     Tunde: 'ruthless',
-  }
+  },
+  startingIndex = 0
 ): GameState {
   let deck = shuffleDeck(createDeck())
   const playerNames = ['You', 'Kofi', 'Amaka', 'Tunde']
@@ -251,7 +252,7 @@ export function initGame(
     deck,
     discardPile,
     players,
-    currentTurnIndex: 0,
+    currentTurnIndex: ((startingIndex % players.length) + players.length) % players.length,
     activeSuit: null,
     pendingPenalty: 0,
     penaltyType: null,
@@ -275,11 +276,11 @@ function applyInitialCardEffect(state: GameState, card: Card): void {
   if (card.value === 2) {
     state.pendingPenalty = 2
     state.penaltyType = 'two'
-    state.turnLog.push(`Start card is PICK TWO! Player ${state.players[0].name} must play 2 or draw 2.`)
+    state.turnLog.push(`Start card is PICK TWO! Player ${state.players[state.currentTurnIndex].name} must play 2 or draw 2.`)
   } else if (card.value === 5) {
     state.pendingPenalty = 3
     state.penaltyType = 'three'
-    state.turnLog.push(`Start card is PICK THREE! Player ${state.players[0].name} must play 5 or draw 3.`)
+    state.turnLog.push(`Start card is PICK THREE! Player ${state.players[state.currentTurnIndex].name} must play 5 or draw 3.`)
   } else if (card.value === 8) {
     const skipCount = card.suit === 'stars' ? 2 : 1
     state.currentTurnIndex = (state.currentTurnIndex + skipCount) % state.players.length

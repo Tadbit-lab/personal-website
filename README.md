@@ -116,6 +116,90 @@ personal-website/
 
 ---
 
+## 🎮 Whot Game Bot Audio System
+
+The Whot game uses a lightweight, recorded-audio workflow instead of browser speech synthesis. The system is intentionally simple and reliable for production gameplay.
+
+### How it works
+
+1. Each bot personality is defined in [src/WhotGame/botPersonalities.ts](src/WhotGame/botPersonalities.ts).
+2. Every reaction category stores entries shaped like:
+   ```ts
+   { audioFile: 'kofi_penalizes_1', subtitle: 'Draw small small!' }
+   ```
+3. The audio engine in [src/WhotGame/speechEngine.ts](src/WhotGame/speechEngine.ts) loads all `.webm` files from `/assets/audio/` into memory using the Web Audio API.
+4. When a bot triggers an event, the engine picks a random reaction for that event, cancels any currently playing sound, and plays the matching recorded clip instantly.
+5. The subtitle is returned to the UI so the speech bubble still shows what the bot said, even when audio is muted or not available.
+6. The mute flag is checked through `localStorage.getItem('whot-muted') === 'true'`, and the `AudioContext` is created lazily on the first interaction to satisfy browser autoplay rules.
+
+### File structure for the audio system
+
+```text
+personal-website/
+├── public/
+│   └── assets/
+│       └── audio/
+│           ├── kofi_plays_card_1.webm
+│           ├── amaka_general_market_2.webm
+│           ├── tunde_bot_wins_1.webm
+│           └── ...
+├── src/
+│   └── WhotGame/
+│       ├── botPersonalities.ts      # bot data + subtitle/audio metadata
+│       ├── speechEngine.ts           # Web Audio playback and preload logic
+│       ├── WhotGame.tsx              # game state and bot event triggers
+│       ├── Hand.tsx                  # card selection UI
+│       ├── Card.tsx                  # card display
+│       └── whot.css                  # game styling
+└── AUDIO_RECORDING_CHECKLIST.md      # complete recording list for all bots
+```
+
+### Bot personality model
+
+The bot system keeps the same three personalities:
+
+- `Kofi` — chill
+- `Amaka` — sharp
+- `Tunde` — ruthless
+
+Each bot has reaction categories such as:
+
+- `whenPlaysCard`
+- `whenDefends`
+- `whenForcedToDraw`
+- `whenPenalizesPlayer`
+- `whenSuspendsPlayer`
+- `whenGeneralMarket`
+- `whenPlaysWhot`
+- `whenPlayerHasTwoCards`
+- `whenPlayerWins`
+- `whenBotWins`
+- `whenEliminated`
+- `whenPlayerPlaysCard`
+- `randomTrashTalk`
+
+Every category has exactly two recorded variations per bot. The audio file naming convention is:
+
+```text
+{botname}_{event}_{number}
+```
+
+For example:
+
+- `kofi_penalizes_1`
+- `amaka_general_market_2`
+- `tunde_plays_whot_1`
+
+### Audio recording notes
+
+- Record in `.webm` format.
+- Keep file names lowercase and use underscores.
+- Store all files under `public/assets/audio/`.
+- Match the subtitle text exactly to what appears in the checklist so the UI and the voice line stay aligned.
+- If you add new recordings, the file names must match the `audioFile` values defined in [src/WhotGame/botPersonalities.ts](src/WhotGame/botPersonalities.ts).
+
+---
+
 ## 🔌 Data Flow & API Integration
 
 ```mermaid

@@ -35,10 +35,20 @@ import SetupScreen from './SetupScreen'
 import ChallengeWindow from './ChallengeWindow'
 import RulesModal from './RulesModal'
 import { getBot, getRandomMessage, getRandomTrashTalk } from './botPersonalities'
+import { speechEngine } from './speechEngine'
 import './whot.css'
 
 const AI_TURN_DELAY_MS = 750
+const BOT_SPEECH_GAP_MS = 300
 const BOT_TURN_DELAYS = { chill: 600, sharp: 800, ruthless: 1000 } as const
+
+function createRandomizedGame(mode: GameMode, botTiers: Record<string, BotTier>): GameState {
+  const startIndex = Math.floor(Math.random() * 4)
+  const state = initGame(mode, botTiers, startIndex)
+  const firstPlayer = state.players[state.currentTurnIndex]
+  if (!firstPlayer.isHuman) state.turnLog.unshift(`${firstPlayer.name} plays first!`)
+  return state
+}
 
 function generateSessionId(): string {
   const chars = '0123456789abcdef'
@@ -58,7 +68,7 @@ const WhotGame: React.FC = () => {
   })
 
   const [gameState, setGameState] = useState<GameState>(() =>
-    initGame(configuredMode, configuredBotTiers)
+    createRandomizedGame(configuredMode, configuredBotTiers)
   )
   const [showSetup, setShowSetup] = useState(false)
   const [showRules, setShowRules] = useState(false)
@@ -66,6 +76,10 @@ const WhotGame: React.FC = () => {
   const [muted, setMutedState] = useState<boolean>(() => isMuted())
   const [botThoughts, setBotThoughts] = useState<Record<string, string>>({})
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
+  const [startingNotice, setStartingNotice] = useState(() =>
+    gameState.turnLog.find((line) => line.endsWith('plays first!')) ?? ''
+  )
+  const [dialogueLock, setDialogueLock] = useState(false)
 
   // Session & Match tracking
   const [sessionId] = useState(() => generateSessionId())
@@ -74,6 +88,10 @@ const WhotGame: React.FC = () => {
   const [cardsPlayedCount, setCardsPlayedCount] = useState(0)
 
   const isProcessingAi = useRef(false)
+  const botNextActionAtRef = useRef(0)
+  const botThoughtTimeouts = useRef(new Map<string, number>())
+  const dialogueUnlockTimer = useRef<number | null>(null)
+  const deferredTurnAdvanceRef = useRef<{ from: number; to: number; at: number } | null>(null)
   const botChallengeTimeoutRef = useRef<number | null>(null)
 
   const {
@@ -94,7 +112,7 @@ const WhotGame: React.FC = () => {
   } = gameState
 
   const currentPlayer = players[currentTurnIndex]
-  const isHumanTurn = currentPlayer?.isHuman && status === 'playing'
+  const isHumanTurn = currentPlayer?.isHuman && status === 'playing' && !dialogueLock
   const humanPlayer = players[0]
   const opponents = players.slice(1)
   const topDiscard = discardPile[discardPile.length - 1] || null
@@ -103,19 +121,91 @@ const WhotGame: React.FC = () => {
   const mobileBotMessage = [...turnLog].reverse().find((message) => /^(Kofi|Amaka|Tunde): /.test(message)) || ''
 
   useEffect(() => {
+    void speechEngine.preload()
+    const unlockAudio = () => speechEngine.resume()
+    window.addEventListener('pointerdown', unlockAudio, { once: true })
+    window.addEventListener('keydown', unlockAudio, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio)
+      window.removeEventListener('keydown', unlockAudio)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!startingNotice) return
+    const timer = window.setTimeout(() => setStartingNotice(''), 2400)
+    return () => window.clearTimeout(timer)
+  }, [startingNotice])
+
+  useEffect(() => {
+    const deferred = deferredTurnAdvanceRef.current
+    if (!deferred) return
+    const delay = Math.max(0, deferred.at - Date.now())
+    const timer = window.setTimeout(() => {
+      setGameState((previous) => {
+        if (
+          previous.status !== 'playing' ||
+          previous.currentTurnIndex !== deferred.from ||
+          deferredTurnAdvanceRef.current !== deferred
+        ) return previous
+        deferredTurnAdvanceRef.current = null
+        return { ...previous, currentTurnIndex: deferred.to }
+      })
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [gameState])
+
+  useEffect(() => {
     setSelectedCardId(null)
   }, [currentTurnIndex])
 
-  const showBotThought = (botId: string, message: string) => {
+  const showBotThought = (botId: string, message: string, durationMs = 3000) => {
+    const previousTimer = botThoughtTimeouts.current.get(botId)
+    if (previousTimer !== undefined) window.clearTimeout(previousTimer)
     setBotThoughts((current) => ({ ...current, [botId]: message }))
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      botThoughtTimeouts.current.delete(botId)
       setBotThoughts((current) => {
         const next = { ...current }
         delete next[botId]
         return next
       })
-    }, 3000)
+    }, durationMs)
+    botThoughtTimeouts.current.set(botId, timer)
   }
+
+  const holdHumanTurn = (durationMs: number) => {
+    if (dialogueUnlockTimer.current !== null) window.clearTimeout(dialogueUnlockTimer.current)
+    setDialogueLock(true)
+    dialogueUnlockTimer.current = window.setTimeout(() => {
+      dialogueUnlockTimer.current = null
+      setDialogueLock(false)
+    }, durationMs + BOT_SPEECH_GAP_MS + 50)
+  }
+
+  const deferTurnAdvanceUntilDialogueEnds = (state: GameState, actingIndex: number): GameState => {
+    if (state.status !== 'playing' || state.currentTurnIndex === actingIndex) return state
+    const deferred = {
+      from: actingIndex,
+      to: state.currentTurnIndex,
+      at: Math.max(Date.now(), botNextActionAtRef.current),
+    }
+    deferredTurnAdvanceRef.current = deferred
+    return { ...state, currentTurnIndex: actingIndex }
+  }
+
+  const speakBotEvent = (botId: string, botName: string, event: string) => {
+    const speech = speechEngine.speakEvent(botName, event)
+    if (!speech) return null
+    showBotThought(botId, speech.subtitle, speech.durationMs)
+    holdHumanTurn(speech.durationMs)
+    botNextActionAtRef.current = Math.max(
+      botNextActionAtRef.current,
+      Date.now() + speech.durationMs + BOT_SPEECH_GAP_MS
+    )
+    return speech
+  }
+
 
   const reactionEventForCard = (value: number, isDefending: boolean) => {
     if (isDefending) return 'whenDefends' as const
@@ -146,10 +236,14 @@ const WhotGame: React.FC = () => {
         nextState.turnLog.push(`Winner: ${player.name} played their last card and won the match!`)
         if (player.isHuman) {
           const bot = getBot('ruthless')
-          nextState.turnLog.push(`Ruthless: ${getRandomMessage(bot, 'whenPlayerWins')}`)
+          const reaction = getRandomMessage(bot, 'whenPlayerWins')
+          nextState.turnLog.push(`Ruthless: ${reaction}`)
+          speechEngine.speakEvent(bot.name, 'whenPlayerWins')
         } else {
           const bot = getBot(player.botTier)
-          nextState.turnLog.push(`${player.name}: ${getRandomMessage(bot, 'whenBotWins')}`)
+          const reaction = getRandomMessage(bot, 'whenBotWins')
+          nextState.turnLog.push(`${player.name}: ${reaction}`)
+          speechEngine.speakEvent(player.name, 'whenBotWins')
         }
 
         playWin()
@@ -354,7 +448,13 @@ const WhotGame: React.FC = () => {
       const event = humanPlayer.hand.length === 3
         ? 'whenPlayerHasTwoCards'
         : 'whenPlayerPlaysCard'
-      showBotThought(reactingBot.id, getRandomMessage(personality, event))
+      const reaction = getRandomMessage(personality, event)
+      const speech = speechEngine.speakEvent(reactingBot.name, event)
+      if (speech) {
+        showBotThought(reactingBot.id, speech.subtitle, speech.durationMs)
+        holdHumanTurn(speech.durationMs)
+        botNextActionAtRef.current = Math.max(botNextActionAtRef.current, Date.now() + speech.durationMs + BOT_SPEECH_GAP_MS)
+      } else showBotThought(reactingBot.id, reaction)
     }
 
     // Check Last Card rule
@@ -469,13 +569,19 @@ const WhotGame: React.FC = () => {
   useEffect(() => {
     if (status !== 'playing') return
     if (currentPlayer?.isHuman) return
+    if (deferredTurnAdvanceRef.current) return
     if (isProcessingAi.current) return
 
     isProcessingAi.current = true
     const aiPlayerIndex = currentTurnIndex
-    const aiDelay = BOT_TURN_DELAYS[currentPlayer.botTier] || AI_TURN_DELAY_MS
+    let timer: number | null = null
+    let cancelled = false
 
-    const timer = window.setTimeout(() => {
+    void speechEngine.preload().then(() => {
+      if (cancelled) return
+      const aiDelay = BOT_TURN_DELAYS[currentPlayer.botTier] || AI_TURN_DELAY_MS
+      const pacingDelay = Math.max(aiDelay, botNextActionAtRef.current - Date.now())
+      timer = window.setTimeout(() => {
       setGameState((prev) => {
         if (prev.currentTurnIndex !== aiPlayerIndex || prev.status !== 'playing') {
           isProcessingAi.current = false
@@ -523,9 +629,13 @@ const WhotGame: React.FC = () => {
             ((state.penaltyType === 'two' && card.value === 2) ||
               (state.penaltyType === 'three' && card.value === 5))
           if (Math.random() < 0.25) {
-            state.turnLog.push(`${ai.name}: ${getRandomTrashTalk(personality)}`)
+            const speech = speakBotEvent(ai.id, ai.name, 'randomTrashTalk')
+            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomTrashTalk(personality)}`)
+          } else {
+            const event = reactionEventForCard(card.value, isDefending)
+            const speech = speakBotEvent(ai.id, ai.name, event)
+            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(personality, event)}`)
           }
-          state.turnLog.push(`${ai.name}: ${getRandomMessage(personality, reactionEventForCard(card.value, isDefending))}`)
 
           const previousTopDiscard = state.discardPile[state.discardPile.length - 1] || null
           state.discardPile.push(card)
@@ -548,7 +658,10 @@ const WhotGame: React.FC = () => {
             state.pendingPlay = play
             return state
           } else {
-            return commitPendingPlay(state, play)
+            return deferTurnAdvanceUntilDialogueEnds(
+              commitPendingPlay(state, play),
+              aiPlayerIndex
+            )
           }
         } else {
           // Draw from Market
@@ -563,30 +676,40 @@ const WhotGame: React.FC = () => {
 
           if (state.pendingPenalty > 0) {
             state.turnLog.push(`${ai.name} drew ${drawCount} penalty cards from Market.`)
-            state.turnLog.push(`${ai.name}: ${getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
+            const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
+            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
             state.pendingPenalty = 0
             state.penaltyType = null
             playPenalty()
           } else {
             state.turnLog.push(`${ai.name} drew 1 card from Market and passed.`)
-            state.turnLog.push(`${ai.name}: ${getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
+            const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
+            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
           }
 
           state.currentTurnIndex = (aiPlayerIndex + 1) % state.players.length
-          return state
+          return deferTurnAdvanceUntilDialogueEnds(state, aiPlayerIndex)
         }
       })
 
-      isProcessingAi.current = false
-    }, aiDelay)
+        isProcessingAi.current = false
+      }, pacingDelay)
+    })
 
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      if (timer !== null) window.clearTimeout(timer)
+      if (timer === null) isProcessingAi.current = false
+    }
   }, [currentTurnIndex, status, currentPlayer, commitPendingPlay])
 
   const handleStartCustomGame = (newMode: GameMode, botTiers: Record<string, BotTier>) => {
     setConfiguredMode(newMode)
     setConfiguredBotTiers(botTiers)
-    setGameState(initGame(newMode, botTiers))
+    const nextGame = createRandomizedGame(newMode, botTiers)
+    deferredTurnAdvanceRef.current = null
+    setGameState(nextGame)
+    setStartingNotice(nextGame.turnLog.find((line) => line.endsWith('plays first!')) ?? '')
     setShowSetup(false)
     setShowSuitPicker(false)
     setCardsPlayedCount(0)
@@ -621,6 +744,10 @@ const WhotGame: React.FC = () => {
           </Link>
         </div>
       </header>
+
+      {startingNotice && (
+        <div className="whot-banner-alert glass-panel info" role="status">{startingNotice}</div>
+      )}
 
       {/* Banner Notifications */}
       {bannerMessage && (
