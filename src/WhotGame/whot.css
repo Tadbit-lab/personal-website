@@ -246,8 +246,8 @@
   border-radius: 1px;
 }
 
-.shape-cross::before { top: 4px; left: 0; width: 12px; height: 4px; }
-.shape-cross::after  { top: 0; left: 4px; width: 4px; height: 12px; }
+.shape-cross::before { top: 33%; left: 0; width: 100%; height: 34%; }
+.shape-cross::after  { top: 0; left: 33%; width: 34%; height: 100%; }
 
 .shape-star {
   width: 13px; height: 13px;
@@ -882,13 +882,26 @@
 
 .whot-hand-container {
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   padding: 16px 0 6px 0;
   width: 100%;
   overflow: visible;
   min-height: 140px;
   isolation: isolate;
+  gap: 6px;
+}
+
+.taps-hint {
+  display: none;
+  font-size: 0.6rem;
+  color: rgba(255,255,255,0.38);
+  text-align: center;
+  margin: 0;
+  padding: 0;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  user-select: none;
 }
 
 .whot-hand-fanned {
@@ -1206,744 +1219,20 @@
   100% { opacity: 1; }
 }
 
-/* ─── 13. RESPONSIVE 900px ───────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════════════
+   MOBILE LAYOUT  ·  Single consolidated block — no overlapping @media repeats.
+   Breakpoints: ≤900px (phone/small tablet) · ≤600px (phone) · ≤400px (narrow)
+   ═══════════════════════════════════════════════════════════════════════════ */
 
-@media (max-width: 900px) {
-  .whot-page {
-    background-attachment: scroll;
-  }
-
-  .whot-header-left p {
-    display: none;
-  }
-
-  .whot-header-left h1 {
-    flex-wrap: nowrap;
-    white-space: nowrap;
-  }
-
-  .whot-header-actions {
-    flex-shrink: 0;
-  }
-
-  .game-table {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 10px;
-    border-radius: 24px;
-    max-height: calc(100vh - 140px);
-    overflow-y: auto;
-    min-height: auto;
-    aspect-ratio: auto;
-    background: color-mix(in srgb, var(--panel) 62%, transparent);
-  }
-
-  .zone-opp-left,
-  .zone-opp-top,
-  .zone-opp-right {
-    display: none;
-  }
-
-  .whot-opponents-row-mobile {
-    display: flex;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 8px;
-    width: 100%;
-    min-height: 82px;
-    align-items: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    flex-shrink: 0;
-  }
-
-  .whot-opponents-row-mobile::-webkit-scrollbar { display: none; }
-
-  .zone-center,
-  .zone-actionlog,
-  .zone-hand,
-  .whot-seat-row {
-    width: 100%;
-    flex-shrink: 0;
-  }
-
-  .whot-seat-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .zone-seat-left,
-  .zone-seat-right { padding-top: 0; }
-  .zone-seat-left { justify-content: flex-start; }
-  .zone-seat-right { justify-content: flex-end; }
-  .whot-opponent-seat {
-    transform: scale(0.55);
-    transform-origin: top center;
-    min-width: 106px;
-    height: 82px;
-    margin-right: 0;
-    margin-bottom: 0;
-    flex-shrink: 0;
-  }
-
-  .whot-opponent-thought {
-    max-width: 150px;
-    font-size: 0.5625rem;
-  }
-
-  .whot-card-mini-back {
-    width: 30px;
-    height: 40px;
-  }
-
-  .whot-opponent-stack {
-    width: 62px;
-    height: 43px;
-  }
-
-  .whot-action-log-messages .bot-reaction {
-    font-size: 0.625rem;
-  }
-
-  .whot-opponent-seat.active-turn {
-    transform: scale(0.55) translateY(-2px);
-  }
-
-  .whot-opponent-status {
-    position: absolute;
-    width: 7px;
-    height: 7px;
-    margin: 0;
-    overflow: hidden;
-    border-radius: 50%;
-    background: var(--teal);
-    box-shadow: 0 0 0 3px rgba(99,214,173,0.16);
-    animation: pulse 1s infinite alternate;
-    top: 9px;
-    right: 9px;
-  }
-
-  .whot-opponent-hand-preview {
-    margin-top: 2px;
-  }
-
-  .whot-opponent-stack {
-    height: 38px;
-    transform: scale(0.8);
-    transform-origin: top center;
-  }
-
-  .whot-center-arena {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 4px 0 0;
-    min-height: 100px;
-  }
-
-  .whot-deck-area,
-  .whot-discard-felt-zone {
-    padding: 0;
-    width: 90px;
-    gap: 4px;
-  }
-
-  .whot-deck-stack,
-  .whot-discard-stack {
-    width: clamp(31px, 5.7vh, 40px);
-    height: clamp(44px, 8vh, 56px);
-  }
-
-  .whot-deck-layer,
-  .whot-deck-top {
-    width: clamp(31px, 5.7vh, 40px);
-    height: clamp(44px, 8vh, 56px);
-  }
-
-  .whot-deck-layer-4 { top: -4px; left: -4px; }
-  .whot-deck-layer-3 { top: -3px; left: -3px; }
-  .whot-deck-layer-2 { top: -2px; left: -2px; }
-  .whot-deck-layer-1 { top: -1px; left: -1px; }
-
-  .whot-discard-felt-zone {
-    border: 0;
-    box-shadow: none;
-    background: transparent;
-  }
-
-  .whot-discard-stack .whot-card {
-    height: clamp(44px, 8vh, 56px);
-    width: clamp(31px, 5.7vh, 40px);
-    min-width: 0;
-  }
-
-  .whot-discard-stack .whot-card-wrapper,
-  .whot-discard-stack .whot-discard-top,
-  .whot-discard-stack .whot-discard-offset-1,
-  .whot-discard-stack .whot-discard-offset-2,
-  .whot-discard-stack .whot-discard-offset-3 {
-    height: clamp(44px, 8vh, 56px);
-  }
-
-  .whot-status-column {
-    order: 3;
-    flex-basis: 100%;
-    min-width: 0;
-    padding: 0;
-    gap: 4px;
-  }
-
-  .whot-status-strip {
-    padding: 2px 6px;
-    gap: 4px;
-  }
-
-  .whot-action-log-strip {
-    min-height: 26px;
-    padding: 3px 8px;
-    font-size: 11px;
-  }
-
-  .whot-hand-container {
-    flex-shrink: 0;
-    min-height: 0;
-    padding: 8px 0 14px;
-    overflow: visible;
-    min-height: 76px;
-  }
-
-  .whot-hand-fanned {
-    max-width: 100%;
-    padding: 0 8px;
-  }
-
-  .whot-hand-fanned .whot-card {
-    height: clamp(48px, 9vh, 60px);
-    width: auto;
-  }
-
-  .whot-hand-fanned .whot-card-wrapper {
-    margin-left: -10px;
-    flex-shrink: 0;
-  }
-
-  .whot-hand-fanned .whot-card-wrapper:first-child {
-    margin-left: 0;
-  }
-
-  .whot-card-corner {
-    font-size: clamp(10px, 2.5vw, 14px);
-  }
-
-  .whot-action-title {
-    font-size: 0.4rem;
-    padding: 1px 2px;
-  }
-
-  .whot-card {
-    padding: 3px;
-  }
-
-  .whot-docked-controls {
-    flex-shrink: 0;
-    overflow-x: auto;
-    justify-content: flex-start;
-    scrollbar-width: none;
-    padding: 6px 8px;
-    min-height: 56px;
-  }
-
-  .whot-docked-controls .whot-controls-bar {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
-    width: max-content;
-    max-width: none;
-  }
-
-  .whot-docked-controls .whot-btn {
-    flex: 0 0 auto;
-    padding: 6px 12px;
-    min-height: 44px;
-  }
-
-  .whot-docked-controls::-webkit-scrollbar { display: none; }
-
-  .whot-docked-controls .whot-controls-bar {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
-    width: max-content;
-    max-width: none;
-  }
-
-  .whot-docked-controls .whot-btn {
-    flex: 0 0 auto;
-    padding: 6px 12px;
-    min-height: 44px;
-  }
-
-  .whot-footer { flex-direction: column; gap: 4px; text-align: center; }
-  .whot-footer { flex-shrink: 0; font-size: 0.625rem; }
-}
-
-/* ─── 14. RESPONSIVE 600px ───────────────────────────────────────────────── */
-
-@media (max-width: 600px) {
-  .whot-header {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 8px 12px;
-  }
-
-  .whot-header-actions {
-    width: 100%;
-    overflow-x: visible;
-    flex-wrap: wrap;
-    padding-bottom: 4px;
-  }
-  .whot-header-actions .whot-btn { flex-shrink: 0; padding: 8px 12px; font-size: 0.8125rem; }
-
-  .whot-footer-version { display: none; }
-
-  .game-table {
-    padding: 8px;
-    gap: 6px;
-  }
-
-  .whot-opponent-seat {
-    min-width: 100px;
-    margin-right: 0;
-  }
-
-  .whot-deck-stack,
-  .whot-discard-stack,
-  .whot-deck-layer,
-  .whot-deck-top {
-    height: clamp(40px, 7vh, 50px);
-    width: clamp(29px, 5.2vh, 36px);
-  }
-
-  .whot-discard-stack .whot-card {
-    height: clamp(40px, 7vh, 50px);
-    width: auto;
-  }
-
-  .whot-hand-fanned .whot-card {
-    height: clamp(48px, 9vh, 60px);
-  }
-
-  .whot-modal-card { max-height: 85vh; overflow-y: auto; padding: var(--gap-md); }
-  .whot-suit-picker-grid { grid-template-columns: repeat(3, 1fr); }
-}
-
-/* ─── MOBILE SINGLE-PANEL COMPOSITION ───────────────────────────────────── */
+/* Hide mobile panel on desktop */
 .whot-mobile-layout { display: none; }
 
+/* ─── ≤ 900px: Mobile single-panel layout ─────────────────────────────────── */
 @media (max-width: 900px) {
+
+  /* ── Page & wrapper ──────────────────────────────────────────────────────── */
   .whot-page {
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .whot-wrapper {
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-    gap: 0;
-    justify-content: flex-start;
-  }
-
-  .whot-header {
-    flex-shrink: 0;
-    margin: 6px 8px 0;
-    padding: 7px 10px;
-    gap: 6px;
-    min-height: 44px;
-    align-items: center;
-    flex-wrap: nowrap;
-  }
-
-  .whot-header-left {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  .whot-header-left h1 {
-    font-size: 0.78rem;
-    gap: 5px;
-    letter-spacing: 0.06em;
-  }
-
-  .whot-mode-badge {
-    font-size: 0.48rem;
-    padding: 2px 4px;
-  }
-
-  .whot-header-actions {
-    gap: 4px;
-    flex-wrap: nowrap;
-  }
-
-  .whot-header-actions .whot-btn {
-    min-height: 30px;
-    padding: 5px 7px;
-    font-size: 0.6rem;
-    letter-spacing: 0;
-  }
-
-  .whot-mobile-layout {
-    display: flex !important;
-    flex: 1 1 auto;
-    min-height: 0;
-    flex-direction: column;
-  }
-
-  .game-table {
-    display: none !important;
-  }
-
-  .whot-game-panel {
-    flex: 1 1 auto;
-    min-height: 0;
-    margin: 8px 10px 4px;
-    border-radius: 24px;
-    padding: 10px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    background: color-mix(in srgb, var(--panel) 68%, transparent);
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    border: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
-    box-shadow:
-      10px 10px 28px rgba(0,0,0,0.45),
-      -8px -8px 20px rgba(255,255,255,0.04),
-      inset 0 1px 0 rgba(255,255,255,0.14);
-    overflow: hidden;
-  }
-
-  .panel-opponents {
-    display: flex;
-    gap: 6px;
-    justify-content: center;
-    flex-shrink: 0;
-    min-height: 62px;
-    padding: 2px 1px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-  }
-
-  .panel-opponent {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: 90px;
-    padding: 0;
-    text-align: center;
-    font-size: 10px;
-  }
-
-  .panel-opponent .whot-opponent-seat {
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    height: 60px;
-    padding: 3px 2px;
-    gap: 1px;
-    transform: none;
-  }
-
-  .panel-opponent .whot-opponent-seat.active-turn {
-    transform: translateY(-1px);
-  }
-
-  .panel-opponent .whot-opponent-header {
-    font-size: 0.48rem;
-    gap: 2px;
-  }
-
-  .panel-opponent .whot-bot-tier-tag {
-    font-size: 0.38rem;
-    padding: 1px 3px;
-  }
-
-  .panel-opponent .whot-opponent-hand-preview {
-    margin-top: 1px;
-    height: 22px;
-  }
-
-  .panel-opponent .whot-opponent-stack {
-    width: 38px;
-    height: 22px;
-    transform: none;
-  }
-
-  .panel-opponent .whot-card-mini-back {
-    width: 16px;
-    height: 22px;
-    left: 9px;
-  }
-
-  .panel-opponent .whot-card-mini-back-0 { left: 1px; top: 1px; }
-  .panel-opponent .whot-card-mini-back-1 { left: 5px; top: 0; }
-  .panel-opponent .whot-card-mini-back-2 { left: 9px; top: 0; }
-  .panel-opponent .whot-card-mini-back-3 { left: 13px; top: 1px; }
-  .panel-opponent .whot-card-mini-back-4 { left: 17px; top: 2px; }
-  .panel-opponent .whot-card-mini-back-5 { left: 21px; top: 3px; }
-
-  .panel-opponent .whot-opponent-badge {
-    font-size: 0.42rem;
-    margin-top: 0;
-  }
-
-  .panel-opponent .whot-opponent-status {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    background: none;
-    box-shadow: none;
-    font-size: 0.4rem;
-    gap: 2px;
-  }
-
-  .panel-opponent .whot-status-dot { width: 3px; height: 3px; }
-  .panel-opponent .whot-last-card-flag,
-  .panel-opponent .whot-eliminated-badge { display: none; }
-
-  .panel-opponent .whot-opponent-thought { display: none; }
-
-  .panel-sides {
-    display: flex;
-    justify-content: space-between;
-    padding: 0 12px;
-    flex-shrink: 0;
-  }
-
-  .panel-placeholder-seat {
-    width: clamp(50px, 18vw, 70px);
-    padding: 4px;
-    border: 1px dashed rgba(255,255,255,0.2);
-    border-radius: 8px;
-    text-align: center;
-    font-size: 0.46rem;
-    color: rgba(255,255,255,0.35);
-  }
-
-  .panel-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: clamp(24px, 10vw, 42px);
-    flex-shrink: 0;
-    min-height: 84px;
-    padding: 5px 0 3px;
-  }
-
-  .panel-draw-market,
-  .panel-discard-pile {
-    text-align: center;
-  }
-
-  .panel-center .whot-deck-stack,
-  .panel-center .whot-deck-layer,
-  .panel-center .whot-deck-top,
-  .panel-center .whot-card {
-    height: clamp(42px, 7.5vh, 54px);
-    width: auto;
-    aspect-ratio: 5 / 7;
-  }
-
-  .panel-center .whot-deck-stack {
-    width: clamp(30px, 5.8vh, 39px);
-  }
-
-  .panel-center .whot-deck-layer,
-  .panel-center .whot-deck-top {
-    width: clamp(30px, 5.8vh, 39px);
-  }
-
-  .panel-center-label {
-    text-align: center;
-    font-size: 0.54rem;
-    color: rgba(255,255,255,0.45);
-    margin-top: 2px;
-  }
-
-  .panel-active-suit {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 5px 12px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--panel) 80%, transparent);
-    border: 1px solid color-mix(in srgb, var(--border-color) 50%, transparent);
-    font-size: 0.64rem;
-    flex-shrink: 0;
-  }
-
-  .panel-action-log {
-    font-size: 0.58rem;
-    line-height: 1.4;
-    color: rgba(255,255,255,0.6);
-    padding: 6px 8px;
-    text-align: center;
-    flex-shrink: 0;
-    min-height: 36px;
-    overflow: hidden;
-    margin-top: auto;
-    border-top: 1px solid rgba(255,255,255,0.08);
-  }
-
-  .panel-action-log .system-msg,
-  .panel-action-log .bot-msg {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .panel-action-log .system-msg { color: rgba(255,255,255,0.5); }
-  .panel-action-log .bot-msg { font-style: italic; color: rgba(255,255,255,0.4); }
-
-  .panel-hand {
-    display: flex;
-    justify-content: center;
-    padding: 2px 0 4px;
-    flex: 0 0 auto;
-    min-height: 76px;
-    overflow: visible;
-    align-items: flex-end;
-  }
-
-  .panel-hand .whot-hand-container {
-    min-height: 0;
-    width: 100%;
-    padding: 0 0 2px;
-    align-items: flex-end;
-  }
-
-  .panel-hand .whot-hand-fanned {
-    width: 100%;
-    padding: 0 6px;
-    justify-content: center;
-  }
-
-  .panel-hand .whot-card {
-    height: clamp(50px, 9.5vh, 62px);
-    width: auto;
-    aspect-ratio: 5 / 7;
-  }
-
-  .panel-hand .whot-hand-fanned .whot-card-wrapper {
-    margin-left: -12px;
-  }
-
-  .panel-hand .whot-hand-fanned .whot-card-wrapper:first-child { margin-left: 0; }
-
-  .panel-hand .whot-hand-fanned .whot-card-wrapper:hover .whot-card,
-  .panel-hand .whot-hand-fanned .whot-card-wrapper:active .whot-card {
-    transform: translateY(-8px);
-  }
-
-  .whot-control-bar {
-    flex-shrink: 0;
-    margin: 0 10px 2px;
-    padding: 7px 8px;
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    border-radius: var(--radius);
-  }
-
-  .whot-control-bar .whot-controls-bar {
-    display: flex;
-    width: 100%;
-    max-width: none;
-    gap: 8px;
-    padding: 0;
-    background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border: 0;
-    box-shadow: none;
-  }
-
-  .whot-control-bar .whot-controls-bar .whot-btn {
-    flex: 1 1 0;
-    max-width: 140px;
-    min-height: 44px;
-    padding: 8px 7px;
-    font-size: 0.68rem;
-    justify-content: center;
-    white-space: nowrap;
-  }
-
-  .whot-control-bar .whot-controls-bar .whot-btn:nth-child(n + 4) { display: none; }
-
-  .whot-footer {
-    flex-shrink: 0;
-    margin: 0 10px;
-    padding: 5px 8px;
-    min-height: 22px;
-    justify-content: center;
-    font-size: 0.5rem;
-  }
-
-  .whot-footer-version { display: none; }
-}
-
-@media (max-width: 600px) {
-  .whot-header { margin: 4px 6px 0; }
-  .whot-game-panel { margin: 6px 6px 3px; padding: 8px 6px; gap: 6px; }
-  .panel-opponents { gap: 4px; }
-  .panel-opponent { max-width: 80px; font-size: 9px; }
-  .panel-center { gap: clamp(20px, 9vw, 32px); min-height: 76px; }
-  .panel-center .whot-deck-stack,
-  .panel-center .whot-deck-layer,
-  .panel-center .whot-deck-top,
-  .panel-center .whot-card { height: clamp(38px, 7vh, 48px); }
-  .panel-center .whot-deck-stack,
-  .panel-center .whot-deck-layer,
-  .panel-center .whot-deck-top { width: clamp(27px, 5.2vh, 34px); }
-  .panel-hand { min-height: 68px; }
-  .panel-hand .whot-card { height: clamp(46px, 9vh, 56px); }
-  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: -10px; }
-  .whot-control-bar { margin-left: 6px; margin-right: 6px; gap: 6px; }
-  .whot-control-bar .whot-controls-bar .whot-btn { padding: 7px 5px; font-size: 0.6rem; }
-}
-
-@media (max-width: 400px) {
-  .whot-header { margin: 3px 4px 0; padding: 6px 7px; }
-  .whot-header-left h1 { font-size: 0.68rem; }
-  .whot-header-actions .whot-btn { padding: 4px 5px; font-size: 0.52rem; }
-  .whot-game-panel { margin: 4px 4px 2px; padding: 7px 5px; }
-  .panel-placeholder-seat { width: 58px; font-size: 0.42rem; }
-  .panel-center { gap: 16px; min-height: 70px; }
-  .panel-center .whot-deck-stack,
-  .panel-center .whot-deck-layer,
-  .panel-center .whot-deck-top,
-  .panel-center .whot-card { height: clamp(36px, 6.8vh, 42px); }
-  .panel-center .whot-deck-stack,
-  .panel-center .whot-deck-layer,
-  .panel-center .whot-deck-top { width: clamp(25px, 4.8vh, 30px); }
-  .panel-action-log { font-size: 0.5rem; min-height: 32px; padding: 4px 6px; }
-  .panel-hand .whot-card { height: clamp(42px, 8.5vh, 50px); }
-  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: -8px; }
-}
-
-/* Compact mobile table: the board sizes to its content instead of stretching
-   the hand and the opponents to opposite ends of the viewport. */
-@media (max-width: 900px) {
-  .whot-page {
-    height: 100vh;
+    background-attachment: scroll;
     height: 100dvh;
     min-height: 0;
     display: flex;
@@ -1956,13 +1245,17 @@
   .whot-wrapper {
     height: 100%;
     min-height: 0;
-    padding: 54px 0 30px;
+    padding: 52px 0 28px;
     box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0;
+    overflow: hidden;
   }
 
+  /* ── Header (pinned top) ─────────────────────────────────────────────────── */
   .whot-header {
     position: absolute;
     top: 4px;
@@ -1970,9 +1263,34 @@
     right: 3vw;
     width: auto;
     margin: 0;
+    padding: 7px 10px;
+    min-height: 44px;
     z-index: 10;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-items: center;
   }
 
+  .whot-header-left { min-width: 0; flex: 1 1 auto; }
+  .whot-header-left p { display: none; }
+  .whot-header-left h1 {
+    font-size: 0.78rem;
+    gap: 5px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .whot-mode-badge { font-size: 0.48rem; padding: 2px 4px; }
+
+  .whot-header-actions { gap: 4px; flex-wrap: nowrap; flex-shrink: 0; }
+  .whot-header-actions .whot-btn {
+    min-height: 30px;
+    padding: 5px 7px;
+    font-size: 0.6rem;
+    letter-spacing: 0;
+  }
+
+  /* ── Banner alerts ───────────────────────────────────────────────────────── */
   .whot-banner-alert {
     position: absolute;
     top: 52px;
@@ -1982,34 +1300,57 @@
     z-index: 11;
   }
 
+  /* ── Mobile layout container ─────────────────────────────────────────────── */
   .whot-mobile-layout {
-    width: min(94vw, 420px);
-    flex: 0 1 auto;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    width: min(95vw, 420px);
+    flex: 1 1 auto;
     min-height: 0;
     margin: 0 auto;
-    gap: 10px;
+    gap: 6px;
+    padding: 2px 0 0;
   }
 
+  /* ── Hide desktop table ──────────────────────────────────────────────────── */
+  .game-table { display: none !important; }
+
+  /* ── Game panel (the felt card) ──────────────────────────────────────────── */
   .whot-game-panel {
-    width: min(90vw, 380px);
-    flex: 0 1 auto;
+    width: 100%;
+    flex: 1 1 auto;
     min-height: 0;
     margin: 0;
-    padding: 12px 10px;
+    padding: 8px 10px 10px;
     box-sizing: border-box;
-    gap: 8px;
-    border-radius: 24px;
-    background: color-mix(in srgb, var(--panel) 70%, transparent);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--panel) 84%, transparent);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    border: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+    box-shadow:
+      0 14px 34px rgba(0,0,0,0.46),
+      inset 0 1px 0 rgba(255,255,255,0.14),
+      inset 0 -18px 30px rgba(0,0,0,0.16);
+    overflow: visible;
   }
 
+  /* ── Player rail (opponents row) ─────────────────────────────────────────── */
   .player-rail {
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
     justify-content: center;
     gap: 5px;
-    padding: 0 2px 8px;
+    padding: 0 2px 7px;
     border-bottom: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
+    flex-shrink: 0;
   }
 
   .player-slot {
@@ -2029,16 +1370,12 @@
     box-shadow: 0 0 10px color-mix(in srgb, var(--teal) 25%, transparent);
   }
 
-  .player-slot.is-eliminated {
-    opacity: 0.45;
-    filter: grayscale(0.7);
-  }
+  .player-slot.is-eliminated { opacity: 0.45; filter: grayscale(0.7); }
 
   .player-slot.is-open {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 4px 5px;
     border: 1px dashed rgba(255,255,255,0.25);
     color: rgba(255,255,255,0.35);
     font-size: 9px;
@@ -2050,67 +1387,102 @@
     min-height: 50px;
     width: 100%;
     box-sizing: border-box;
+    padding: 3px 2px;
+    gap: 1px;
+    transform: none;
+    min-width: 0;
+    max-width: none;
   }
 
+  .player-slot .whot-opponent-seat.active-turn { transform: translateY(-1px); }
+  .player-slot .whot-opponent-header { font-size: 0.48rem; gap: 2px; }
+  .player-slot .whot-bot-tier-tag { font-size: 0.38rem; padding: 1px 3px; }
+  .player-slot .whot-opponent-hand-preview { margin-top: 1px; height: 22px; }
+  .player-slot .whot-opponent-stack { width: 38px; height: 22px; transform: none; }
+  .player-slot .whot-card-mini-back { width: 16px; height: 22px; left: 9px; }
+  .player-slot .whot-card-mini-back-0 { left: 1px; top: 1px; }
+  .player-slot .whot-card-mini-back-1 { left: 5px; top: 0; }
+  .player-slot .whot-card-mini-back-2 { left: 9px; top: 0; }
+  .player-slot .whot-card-mini-back-3 { left: 13px; top: 1px; }
+  .player-slot .whot-card-mini-back-4 { left: 17px; top: 2px; }
+  .player-slot .whot-card-mini-back-5 { left: 21px; top: 3px; }
+  .player-slot .whot-opponent-badge { font-size: 0.42rem; margin-top: 0; }
+  .player-slot .whot-opponent-status {
+    position: static;
+    width: auto; height: auto;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+    font-size: 0.4rem;
+    gap: 2px;
+  }
+  .player-slot .whot-status-dot { width: 3px; height: 3px; }
+  .player-slot .whot-last-card-flag,
+  .player-slot .whot-eliminated-badge,
+  .player-slot .whot-opponent-thought { display: none; }
+
+  /* ── Table center (market + discard + suit) ──────────────────────────────── */
   .table-center {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "market discard"
+      "suit   suit";
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 6px 2px;
+    gap: 7px 18px;
+    padding: 7px 4px 5px;
+    flex-shrink: 0;
   }
 
-  .pile-group {
+  .panel-draw-market  { grid-area: market; text-align: center; }
+  .panel-discard-pile { grid-area: discard; text-align: center; position: relative; }
+
+  .panel-discard-pile::before {
+    content: '';
+    position: absolute;
+    width: 70px;
+    height: 70px;
+    border: 1px solid color-mix(in srgb, var(--border-color) 35%, transparent);
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--teal) 12%, transparent), transparent 68%);
+    z-index: -1;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .suit-info {
+    grid-area: suit;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    gap: 3px;
+    justify-content: center;
+    gap: 5px;
+    margin-top: 2px;
     min-width: 0;
+    font-size: 0.625rem;
   }
 
   .table-center .whot-deck-stack,
   .table-center .whot-deck-layer,
   .table-center .whot-deck-top,
   .table-center .whot-card {
-    height: clamp(40px, 7.5vh, 48px);
+    height: clamp(52px, 8.2vh, 64px);
     width: auto;
     aspect-ratio: 5 / 7;
+    overflow: hidden !important;
+    border-radius: 6px;
   }
 
   .table-center .whot-deck-stack,
   .table-center .whot-deck-layer,
-  .table-center .whot-deck-top {
-    width: auto;
-    aspect-ratio: 5 / 7;
-  }
-
-  .panel-discard-pile {
-    position: relative;
-  }
-
-  .panel-discard-pile::before {
-    content: '';
-    position: absolute;
-    width: 64px;
-    height: 64px;
-    border: 1px solid color-mix(in srgb, var(--border-color) 35%, transparent);
-    border-radius: 50%;
-    z-index: -1;
-  }
+  .table-center .whot-deck-top { width: auto; aspect-ratio: 5 / 7; }
 
   .panel-center-label {
-    margin-top: 0;
+    text-align: center;
     font-size: 0.56rem;
-  }
-
-  .suit-info {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    font-size: 0.625rem;
+    color: rgba(255,255,255,0.45);
+    margin-top: 2px;
   }
 
   .active-suit-pill,
@@ -2119,11 +1491,12 @@
     align-items: center;
     gap: 5px;
     max-width: 100%;
-    padding: 3px 8px;
+    padding: 4px 10px;
     box-sizing: border-box;
     border-radius: 10px;
     font-size: 0.625rem;
     line-height: 1.2;
+    font-weight: 700;
   }
 
   .active-suit-pill {
@@ -2136,227 +1509,283 @@
     border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
   }
 
+  /* ── Action log ──────────────────────────────────────────────────────────── */
   .panel-action-log {
-    margin-top: 0;
-    min-height: 36px;
-    padding: 6px 10px;
-    border: 1px solid color-mix(in srgb, var(--border-color) 35%, transparent);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--panel) 55%, transparent);
-    font-size: 10px;
-    line-height: 1.5;
-  }
-
-  .panel-action-log .system-msg,
-  .panel-action-log .bot-msg {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-  }
-
-  .panel-action-log .system-msg { color: rgba(255,255,255,0.6); }
-  .panel-action-log .bot-msg { color: rgba(255,255,255,0.45); }
-
-  .panel-hand {
-    min-height: 0;
-    padding-top: 4px;
-    padding-bottom: 0;
-  }
-
-  .panel-hand .whot-card {
-    height: clamp(44px, 8.5vh, 54px);
-  }
-
-  .whot-control-bar {
-    width: min(90vw, 380px);
-    box-sizing: border-box;
-    margin: 8px auto 0;
-    padding: 7px 8px;
-  }
-
-  .whot-control-bar .whot-controls-bar .whot-btn {
-    flex: 1;
     min-height: 40px;
-    padding: 8px 10px;
-    font-size: 12px;
-  }
-
-  .whot-footer {
-    position: absolute;
-    right: 3vw;
-    bottom: 3px;
-    left: 3vw;
-    margin: 0;
-    padding: 4px 12px;
-    box-sizing: border-box;
-    text-align: center;
-    font-size: 9px;
-    color: rgba(255,255,255,0.4);
-  }
-}
-
-/* Final Galaxy S20 sizing. This must follow the generic <=400px rules so
-   full card faces are not reduced by the narrow-phone fallback. */
-@media (min-width: 360px) and (max-width: 400px) {
-  .whot-mobile-layout {
-    width: calc(100vw - 8px);
-    max-width: none;
-  }
-
-  .whot-game-panel {
-    width: 100%;
-    padding: 14px 10px 12px;
-    gap: 8px;
-  }
-
-  .whot-control-bar {
-    width: 100%;
-  }
-
-  .table-center {
-    gap: 8px 18px;
-    padding: 7px 4px;
-  }
-
-  .table-center .whot-deck-stack,
-  .table-center .whot-deck-layer,
-  .table-center .whot-deck-top,
-  .table-center .whot-card {
-    height: 56px;
-  }
-
-  .panel-discard-pile::before {
-    width: 72px;
-    height: 72px;
-  }
-
-  .panel-hand {
-    min-height: 76px;
-    padding: 8px 6px 10px;
-  }
-
-  .panel-hand .whot-card {
-    height: 64px;
-    padding: 4px;
-  }
-
-  .panel-hand .whot-card-corner {
-    font-size: 0.625rem;
-  }
-
-  .panel-hand .whot-pip-grid {
-    padding: 3px 5px;
-  }
-
-  .panel-hand .whot-action-title {
-    font-size: 0.44rem;
-  }
-
-  .panel-hand:has(.whot-card-wrapper:nth-child(9)) .whot-card {
-    height: 52px;
-  }
-}
-
-/* Reserve enough vertical felt space for full player-card faces on mobile. */
-@media (min-width: 360px) and (max-width: 400px) {
-  .whot-game-panel {
-    height: 390px;
-    min-height: 390px;
-    flex: 0 0 390px;
-    padding-bottom: 20px;
-  }
-
-  .panel-hand {
-    min-height: 108px;
-    margin-top: auto;
-    padding: 12px 6px 16px;
-  }
-
-  .panel-hand .whot-card {
-    height: 78px;
-  }
-
-  .panel-hand:has(.whot-card-wrapper:nth-child(8)) .whot-card {
-    height: 68px;
-  }
-
-  .panel-hand:has(.whot-card-wrapper:nth-child(9)) .whot-card {
-    height: 58px;
-  }
-}
-
-/* Final mobile spacing and visibility pass. */
-@media (max-width: 900px) {
-  .whot-game-panel {
-    height: auto;
-    min-height: 0;
-    flex: 0 1 auto;
-    padding-bottom: 16px;
-    gap: 8px;
-  }
-
-  .player-rail {
-    margin-bottom: 4px;
-    padding-bottom: 6px;
-  }
-
-  .table-center {
-    padding: 8px 4px;
-    gap: 10px;
-  }
-
-  .suit-info { margin-top: 4px; }
-
-  .panel-action-log {
-    min-height: 44px;
-    margin-top: 2px;
-    padding: 8px 12px;
+    padding: 7px 10px;
     border: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
     border-radius: 12px;
-    background: color-mix(in srgb, var(--panel) 60%, transparent);
+    background: color-mix(in srgb, var(--panel) 76%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     font-size: 11px;
     line-height: 1.6;
     text-align: center;
+    flex-shrink: 0;
+    overflow: hidden;
   }
 
   .panel-action-log .system-msg {
     color: rgba(255,255,255,0.7);
     font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .panel-action-log .bot-msg {
     margin-top: 2px;
     color: rgba(255,255,255,0.5);
     font-style: italic;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── Player hand ─────────────────────────────────────────────────────────── */
+  .panel-hand {
+    min-height: 62px;
+    margin-top: 4px;
+    padding: 7px 4px 0;
+    box-sizing: border-box;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 30%, transparent);
+    display: flex;
+    justify-content: center;
+    flex: 0 0 auto;
+    overflow: visible;
+    align-items: center;
+  }
+
+  .panel-hand .whot-hand-container {
+    min-height: 0;
+    width: 100%;
+    padding: 0;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .panel-hand .whot-hand-fanned {
+    width: 100%;
+    padding: 0 6px;
+    justify-content: center;
+    align-items: flex-end;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .panel-hand .taps-hint {
+    display: block;
+    font-size: 0.56rem;
+    color: rgba(255,255,255,0.35);
+    text-align: center;
+    padding: 3px 0 5px;
+    letter-spacing: 0.03em;
+    line-height: 1;
   }
 
   .panel-hand {
+    min-height: 84px;
+    margin-top: 2px;
+    padding: 6px 4px 0;
+    box-sizing: border-box;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 30%, transparent);
+    display: flex;
+    justify-content: center;
+    flex: 0 0 auto;
+    overflow: visible;
+    align-items: center;
+  }
+
+  .panel-hand .whot-hand-container {
     min-height: 0;
-    margin-top: 6px;
-    margin-bottom: -8px;
-    padding: 8px 4px 0;
+    width: 100%;
+    padding: 0;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .panel-hand .whot-hand-fanned {
+    width: 100%;
+    padding: 0 10px;
+    justify-content: center;
+    align-items: flex-end;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .panel-hand .taps-hint {
+    display: block;
+    font-size: 0.54rem;
+    color: rgba(255,255,255,0.45);
+    text-align: center;
+    padding: 2px 0 3px;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
   }
 
   .panel-hand .whot-card {
-    height: clamp(48px, 9vh, 58px);
-    margin-left: -10px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    height: clamp(68px, 11vh, 84px);
+    width: auto;
+    aspect-ratio: 5 / 7;
+    min-height: 64px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    pointer-events: auto;
+    overflow: hidden !important;
+    border-radius: 6px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
 
+  .panel-hand .whot-card-corner {
+    font-size: 9px;
+    padding: 1px 2px;
+    line-height: 1;
+  }
+
+  .panel-hand .whot-card-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden !important;
+    width: 100%;
+  }
+
+  .panel-hand .whot-pip-grid {
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    padding: 1px 2px;
+    gap: 1px;
+    align-items: center;
+    justify-items: center;
+    box-sizing: border-box;
+  }
+
+  .panel-hand .whot-pip-grid .shape-pip {
+    transform: scale(0.72);
+    transform-origin: center;
+    margin: -1px;
+  }
+
+  .panel-hand .whot-action-title {
+    font-size: 7.5px;
+    font-weight: 800;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .panel-hand .whot-card > * { pointer-events: none; }
+
   .panel-hand .whot-hand-fanned .whot-card-wrapper {
-    margin-left: -10px;
+    margin-left: clamp(-24px, -5vw, -18px);
+    touch-action: manipulation;
   }
 
   .panel-hand .whot-hand-fanned .whot-card-wrapper:first-child { margin-left: 0; }
 
+  .panel-hand .whot-card-wrapper.selected { z-index: 999 !important; }
+
+  .panel-hand .whot-card.selected {
+    transform: translateY(-16px);
+    z-index: 999;
+    box-shadow:
+      0 10px 24px rgba(0,0,0,0.6),
+      0 0 0 2px color-mix(in srgb, var(--teal) 75%, transparent),
+      inset 0 1px 0 rgba(255,255,255,0.5);
+  }
+
+  .panel-hand .whot-card:active {
+    transform: translateY(-8px) scale(0.98);
+    transition: transform 0.1s ease;
+  }
+
+  .panel-hand .whot-card.selected:active { transform: translateY(-12px) scale(0.98); }
+
+  .panel-hand .whot-card.selected::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--teal) 60%, transparent);
+    transform: translateX(-50%);
+  }
+
+  /* ── Cards — always solid, never translucent on mobile ───────────────────── */
+  .whot-card,
+  .card {
+    background-color: #f2ede4 !important;
+    background-image: none !important;
+    opacity: 1 !important;
+    isolation: isolate;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    filter: none !important;
+    mix-blend-mode: normal !important;
+    padding: 2px 2px;
+    overflow: hidden !important;
+    border-radius: 6px;
+    box-sizing: border-box;
+  }
+
+  .whot-card.is-wild {
+    background-color: #d9b64a !important;
+    background-image: linear-gradient(160deg, #d9b64a 0%, #b8912f 100%) !important;
+  }
+
+  .whot-card-corner {
+    font-size: 8.5px;
+    padding: 1px 2px;
+    line-height: 1;
+  }
+
+  .whot-wild-wordmark {
+    font-size: 0.85rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+  }
+
+  .whot-wild-sub {
+    font-size: 0.38rem;
+    letter-spacing: 0.05em;
+  }
+
+  .whot-pip-grid .shape-pip {
+    transform: scale(0.72);
+    transform-origin: center;
+  }
+
+  /* ── Control bar ─────────────────────────────────────────────────────────── */
   .whot-control-bar {
-    width: min(90vw, 380px);
+    width: 100%;
+    flex-shrink: 0;
     margin: 6px auto 0;
     padding: 0;
     gap: 8px;
+    display: flex;
+    background: color-mix(in srgb, var(--panel) 82%, transparent);
+    border: 0;
+    box-shadow: none;
+    box-sizing: border-box;
+  }
+
+  .whot-control-bar .whot-controls-bar {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    padding: 0;
     background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border: 0;
     box-shadow: none;
   }
@@ -2371,6 +1800,8 @@
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     font-size: 12px;
+    justify-content: center;
+    white-space: nowrap;
     transition: background 0.2s ease, transform 0.2s ease;
   }
 
@@ -2390,798 +1821,173 @@
     border-color: color-mix(in srgb, var(--red) 45%, transparent);
   }
 
-  .whot-card,
-  .card {
-    background-color: #f2ede4 !important;
-    background-image: none !important;
-    opacity: 1 !important;
-    isolation: isolate;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    filter: none !important;
-    mix-blend-mode: normal !important;
+  /* Hide overflow buttons (>3) to keep the bar clean */
+  .whot-control-bar .whot-controls-bar .whot-btn:nth-child(n + 4) { display: none; }
+
+  /* ── Footer (pinned bottom) ──────────────────────────────────────────────── */
+  .whot-footer {
+    position: absolute;
+    right: 3vw;
+    bottom: 3px;
+    left: 3vw;
+    width: auto;
+    margin: 0;
+    padding: 4px 12px;
+    box-sizing: border-box;
+    text-align: center;
+    font-size: 9px;
+    color: rgba(255,255,255,0.4);
   }
 
-  .whot-card.is-wild {
-    background-color: #d9b64a !important;
-    background-image: linear-gradient(160deg, #d9b64a 0%, #b8912f 100%) !important;
-  }
-}
+  .whot-footer-version { display: none; }
 
-@media (max-width: 400px) {
-  .whot-game-panel {
-    width: 94vw;
-    padding: 10px 8px 14px;
-    gap: 6px;
-  }
-
-  .player-slot { min-width: 54px; padding: 3px 4px; }
-  .table-center .whot-card { height: clamp(40px, 7.5vh, 48px); }
-  .panel-hand .whot-card { height: clamp(44px, 8.5vh, 52px); }
-  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: -8px; }
-  .panel-action-log { min-height: 40px; padding: 6px 10px; font-size: 10px; }
-  .whot-control-bar { width: 94vw; gap: 6px; }
-  .whot-control-bar .whot-controls-bar .whot-btn {
-    min-height: 42px;
-    padding: 8px 10px;
-    font-size: 11px;
+  /* ── Hint text ───────────────────────────────────────────────────────────── */
+  .taps-hint {
+    display: block;
+    font-size: 9px;
+    color: rgba(255,255,255,0.35);
+    text-align: center;
+    padding: 2px 0;
   }
 }
 
-/* Mobile visual hierarchy: the piles are the table focal point, with the
-   active suit, event feed, and hand following in a single readable rhythm. */
-@media (max-width: 900px) {
-  .whot-game-panel {
-    background: color-mix(in srgb, var(--panel) 84%, transparent);
-    box-shadow:
-      0 14px 34px rgba(0,0,0,0.46),
-      inset 0 1px 0 rgba(255,255,255,0.14),
-      inset 0 -18px 30px rgba(0,0,0,0.16);
-  }
-
-  .player-rail {
-    padding-bottom: 7px;
-  }
-
-  .table-center {
-    grid-template-columns: auto auto;
-    grid-template-areas:
-      "market discard"
-      "suit   suit";
-    gap: 7px 18px;
-    padding: 7px 4px 5px;
-  }
-
-  .panel-draw-market { grid-area: market; }
-  .panel-discard-pile { grid-area: discard; }
-
-  .suit-info {
-    grid-area: suit;
-    justify-self: center;
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .table-center .whot-deck-stack,
-  .table-center .whot-deck-layer,
-  .table-center .whot-deck-top,
-  .table-center .whot-card {
-    height: clamp(46px, 8.5vh, 56px);
-  }
-
-  .panel-discard-pile::before {
-    width: 70px;
-    height: 70px;
-    background: radial-gradient(circle, color-mix(in srgb, var(--teal) 12%, transparent), transparent 68%);
-  }
-
-  .active-suit-pill {
-    padding: 4px 10px;
-    font-weight: 700;
-  }
-
-  .panel-action-log {
-    min-height: 40px;
-    padding: 7px 10px;
-    background: color-mix(in srgb, var(--panel) 76%, transparent);
-  }
-
-  .panel-hand {
-    padding-top: 6px;
-    border-top: 1px solid color-mix(in srgb, var(--border-color) 30%, transparent);
-  }
-
-  .panel-hand .whot-card {
-    height: clamp(48px, 9vh, 58px);
-  }
-
-  .whot-control-bar {
-    background: color-mix(in srgb, var(--panel) 82%, transparent);
-  }
-}
-
-@media (max-width: 400px) {
+/* ─── ≤ 600px ──────────────────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .whot-game-panel { margin: 0; padding: 8px 8px 10px; gap: 6px; }
+  .player-rail { gap: 4px; padding: 0 1px 4px; }
+  .player-slot { max-width: 80px; font-size: 9px; }
+  .panel-action-log { font-size: 10px; }
   .table-center { gap: 6px 14px; }
   .table-center .whot-deck-stack,
   .table-center .whot-deck-layer,
   .table-center .whot-deck-top,
-  .table-center .whot-card { height: clamp(42px, 8vh, 50px); }
-  .panel-discard-pile::before { width: 62px; height: 62px; }
-  .panel-hand .whot-card { height: clamp(44px, 8.5vh, 52px); }
-}
-
-/* Keep the fanned hand inside the felt table at narrow mobile widths. */
-@media (max-width: 900px) {
-  .whot-mobile-layout {
-    width: min(94vw, 400px);
+  .table-center .whot-card {
+    height: clamp(52px, 8vh, 64px);
+    overflow: hidden !important;
+    border-radius: 6px;
   }
-
-  .whot-game-panel,
-  .whot-control-bar {
-    width: 100%;
-  }
-
-  .panel-hand {
-    min-height: 62px;
-    padding: 7px 4px 8px;
-    box-sizing: border-box;
-  }
-
-  .panel-hand .whot-hand-container {
-    padding: 0 2px 3px;
-    box-sizing: border-box;
-  }
-}
-
-@media (max-width: 400px) {
-  .whot-mobile-layout { width: 96vw; }
-  .whot-game-panel { width: 100%; }
-  .panel-hand { min-height: 58px; padding: 6px 2px 7px; }
-}
-
-/* Galaxy S20 and similar 360px Android viewports: use the available screen
-   width while retaining a small, deliberate edge inset. */
-@media (min-width: 360px) and (max-width: 400px) {
-  .whot-mobile-layout {
-    width: calc(100vw - 12px);
-    max-width: 400px;
-  }
-
-  .whot-game-panel {
-    width: 100%;
-    padding: 12px 10px 10px;
-  }
-
-  .whot-control-bar {
-    width: 100%;
-  }
-
-  .panel-hand {
-    min-height: 66px;
-    padding: 7px 5px 9px;
-  }
-
-  .panel-hand .whot-hand-container,
-  .panel-hand .whot-hand-fanned {
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
+  .panel-discard-pile::before { width: 60px; height: 60px; }
+  .panel-hand { min-height: 80px; }
   .panel-hand .whot-card {
-    height: clamp(46px, 8.5vh, 54px);
+    height: clamp(68px, 11vh, 82px);
+    overflow: hidden !important;
+    border-radius: 6px;
   }
-
-  /* A long hand remains within the panel instead of running past its edges. */
-  .panel-hand:has(.whot-card-wrapper:nth-child(9)) .whot-card {
-    height: clamp(40px, 7.5vh, 46px);
-  }
-
-  .panel-hand:has(.whot-card-wrapper:nth-child(9)) .whot-card-wrapper {
-    margin-left: -12px;
-  }
+  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: clamp(-24px, -5vw, -18px); }
+  .whot-control-bar { gap: 6px; }
+  .whot-control-bar .whot-controls-bar .whot-btn { padding: 8px 10px; font-size: 11px; }
+  .whot-modal-card { max-height: 85vh; overflow-y: auto; padding: var(--gap-md); }
+  .whot-suit-picker-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
-@media (max-width: 400px) {
-  .whot-wrapper { padding-top: 48px; }
-  .whot-game-panel { width: 94vw; padding: 10px 8px; gap: 6px; }
-  .player-rail { gap: 4px; }
-  .player-slot { min-width: 54px; padding: 3px 4px; }
-  .table-center { gap: 8px; padding: 5px 2px; }
-  .table-center .whot-deck-stack,
-  .table-center .whot-deck-layer,
-  .table-center .whot-deck-top,
-  .table-center .whot-card { height: clamp(36px, 7vh, 42px); }
-  .panel-discard-pile::before { width: 56px; height: 56px; }
-  .active-suit-pill,
-  .penalty-pill { padding: 3px 6px; font-size: 0.56rem; }
-  .panel-action-log { font-size: 10px; }
-  .panel-hand .whot-card { height: clamp(40px, 8vh, 48px); }
-  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: -10px; }
-  .whot-control-bar { width: 94vw; gap: 6px; }
-  .whot-control-bar .whot-controls-bar .whot-btn {
-    padding: 6px 8px;
-    font-size: 11px;
-    min-height: 38px;
-  }
-}
+/* ─── ≤ 420px (Samsung A55, iPhones, compact Android) ─────────────────────── */
+@media (max-width: 420px) {
+  .whot-wrapper { padding: 44px 0 20px; }
+  .whot-header { left: 2vw; right: 2vw; padding: 5px 8px; min-height: 40px; }
+  .whot-header-left h1 { font-size: 0.66rem; }
+  .whot-header-actions .whot-btn { padding: 4px 6px; font-size: 0.52rem; min-height: 28px; }
+  .whot-mode-badge { font-size: 0.42rem; padding: 1px 3px; }
 
-/* Final mobile layout contract. These rules intentionally come last so the
-   mobile panel is not affected by the earlier desktop-table fallbacks. */
-@media (max-width: 900px) {
-  .whot-page {
-    height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .whot-wrapper {
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-    overflow: hidden;
-  }
-
-  .whot-header {
-    position: relative;
-    inset: auto;
-    flex: 0 0 auto;
-    width: calc(100% - 16px);
-    margin: 6px 8px 0;
-    min-height: 44px;
-    padding: 7px 10px;
-    flex-wrap: nowrap;
-  }
-
-  .whot-header-left p { display: none; }
-  .whot-header-left { min-width: 0; flex: 1 1 auto; }
-  .whot-header-left h1 { font-size: 0.78rem; white-space: nowrap; }
-  .whot-header-actions { flex-wrap: nowrap; gap: 4px; }
-  .whot-header-actions .whot-btn {
-    min-height: 32px;
-    padding: 5px 7px;
-    font-size: 0.6rem;
-  }
-
-  .whot-mobile-layout {
-    width: calc(100% - 16px);
-    height: auto;
-    flex: 1 1 auto;
-    min-height: 0;
-    margin: 0 8px;
-    gap: 6px;
-  }
-
+  .whot-mobile-layout { width: calc(100vw - 8px); max-width: none; gap: 5px; }
   .whot-game-panel {
     width: 100%;
-    height: auto;
-    min-height: 0;
-    flex: 1 1 auto;
-    margin: 8px 0 0;
-    padding: 10px 8px 8px;
-    gap: 6px;
-    overflow: hidden;
-  }
-
-  .player-rail {
-    display: flex;
-    flex-wrap: nowrap;
-    justify-content: center;
-    align-items: stretch;
+    padding: 8px 8px 10px;
     gap: 5px;
-    min-height: 58px;
-    padding: 0 0 6px;
-    overflow: hidden;
+    border-radius: 18px;
   }
 
+  /* Opponents: 3 bots in clean non-wrapping row */
+  .player-rail {
+    flex-wrap: nowrap;
+    gap: 3px;
+    padding: 0 1px 4px;
+    justify-content: space-between;
+  }
   .player-slot {
     flex: 1 1 0;
     min-width: 0;
-    max-width: 92px;
-    min-height: 50px;
-    padding: 3px;
-    border-radius: var(--radius);
-  }
-
-  .player-slot .whot-opponent-seat {
-    width: 100%;
-    min-width: 0;
     max-width: none;
-    height: 50px;
-    padding: 3px 2px;
-    gap: 1px;
-    transform: none;
+    min-height: 44px;
+    padding: 2px 3px;
+    border-radius: 8px;
   }
+  .player-slot .whot-opponent-seat { min-height: 44px; padding: 2px 2px; }
+  .player-slot .whot-opponent-header { font-size: 0.44rem; }
 
-  .player-slot .whot-opponent-seat.active-turn { transform: translateY(-1px); }
-  .player-slot .whot-opponent-header { font-size: 0.48rem; }
-  .player-slot .whot-bot-tier-tag { font-size: 0.38rem; }
-  .player-slot .whot-opponent-hand-preview { margin-top: 1px; height: 19px; }
-  .player-slot .whot-opponent-stack { width: 36px; height: 20px; transform: none; }
-  .player-slot .whot-card-mini-back { width: 14px; height: 20px; }
-  .player-slot .whot-opponent-badge { font-size: 0.4rem; margin-top: 0; }
-  .player-slot .whot-opponent-status { font-size: 0.38rem; gap: 2px; }
-  .player-slot .whot-status-dot { width: 3px; height: 3px; }
-  .player-slot .whot-opponent-thought,
-  .player-slot .whot-last-card-flag,
-  .player-slot .whot-eliminated-badge { display: none; }
-
-  .table-center {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "market discard"
-      "suit suit";
-    align-items: center;
-    justify-items: center;
-    gap: 6px 12px;
-    min-height: 0;
-    padding: 5px 2px;
-  }
-
-  .panel-draw-market { grid-area: market; }
-  .panel-discard-pile { grid-area: discard; }
-  .suit-info {
-    grid-area: suit;
-    display: flex;
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
-    gap: 5px;
-    margin: 0;
-  }
-
+  /* Table center */
+  .table-center { gap: 4px 10px; padding: 4px 2px; }
   .table-center .whot-deck-stack,
   .table-center .whot-deck-layer,
   .table-center .whot-deck-top,
   .table-center .whot-card {
-    height: clamp(36px, 6.5vh, 44px);
-    width: auto;
-    aspect-ratio: 5 / 7;
+    height: clamp(50px, 7.8vh, 62px);
+    overflow: hidden !important;
+    border-radius: 6px;
   }
+  .panel-discard-pile::before { width: 50px; height: 50px; }
+  .panel-center-label { font-size: 0.52rem; margin-top: 3px; }
 
-  .table-center .whot-deck-stack,
-  .table-center .whot-deck-layer,
-  .table-center .whot-deck-top { width: clamp(26px, 5vh, 32px); }
-  .table-center .whot-deck-label,
-  .panel-center-label { font-size: 0.48rem; }
   .active-suit-pill,
-  .penalty-pill { padding: 3px 8px; font-size: 0.56rem; }
+  .penalty-pill { padding: 2px 6px; font-size: 0.54rem; }
 
+  /* Action log */
   .panel-action-log {
-    flex: 0 0 auto;
-    margin-top: auto;
-    min-height: 36px;
-    margin: 0;
-    padding: 5px 8px;
-    font-size: 0.58rem;
-    line-height: 1.4;
-    border-radius: var(--radius);
+    min-height: 30px;
+    max-height: 42px;
+    padding: 4px 8px;
+    font-size: 9.5px;
+    line-height: 1.35;
   }
 
-  .panel-action-log .system-msg,
-  .panel-action-log .bot-msg {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .panel-hand {
-    flex: 0 0 auto;
-    min-height: 66px;
-    margin: 0;
-    padding: 5px 0 0;
-    overflow: visible;
-  }
-
-  .panel-hand .whot-hand-container {
-    width: 100%;
-    min-height: 0;
-    padding: 0 0 3px;
-  }
-
-  .panel-hand .whot-hand-fanned {
-    width: 100%;
-    padding: 0 4px;
-    justify-content: center;
-  }
-
+  /* Hand: solid, readable cards without overflow */
+  .panel-hand { min-height: 80px; padding: 4px 2px 0; }
   .panel-hand .whot-card {
-    height: clamp(44px, 8.5vh, 54px);
-    width: auto;
-    aspect-ratio: 5 / 7;
-    overflow: hidden;
+    height: clamp(66px, 10.5vh, 80px);
+    min-height: 62px;
+    padding: 2px 2px;
+    overflow: hidden !important;
+    border-radius: 6px;
   }
-
-  .panel-hand .whot-card-body {
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .panel-hand .whot-pip-grid {
-    min-height: 0;
-    padding: 1px 3px;
-  }
-
   .panel-hand .whot-card-corner {
-    min-height: 0;
+    font-size: 8.5px;
     padding: 1px 2px;
-    font-size: 0.42rem;
+    line-height: 1;
   }
-
-  .panel-hand .whot-corner-symbol,
-  .panel-hand .shape-pip {
-    transform: scale(0.68);
-    transform-origin: center;
-  }
-
-  .panel-hand .whot-action-center {
-    min-height: 0;
-    gap: 1px;
-    overflow: hidden;
-  }
-
-  .panel-hand .whot-action-title {
-    max-width: 100%;
-    padding: 1px 2px;
-    font-size: 0.3rem;
-    letter-spacing: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .panel-hand .whot-wild-wordmark {
     font-size: 0.8rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
   }
-
   .panel-hand .whot-wild-sub {
     font-size: 0.36rem;
+    letter-spacing: 0.05em;
   }
-
-  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: -10px; }
-  .panel-hand .whot-hand-fanned .whot-card-wrapper:first-child { margin-left: 0; }
-
-  .whot-control-bar {
-    flex: 0 0 auto;
-    width: calc(100% - 16px);
-    margin: 0 8px 2px;
-    padding: 5px 6px;
-    min-height: 52px;
-    gap: 6px;
-  }
-
-  .whot-control-bar .whot-controls-bar {
-    display: flex;
-    width: 100%;
-    gap: 6px;
-  }
-
-  .whot-control-bar .whot-controls-bar .whot-btn {
-    display: inline-flex;
-    flex: 1 1 0;
-    max-width: none;
-    min-height: 42px;
-    padding: 7px 5px;
-    font-size: 0.62rem;
-    justify-content: center;
-    white-space: nowrap;
-  }
-
-  .whot-control-bar .whot-controls-bar .whot-btn:nth-child(n + 4) { display: none; }
-  .whot-footer {
-    position: relative;
-    inset: auto;
-    flex: 0 0 22px;
-    width: calc(100% - 16px);
-    margin: 0 8px;
-    padding: 4px 8px;
-    font-size: 0.5rem;
-    justify-content: center;
-  }
-  .whot-footer-version { display: none; }
-}
-
-@media (max-width: 400px) {
-  .whot-header { width: calc(100% - 8px); margin: 3px 4px 0; padding: 6px 7px; }
-  .whot-header-left h1 { font-size: 0.68rem; }
-  .whot-header-actions .whot-btn { padding: 4px 5px; font-size: 0.52rem; }
-  .whot-mobile-layout { width: calc(100% - 8px); margin: 0 4px; }
-  .whot-game-panel { margin-top: 4px; padding: 8px 6px 6px; gap: 5px; }
-  .player-rail { gap: 4px; }
-  .player-slot { max-width: 80px; }
-  .table-center { gap: 5px 10px; }
-  .table-center .whot-deck-stack,
-  .table-center .whot-deck-layer,
-  .table-center .whot-deck-top,
-  .table-center .whot-card { height: clamp(32px, 6vh, 40px); }
-  .table-center .whot-deck-stack,
-  .table-center .whot-deck-layer,
-  .table-center .whot-deck-top { width: clamp(23px, 4.5vh, 29px); }
-  .panel-hand { min-height: 58px; }
-  .panel-hand .whot-card { height: clamp(40px, 8vh, 50px); }
-  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: -8px; }
-  .whot-control-bar { width: calc(100% - 8px); margin: 0 4px 2px; }
-}
-
-/* Final mobile centering and touch interaction pass. The existing mobile
-   layout wrapper is the center group for the panel and controls. */
-@media (max-width: 900px) {
-  .whot-page {
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-  }
-
-  .whot-wrapper {
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-    justify-content: center;
-    align-items: center;
-    overflow: hidden;
-  }
-
-  .whot-header {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    width: auto;
-    margin: 0;
-    padding: 8px 12px;
-    z-index: 10;
-  }
-
-  .whot-mobile-layout {
-    display: flex !important;
-    flex: 0 1 auto;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    padding: 60px 0 40px;
-    box-sizing: border-box;
-    gap: 0;
-  }
-
-  .whot-game-panel {
-    width: min(92vw, 400px);
-    margin: 0 auto;
-    padding: 14px 12px 18px;
-    gap: 10px;
-    flex: 0 1 auto;
-    max-height: calc(100dvh - 132px);
-    overflow: hidden;
-  }
-
-  .whot-control-bar {
-    width: min(92vw, 400px);
-    margin: 10px auto 0;
-    padding: 0;
-    display: flex;
-    gap: 8px;
-  }
-
-  .whot-footer {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    margin: 0;
-    padding: 6px 12px;
-    text-align: center;
-    font-size: 9px;
-  }
-
-  .panel-hand .whot-card {
-    height: clamp(58px, 11vh, 72px);
-    aspect-ratio: 5 / 7;
-    margin-left: -14px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .panel-hand .whot-card:first-child { margin-left: 0; }
-
-  .panel-hand .whot-card,
-  .panel-hand .whot-card-wrapper {
-    pointer-events: auto;
-  }
-
-  .panel-hand .whot-card > * { pointer-events: none; }
-
-  .panel-hand .whot-card.selected,
-  .panel-hand .whot-card.active {
-    transform: translateY(-14px) scale(0.98);
-    z-index: 999;
-    box-shadow:
-      0 2px 6px rgba(0,0,0,0.4),
-      0 0 0 2px color-mix(in srgb, var(--teal) 70%, transparent),
-      inset 0 2px 4px rgba(0,0,0,0.2);
-  }
-
-  .panel-hand .whot-card:active {
-    transform: translateY(-14px) scale(0.98);
-    z-index: 999;
-    box-shadow:
-      0 2px 6px rgba(0,0,0,0.4),
-      inset 0 2px 4px rgba(0,0,0,0.2);
-  }
-
-  .panel-hand .whot-card.selected::after,
-  .panel-hand .whot-card.active::after {
-    content: '';
-    position: absolute;
-    bottom: -8px;
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--teal);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--teal) 60%, transparent);
-    transform: translateX(-50%);
-  }
-
-  .table-center .whot-card {
-    height: clamp(52px, 9.5vh, 64px);
-    aspect-ratio: 5 / 7;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-    touch-action: manipulation;
-  }
-
-  .table-center .whot-card:active,
-  .table-center .whot-card.active {
-    transform: translateY(-8px) scale(0.96);
-    z-index: 10;
-    box-shadow:
-      0 2px 6px rgba(0,0,0,0.4),
-      inset 0 2px 4px rgba(0,0,0,0.2);
-  }
-
-  .panel-hand .whot-card-corner {
-    font-size: clamp(11px, 2.6vw, 15px);
-  }
-
-  .panel-hand .whot-pip-grid {
-    min-height: 0;
-    padding: 2px 4px;
-  }
-
   .panel-hand .whot-action-title {
-    font-size: clamp(8px, 1.8vw, 10px);
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 7.5px;
+  }
+  .panel-hand .whot-pip-grid .shape-pip {
+    transform: scale(0.7);
+    transform-origin: center;
+  }
+  .panel-hand .whot-hand-fanned .whot-card-wrapper { margin-left: clamp(-23px, -5.2vw, -18px); }
+  .panel-hand .whot-card.selected::after { width: 5px; height: 5px; bottom: -6px; }
+  .panel-hand .taps-hint { font-size: 0.5rem; padding: 2px 0 3px; }
+
+  /* Control buttons */
+  .whot-control-bar { width: 100%; gap: 4px; margin-top: 5px; }
+  .whot-control-bar .whot-controls-bar .whot-btn {
+    min-height: 40px;
+    padding: 7px 6px;
+    font-size: 10.5px;
+    border-radius: 10px;
   }
 
-  .taps-hint {
-    display: block;
-    font-size: 9px;
-    color: rgba(255,255,255,0.35);
-    text-align: center;
-    padding: 2px 0;
-  }
+  .whot-footer { font-size: 8px; padding: 3px 10px; }
 }
 
-@media (max-width: 400px) {
-  .whot-mobile-layout { padding: 52px 0 34px; }
-
-  .whot-game-panel {
-    width: 95vw;
-    padding: 12px 8px 16px;
-    gap: 8px;
-  }
-
-  .table-center .whot-card {
-    height: clamp(46px, 8.5vh, 56px);
-  }
-
-  .panel-hand .whot-card {
-    height: clamp(52px, 10vh, 64px);
-    margin-left: -12px;
-    min-height: 44px;
-  }
-
-  .panel-hand .whot-card.selected::after,
-  .panel-hand .whot-card.active::after {
-    width: 5px;
-    height: 5px;
-    bottom: -6px;
-  }
-
-  .whot-control-bar button {
-    min-height: 44px;
-    padding: 8px 12px;
-  }
-
-  .taps-hint { font-size: 8px; }
-}
-
-/* Touch selection for the player hand. Card face styling stays above; these
-   rules only control interaction feedback and the hand's mobile affordance. */
-@media (max-width: 900px) {
-  .panel-hand .whot-card-wrapper {
-    touch-action: manipulation;
-  }
-
-  .panel-hand .whot-card {
-    min-height: 48px;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    pointer-events: auto;
-    overflow: visible;
-  }
-
-  .panel-hand .whot-card > * {
-    pointer-events: none;
-  }
-
-  .panel-hand .whot-card-wrapper.selected {
-    z-index: 999 !important;
-  }
-
-  .panel-hand .whot-card.selected {
-    transform: translateY(-14px);
-    z-index: 999;
-    box-shadow:
-      0 8px 20px rgba(0,0,0,0.5),
-      0 0 0 2px color-mix(in srgb, var(--teal) 70%, transparent),
-      inset 0 1px 0 rgba(255,255,255,0.4);
-  }
-
-  .panel-hand .whot-card:active {
-    transform: translateY(-8px) scale(0.98);
-    transition: transform 0.1s ease;
-  }
-
-  .panel-hand .whot-card.selected:active {
-    transform: translateY(-10px) scale(0.98);
-  }
-
-  .panel-hand .whot-card.selected::after {
-    content: '';
-    position: absolute;
-    bottom: -8px;
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--teal);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--teal) 60%, transparent);
-    transform: translateX(-50%);
-  }
-
-  .taps-hint {
-    display: block;
-    font-size: 9px;
-    color: rgba(255,255,255,0.35);
-    text-align: center;
-    padding: 2px 0;
-  }
-}
-
+/* ─── Desktop: hide mobile-only elements ──────────────────────────────────── */
 @media (min-width: 901px) {
   .taps-hint { display: none; }
 }
 
-@media (max-width: 400px) {
-  .panel-hand .whot-card { min-height: 44px; }
 
-  .panel-hand .whot-card.selected::after {
-    width: 5px;
-    height: 5px;
-    bottom: -6px;
-  }
-
-  .taps-hint { font-size: 8px; }
-}

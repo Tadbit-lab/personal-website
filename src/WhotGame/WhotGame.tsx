@@ -782,11 +782,6 @@ const WhotGame: React.FC = () => {
                   />
                 </div>
               ))}
-              {Array.from({ length: 2 }).map((_, index) => (
-                <div className="player-slot is-open" key={`mobile-open-seat-${index}`}>
-                  Seat {index + 4} - Open
-                </div>
-              ))}
             </div>
 
             <div className="table-center">

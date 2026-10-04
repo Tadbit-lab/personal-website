@@ -65,9 +65,10 @@ const Hand: React.FC<HandProps> = ({
           )
         })}
       </div>
-      <span className="taps-hint">Tap a card to select, then tap it again to play</span>
+      <p className="taps-hint">Tap to select · tap again to play</p>
     </div>
   )
+
 }
 
 export default Hand
