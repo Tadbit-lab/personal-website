@@ -1,156 +1,194 @@
 import { gameSocket } from './GameSocket'
 
-/**
- * VoiceChat — WebRTC audio-only peer connection.
- * Uses the existing Socket.io connection (gameSocket) for signaling.
- *
- * Signaling event names (server must relay these between peers in the same room):
- *   emit:   'voice_offer'   { roomId, sdp: RTCSessionDescriptionInit }
- *   emit:   'voice_answer'  { roomId, sdp: RTCSessionDescriptionInit }
- *   emit:   'voice_ice'     { roomId, candidate: RTCIceCandidateInit }
- *   listen: 'voice_offer'   { sdp }
- *   listen: 'voice_answer'  { sdp }
- *   listen: 'voice_ice'     { candidate }
- */
+export type VoiceChatStatus = 'connecting' | 'connected' | 'muted' | 'error' | 'off'
+
 export class VoiceChat {
   private pc: RTCPeerConnection | null = null
   private localStream: MediaStream | null = null
   private remoteAudio: HTMLAudioElement | null = null
   private roomId: string | null = null
-  private isMuted = false
+  private isMuted = this.readMutedPreference()
+  private statusListener: ((status: VoiceChatStatus, message?: string) => void) | null = null
+  private removeListeners: Array<() => void> = []
+  private pendingCandidates: RTCIceCandidateInit[] = []
+  private pendingOffer: RTCSessionDescriptionInit | null = null
+  private generation = 0
 
   private readonly iceServers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
   ]
 
-  // ─── Internal helpers ───────────────────────────────────────
-
-  private getSocket() {
-    return gameSocket.isConnected ? gameSocket : null
+  private readMutedPreference(): boolean {
+    try { return localStorage.getItem('whot-voice-muted') === 'true' } catch { return false }
   }
 
-  private createPeerConnection(): RTCPeerConnection {
-    const pc = new RTCPeerConnection({ iceServers: this.iceServers })
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate && this.roomId) {
-        const socket = this.getSocket()
-        socket?.['socket']?.emit('voice_ice', {
-          roomId: this.roomId,
-          candidate: event.candidate.toJSON(),
-        })
-      }
-    }
-
-    pc.ontrack = (event) => {
-      if (!this.remoteAudio) {
-        this.remoteAudio = new Audio()
-        this.remoteAudio.autoplay = true
-        document.body.appendChild(this.remoteAudio)
-      }
-      const [remoteStream] = event.streams
-      this.remoteAudio.srcObject = remoteStream
-    }
-
-    pc.onconnectionstatechange = () => {
-      console.info('[VoiceChat] Connection state:', pc.connectionState)
-    }
-
-    this.pc = pc
-    return pc
+  private saveMutedPreference(value: boolean): void {
+    try { localStorage.setItem('whot-voice-muted', String(value)) } catch {}
   }
 
-  private async captureLocalAudio(): Promise<MediaStream> {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-    this.localStream = stream
-    return stream
-  }
-
-  private addLocalTracks(pc: RTCPeerConnection, stream: MediaStream) {
-    for (const track of stream.getTracks()) {
-      pc.addTrack(track, stream)
-    }
-  }
-
-  // ─── Public API ─────────────────────────────────────────────
-
-  /**
-   * Called by the player who initiates the call (typically the match creator).
-   * Creates an offer and sends it via Socket.io signaling.
-   */
-  async initiateCall(roomId: string): Promise<void> {
+  async start(roomId: string, initiator: boolean, onStatus: (status: VoiceChatStatus, message?: string) => void): Promise<void> {
+    this.destroy()
+    const generation = this.generation
     this.roomId = roomId
-    const pc = this.createPeerConnection()
-    const stream = await this.captureLocalAudio()
-    this.addLocalTracks(pc, stream)
+    this.statusListener = onStatus
+    this.setStatus('connecting')
 
-    const offer = await pc.createOffer({ offerToReceiveAudio: true })
-    await pc.setLocalDescription(offer)
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone access is unavailable in this browser.')
+      const pc = new RTCPeerConnection({ iceServers: this.iceServers })
+      this.pc = pc
+      pc.onicecandidate = ({ candidate }) => {
+        if (candidate && this.roomId === roomId) {
+          gameSocket.emitIceCandidate({ roomId, candidate: candidate.toJSON() })
+        }
+      }
+      pc.ontrack = ({ streams }) => {
+        const [remoteStream] = streams
+        if (!remoteStream) return
+        if (!this.remoteAudio) {
+          this.remoteAudio = new Audio()
+          this.remoteAudio.autoplay = true
+        }
+        this.remoteAudio.srcObject = remoteStream
+        void this.remoteAudio.play().catch(() => {})
+      }
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') this.setStatus(this.isMuted ? 'muted' : 'connected')
+        if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+          this.setStatus('error', 'Voice connection was interrupted.')
+        }
+      }
 
-    const socket = this.getSocket()
-    socket?.['socket']?.emit('voice_offer', { roomId, sdp: offer })
+      this.removeListeners = [
+        gameSocket.onVoiceOffer((payload) => {
+          if (!initiator && payload.roomId === roomId && payload.sdp) {
+            if (!this.localStream) this.pendingOffer = payload.sdp
+            else void this.answerOffer(payload.sdp).catch((error: unknown) => this.fail(error))
+          }
+        }),
+        gameSocket.onVoiceAnswer((payload) => {
+          if (initiator && payload.roomId === roomId && payload.sdp) {
+            void pc.setRemoteDescription(payload.sdp).then(() => this.flushCandidates()).catch((error: unknown) => this.fail(error))
+          }
+        }),
+        gameSocket.onIceCandidate((payload) => {
+          if (payload.roomId === roomId && payload.candidate) void this.receiveCandidate(payload.candidate)
+        }),
+        gameSocket.onDisconnect(() => {
+          this.fail(new Error('Voice signaling disconnected.'))
+          this.destroy()
+        }),
+      ]
 
-    // Listen for the answer
-    socket?.['socket']?.on('voice_answer', async ({ sdp }: { sdp: RTCSessionDescriptionInit }) => {
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp))
-    })
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      if (generation !== this.generation || this.pc !== pc) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      this.localStream = stream
+      stream.getAudioTracks().forEach((track) => {
+        track.enabled = !this.isMuted
+        pc.addTrack(track, stream)
+      })
 
-    // Listen for ICE candidates from remote
-    socket?.['socket']?.on('voice_ice', async ({ candidate }: { candidate: RTCIceCandidateInit }) => {
-      await pc.addIceCandidate(new RTCIceCandidate(candidate))
-    })
+      if (initiator) {
+        const offer = await pc.createOffer()
+        await pc.setLocalDescription(offer)
+        gameSocket.emitVoiceOffer({ roomId, sdp: offer })
+      } else if (this.pendingOffer) {
+        const offer = this.pendingOffer
+        this.pendingOffer = null
+        await this.answerOffer(offer)
+      }
+    } catch (error) {
+      if (generation === this.generation) this.fail(error)
+      throw error
+    }
   }
 
-  /**
-   * Called by the player who receives the offer.
-   */
-  async answerCall(offer: RTCSessionDescriptionInit, roomId: string): Promise<void> {
-    this.roomId = roomId
-    const pc = this.createPeerConnection()
-    const stream = await this.captureLocalAudio()
-    this.addLocalTracks(pc, stream)
-
-    await pc.setRemoteDescription(new RTCSessionDescription(offer))
+  private async answerOffer(offer: RTCSessionDescriptionInit): Promise<void> {
+    const pc = this.pc
+    const roomId = this.roomId
+    if (!pc || !roomId) return
+    await pc.setRemoteDescription(offer)
+    await this.flushCandidates()
     const answer = await pc.createAnswer()
     await pc.setLocalDescription(answer)
+    gameSocket.emitVoiceAnswer({ roomId, sdp: answer })
+  }
 
-    const socket = this.getSocket()
-    socket?.['socket']?.emit('voice_answer', { roomId, sdp: answer })
+  private async receiveCandidate(candidate: RTCIceCandidateInit): Promise<void> {
+    if (!this.pc?.remoteDescription) {
+      this.pendingCandidates.push(candidate)
+      return
+    }
+    try {
+      await this.pc.addIceCandidate(candidate)
+    } catch (error) {
+      this.fail(error)
+    }
+  }
 
-    // Listen for ICE candidates from remote
-    socket?.['socket']?.on('voice_ice', async ({ candidate }: { candidate: RTCIceCandidateInit }) => {
-      await pc.addIceCandidate(new RTCIceCandidate(candidate))
-    })
+  private async flushCandidates(): Promise<void> {
+    const candidates = this.pendingCandidates.splice(0)
+    for (const candidate of candidates) await this.pc?.addIceCandidate(candidate)
+  }
+
+  private fail(error: unknown): void {
+    const message = error instanceof DOMException && error.name === 'NotAllowedError'
+      ? 'Microphone permission was denied.'
+      : error instanceof Error
+        ? error.message
+        : 'Voice chat could not connect.'
+    this.setStatus('error', message)
+  }
+
+  private setStatus(status: VoiceChatStatus, message?: string): void {
+    this.statusListener?.(status, message)
   }
 
   mute(): void {
     this.isMuted = true
-    this.localStream?.getAudioTracks().forEach((t) => { t.enabled = false })
+    this.saveMutedPreference(true)
+    this.localStream?.getAudioTracks().forEach((track) => { track.enabled = false })
+    this.setStatus('muted')
   }
 
   unmute(): void {
     this.isMuted = false
-    this.localStream?.getAudioTracks().forEach((t) => { t.enabled = true })
+    this.saveMutedPreference(false)
+    this.localStream?.getAudioTracks().forEach((track) => { track.enabled = true })
+    this.setStatus(this.pc?.connectionState === 'connected' ? 'connected' : 'connecting')
   }
 
-  get muted(): boolean {
-    return this.isMuted
-  }
+  get muted(): boolean { return this.isMuted }
 
-  endCall(): void {
-    this.localStream?.getTracks().forEach((t) => t.stop())
+  destroy(): void {
+    this.generation += 1
+    this.removeListeners.forEach((remove) => remove())
+    this.removeListeners = []
+    this.localStream?.getTracks().forEach((track) => track.stop())
     this.localStream = null
-    this.pc?.close()
-    this.pc = null
+    if (this.pc) {
+      this.pc.onicecandidate = null
+      this.pc.ontrack = null
+      this.pc.onconnectionstatechange = null
+      this.pc.close()
+      this.pc = null
+    }
     if (this.remoteAudio) {
+      this.remoteAudio.pause()
       this.remoteAudio.srcObject = null
-      this.remoteAudio.remove()
       this.remoteAudio = null
     }
+    this.pendingCandidates = []
+    this.pendingOffer = null
     this.roomId = null
-    this.isMuted = false
+    this.statusListener = null
   }
+
+  endCall(): void { this.destroy() }
 }
 
 export const voiceChat = new VoiceChat()

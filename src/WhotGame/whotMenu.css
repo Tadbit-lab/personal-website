@@ -279,19 +279,6 @@
   box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
 }
 
-.menu-admin-badge {
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #f59e0b;
-  background: rgba(245, 158, 11, 0.16);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  padding: 2px 7px;
-  border-radius: 4px;
-}
-
-
 /* Mode pill badge */
 .mode-pill {
   display: inline-flex;
@@ -500,4 +487,35 @@
   border: 1px solid rgba(255, 255, 255, 0.2);
   padding: 1px 6px;
   border-radius: 4px;
+}
+
+.menu-player-links {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 auto 1.75rem;
+}
+
+.menu-player-links a {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid rgba(148, 163, 184, .24);
+  border-radius: 7px;
+  background: rgba(8, 16, 14, .56);
+  color: #cbd5d1;
+  font: 600 11px 'DM Mono', monospace;
+  transition: border-color .18s ease, color .18s ease, background .18s ease;
+}
+
+.menu-player-links a:hover {
+  border-color: rgba(99, 214, 173, .55);
+  background: rgba(16, 80, 58, .28);
+  color: #f2f0e9;
+}
+
+@media (max-width: 480px) {
+  .menu-player-links { width: 100%; padding: 0 1rem; }
+  .menu-player-links a { flex: 1; justify-content: center; padding: 0 8px; }
 }

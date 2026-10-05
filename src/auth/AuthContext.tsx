@@ -13,6 +13,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   deleteDoc,
   serverTimestamp,
 } from 'firebase/firestore'
@@ -20,13 +21,64 @@ import { auth, db } from '../firebase'
 
 interface AuthContextValue {
   currentUser: User | null
+  profile: UserProfile | null
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   signup: (email: string, password: string, displayName?: string) => Promise<void>
   loginWithGoogle: () => Promise<User>
   logout: () => Promise<void>
   updateGamertag: (name: string) => Promise<void>
+  updateUserProfile: (profile: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL'>>) => Promise<void>
   isAdmin: boolean
+}
+
+export interface UserProfile {
+  uid: string
+  email: string
+  displayName: string
+  avatarId: string
+  photoURL: string
+  wins: number
+  losses: number
+  winStreak: number
+  bestWinStreak: number
+  matchesPlayed: number
+  createdAt?: unknown
+  updatedAt?: unknown
+}
+
+const defaultAvatarURL = '/images/avatars/avatar_01.png'
+
+async function ensureUserProfile(user: User): Promise<UserProfile> {
+  const userRef = doc(db, 'users', user.uid)
+  const snapshot = await getDoc(userRef)
+  const existing = snapshot.exists() ? snapshot.data() : {}
+  const defaults: UserProfile = {
+    uid: user.uid,
+    email: user.email ?? '',
+    displayName: user.displayName || user.email?.split('@')[0] || 'Player',
+    avatarId: 'avatar_01',
+    photoURL: user.photoURL || defaultAvatarURL,
+    wins: 0,
+    losses: 0,
+    winStreak: 0,
+    bestWinStreak: 0,
+    matchesPlayed: 0,
+  }
+
+  if (!snapshot.exists()) {
+    await setDoc(userRef, { ...defaults, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    return defaults
+  }
+
+  const missingFields: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(defaults)) {
+    if (existing[key] === undefined || existing[key] === null) missingFields[key] = value
+  }
+  if (Object.keys(missingFields).length > 0) {
+    await setDoc(userRef, { ...missingFields, updatedAt: serverTimestamp() }, { merge: true })
+  }
+  return { ...defaults, ...existing, ...missingFields } as UserProfile
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -51,12 +103,29 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user)
-      setLoading(false)
+      setProfile(null)
+      if (!user) {
+        setLoading(false)
+        return
+      }
+
+      setLoading(true)
+      void ensureUserProfile(user)
+        .then((userProfile) => {
+          if (auth.currentUser?.uid === user.uid) setProfile(userProfile)
+        })
+        .catch((error: unknown) => {
+          console.error('Could not load player profile:', error)
+        })
+        .finally(() => {
+          if (auth.currentUser?.uid === user.uid) setLoading(false)
+        })
     })
     return unsubscribe
   }, [])
@@ -104,6 +173,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.warn('Could not record gamertag document:', saveErr)
       }
 
+      const userProfile = await ensureUserProfile(res.user)
+      await updateDoc(doc(db, 'users', res.user.uid), {
+        displayName: cleanName,
+        updatedAt: serverTimestamp(),
+      })
+      setProfile({ ...userProfile, displayName: cleanName })
       setCurrentUser({ ...res.user, displayName: cleanName } as User)
     }
   }
@@ -136,42 +211,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signOut(auth)
   }
 
-  const updateGamertag = async (name: string) => {
-    if (!auth.currentUser) return
-    const cleanName = name.trim()
-    if (!cleanName) {
-      throw new Error('Gamertag cannot be empty.')
+  const updateUserProfile = async (updates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL'>>) => {
+    const user = auth.currentUser
+    if (!user) return
+    const cleanName = updates.displayName?.trim()
+    if (cleanName && (cleanName.length < 3 || cleanName.length > 16)) {
+      throw new Error('Gamertag must be between 3 and 16 characters.')
     }
-    const tagKey = cleanName.toLowerCase()
-    const currentTag = auth.currentUser.displayName?.toLowerCase()
 
-    if (currentTag === tagKey) return
+    const safeUpdates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL'>> = {}
+    if (cleanName) safeUpdates.displayName = cleanName
+    if (updates.avatarId !== undefined) {
+      if (!/^avatar_(0[1-9]|1[0-2])$/.test(updates.avatarId)) throw new Error('Choose a valid avatar.')
+      safeUpdates.avatarId = updates.avatarId
+    }
+    if (updates.photoURL !== undefined) safeUpdates.photoURL = updates.photoURL
 
-    const tagSnap = await getDoc(doc(db, 'gamertags', tagKey))
-    if (tagSnap.exists()) {
-      const existingData = tagSnap.data()
-      if (existingData?.uid && existingData.uid !== auth.currentUser.uid) {
+    const previousName = user.displayName?.trim() ?? ''
+    const previousTag = previousName.toLowerCase()
+    const nextTag = cleanName?.toLowerCase()
+    if (cleanName && nextTag && nextTag !== previousTag) {
+      const tagSnapshot = await getDoc(doc(db, 'gamertags', nextTag))
+      if (tagSnapshot.exists() && tagSnapshot.data()?.uid !== user.uid) {
         throw new Error(`Gamertag "${cleanName}" is already taken. Please choose another.`)
       }
-    }
-
-    await updateProfile(auth.currentUser, { displayName: cleanName })
-
-    try {
-      await setDoc(doc(db, 'gamertags', tagKey), {
-        uid: auth.currentUser.uid,
+      await setDoc(doc(db, 'gamertags', nextTag), {
+        uid: user.uid,
         displayName: cleanName,
-        email: auth.currentUser.email,
+        email: user.email,
         updatedAt: serverTimestamp(),
       })
-      if (currentTag && currentTag !== tagKey) {
-        await deleteDoc(doc(db, 'gamertags', currentTag)).catch(() => {})
-      }
-    } catch (saveErr) {
-      console.warn('Could not update gamertag document:', saveErr)
+      if (previousTag) await deleteDoc(doc(db, 'gamertags', previousTag)).catch(() => {})
     }
 
-    setCurrentUser({ ...auth.currentUser, displayName: cleanName } as User)
+    const authUpdates: { displayName?: string; photoURL?: string } = {}
+    if (safeUpdates.displayName) authUpdates.displayName = safeUpdates.displayName
+    if (safeUpdates.photoURL) authUpdates.photoURL = safeUpdates.photoURL
+    if (Object.keys(authUpdates).length > 0) await updateProfile(user, authUpdates)
+    await updateDoc(doc(db, 'users', user.uid), { ...safeUpdates, updatedAt: serverTimestamp() })
+    setCurrentUser({ ...user, ...authUpdates } as User)
+    setProfile((previous) => previous ? { ...previous, ...safeUpdates } : previous)
+  }
+
+  const updateGamertag = async (name: string) => {
+    await updateUserProfile({ displayName: name })
   }
 
   const adminEmail = import.meta.env.VITE_ADMIN_EMAIL
@@ -185,12 +268,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         currentUser,
+        profile,
         loading,
         login,
         signup,
         loginWithGoogle,
         logout,
         updateGamertag,
+        updateUserProfile,
         isAdmin,
       }}
     >

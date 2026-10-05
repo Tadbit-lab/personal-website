@@ -148,11 +148,20 @@ Authentication is handled by the Firebase Auth SDK (modular v10+).
 | [`src/auth/AuthContext.tsx`](src/auth/AuthContext.tsx) | React context; exposes `currentUser`, `loading`, `login`, `signup`, `logout` |
 | [`src/auth/LoginScreen.tsx`](src/auth/LoginScreen.tsx) | Login/signup form with tab toggle, dark theme, error handling |
 | [`src/auth/ProtectedRoute.tsx`](src/auth/ProtectedRoute.tsx) | Redirects unauthenticated users to `/login`; spinner while loading |
+| [`src/WhotGame/ProfilePage.tsx`](src/WhotGame/ProfilePage.tsx) | Edit your public gamertag and avatar preset |
+| [`src/WhotGame/leaderboard/LeaderboardPage.tsx`](src/WhotGame/leaderboard/LeaderboardPage.tsx) | Shows the top 50 players from Firestore |
+| [`firestore.rules`](firestore.rules) | Restricts profile writes and prevents clients changing match stats |
 
 Routes:
 - `/login` → `LoginScreen` (public)
 - `/whot` → `WhotGame` single-player (public, no login required)
 - `/whot/online` → `ProtectedRoute` → `MatchmakingScreen`
+- `/whot/profile` → `ProtectedRoute` → player profile editor
+- `/whot/leaderboard` → `ProtectedRoute` → wins leaderboard
+
+After sign-in, `AuthContext` creates `users/{uid}` if it does not exist. The profile stores `uid`, email, display name, avatar selection, wins, losses, current and best streaks, matches played, and timestamps. Profile edits only write `displayName`, `avatarId`, `photoURL`, and `updatedAt`. Match stats must be updated by trusted game-server code using the Firebase Admin SDK; client code and Firestore rules prohibit changing existing stats. Apply `firestore.rules` in Firebase Console or deploy it with Firebase CLI before using profile and leaderboard features.
+
+To open the leaderboard, sign in, go to the Whot Menu at `/whot/menu`, then choose **Leaderboard**. The **Player Profile** link is beside it. Direct links are `/whot/leaderboard` and `/whot/profile`.
 
 ### Matchmaking Queue (Socket.io)
 
@@ -160,7 +169,7 @@ The matchmaking system uses a Socket.io singleton ([`src/WhotGame/multiplayer/Ga
 
 **Flow:**
 1. Authenticated player opens `/whot/online` → `MatchmakingScreen`.
-2. Clicks "Find Match" → emits `join_queue` with `{ uid, displayName, email }`.
+2. Clicks "Find Match" → emits `join_queue` with `{ idToken, name, uid, photoURL }`.
 3. Server responds with `waiting` → spinner shows.
 4. Server emits `match_found` → VS screen shows with opponent info and `roomId`.
 5. Both clients transition to `OnlineWhotGame` with the match payload.
@@ -169,7 +178,7 @@ The matchmaking system uses a Socket.io singleton ([`src/WhotGame/multiplayer/Ga
 
 | Event | Payload | Purpose |
 |-------|---------|---------|
-| `join_queue` | `PlayerData` | Enter matchmaking |
+| `join_queue` | `{ idToken, name, uid, photoURL }` | Enter matchmaking with a fresh Firebase token |
 | `play_card` | `{ roomId, cardId, namedSuit? }` | Play a card |
 | `draw_card` | `{ roomId, count }` | Draw from market |
 | `call_whot` | `{ roomId, namedSuit }` | Name suit after Whot 20 |
@@ -203,22 +212,31 @@ WebRTC peer-to-peer audio streaming between matched players, built in [`src/Whot
 
 ### How it works
 
-1. **Signaling**: The existing Socket.io connection relays WebRTC offer/answer/ICE candidate messages (`voice_offer`, `voice_answer`, `voice_ice` events).
-2. **Connection**: The match initiator calls `voiceChat.initiateCall(roomId)` which creates an `RTCPeerConnection`, captures the microphone, and emits an offer.
-3. **Answer**: The joining player receives the offer (future: via `voice_offer` socket event) and calls `voiceChat.answerCall(offer, roomId)`.
-4. **Audio**: Remote audio tracks are attached to an `HTMLAudioElement` injected into the DOM (`autoplay`).
+1. **Signaling**: The game server relays room-scoped WebRTC offer/answer/ICE messages (`voice_offer`, `voice_answer`, `ice_candidate`).
+2. **Connection**: The match initiator creates an audio-only peer connection and emits an offer after microphone access is granted.
+3. **Answer**: The other player receives the offer, captures microphone audio, and returns an answer.
+4. **Audio**: Remote audio tracks play through an autoplaying `HTMLAudioElement`.
 5. **STUN**: Uses Google public STUN servers (`stun.l.google.com:19302`, `stun1.l.google.com:19302`).
 
 ### Mute / Unmute
 
-`voiceChat.mute()` / `voiceChat.unmute()` toggle `track.enabled` on the local `MediaStream` tracks — no re-negotiation needed.
+`voiceChat.mute()` / `voiceChat.unmute()` toggle `track.enabled` on the local `MediaStream` tracks — no re-negotiation needed. The preference persists in `localStorage('whot-voice-muted')`.
+
+The game server must relay `voice_offer`, `voice_answer`, and `ice_candidate` only to the other connected peer in the same `roomId`. Each relayed payload contains that room ID and its SDP or ICE candidate. The UI starts audio when the online match view opens, offers mute/unmute and retry controls, and stops tracks and removes signaling listeners when the view closes. Microphone access requires HTTPS (or localhost) and user permission.
+
+### Firestore Data and Security
+
+- `users/{uid}` contains a public leaderboard/profile record. Authenticated users can read records for leaderboard ranking.
+- `gamertags/{normalizedGamertag}` reserves unique display names.
+- `matches/{matchId}` is reserved for trusted server-written results, with `roomId`, `players`, `winnerUid`, and `playedAt`; apply each result and its `users/{uid}` stat updates in one Admin SDK transaction.
+- Wins, losses, streaks, and match totals are server-authoritative. The checked-in rules allow a client to create initial zero-valued stats, but not change existing stats.
+- Apply `firestore.rules` to the Firebase project. Do not allow public unauthenticated reads or client writes to match statistics.
+
+The server now writes matches and stat increments when it receives `game_over`. The current `OnlineWhotGame` is still a placeholder and does not emit that event, so stats remain at their initialized values until gameplay reports results. The server checks room membership and that the winner belongs to that room, but the current server relays moves instead of calculating game outcomes; winner reports are not cheat-proof until game rules and win detection are server-authoritative.
 
 ### UI
 
-[`VoiceChatUI.tsx`](src/WhotGame/multiplayer/VoiceChatUI.tsx) renders a floating bottom-right widget with:
-- **Pulsing green ring** when the opponent is speaking (future: audio-level detection via `getStats()`).
-- **Red mic-slash icon** when muted.
-- **End Call** button that calls `voiceChat.endCall()` and hides the widget.
+[`VoiceChatUI.tsx`](src/WhotGame/multiplayer/VoiceChatUI.tsx) renders a floating bottom-right widget with connection status, mute/unmute, retry, and voice-off controls.
 
 ---
 
@@ -383,7 +401,7 @@ All environment variables are prefixed with `VITE_` to be exposed to the Vite fr
 ### Whot Multiplayer Auth & Admin Architecture Note
 - **Frontend admin flair**: Configured via `VITE_ADMIN_EMAIL`. Matching accounts receive the `ADMIN` badge and access to `/whot/admin` (Admin Dashboard).
 - **Backend protected room APIs**: Secured using `ADMIN_KEY` on the game server.
-- **Queue authentication**: The client automatically retrieves and sends a fresh Firebase `idToken` on every `join_queue` event payload (`{ idToken, name, uid }`).
+- **Queue authentication**: The client automatically retrieves and sends a fresh Firebase `idToken` on every `join_queue` event payload (`{ idToken, name, uid, photoURL }`).
 
 > **Note**: Never commit real API keys to source control. Use `.env.local` (gitignored) for local secrets.
 
@@ -418,7 +436,7 @@ For GitHub Pages deployment: `npm run deploy` (builds and pushes `dist/` to the 
 - [x] WebRTC voice chat scaffolding (offer/answer/ICE via Socket.io signaling)
 - [ ] Full real-time multiplayer game state sync
 - [ ] WebRTC voice chat in-game activation (audio-level speaking indicator)
-- [ ] Ranked matchmaking and leaderboards
+- [x] Firestore leaderboard page and player profiles (rank stats require trusted server updates)
 - [ ] Mobile-responsive bottom sheet for card selection
 - [ ] Tournament mode
 - [ ] Push notifications for match invites

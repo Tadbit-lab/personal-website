@@ -1,5 +1,6 @@
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import PlayerIdentityBadge from './PlayerIdentityBadge'
 import './whotMenu.css'
 
 export default function WhotMenu() {
@@ -20,8 +21,6 @@ export default function WhotMenu() {
 
   const displayName =
     currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Player'
-  const userInitial = displayName.charAt(0).toUpperCase()
-
   return (
     <div className="whot-menu-page">
       {/* Navigation Bar */}
@@ -36,10 +35,14 @@ export default function WhotMenu() {
 
         <div className="menu-auth-status">
           {currentUser ? (
-            <div className="menu-user-chip">
-              <span className="menu-user-avatar">{userInitial}</span>
-              <span title={currentUser.email ?? ''}>{displayName}</span>
-              {isAdmin && <span className="menu-admin-badge">ADMIN</span>}
+            <div className={`menu-user-chip${isAdmin ? ' is-admin' : ''}`}>
+              <span title={currentUser.email ?? ''} className="menu-user-identity-wrap">
+                <PlayerIdentityBadge
+                  name={displayName}
+                  isAdmin={isAdmin}
+                  className="player-identity--compact"
+                />
+              </span>
               <button
                 type="button"
                 className="menu-logout-btn"
@@ -222,6 +225,13 @@ export default function WhotMenu() {
             </div>
           )}
         </section>
+
+        {currentUser && (
+          <nav className="menu-player-links" aria-label="Player pages">
+            <Link to="/whot/profile">Player Profile</Link>
+            <Link to="/whot/leaderboard">Leaderboard</Link>
+          </nav>
+        )}
 
         {/* Quick Reference Rules Pill */}
         <section className="menu-rules-card" aria-label="Special Rules Quick Reference">

@@ -7,6 +7,13 @@ export interface PlayerData {
   uid: string
   displayName: string
   email: string
+  photoURL?: string | null
+}
+
+export interface VoiceSignalPayload {
+  roomId: string
+  sdp?: RTCSessionDescriptionInit
+  candidate?: RTCIceCandidateInit
 }
 
 export interface RoomPlayer {
@@ -119,6 +126,7 @@ class GameSocket {
       idToken,
       name: displayName,
       uid: user.uid,
+      photoURL: playerData?.photoURL ?? user.photoURL ?? null,
     }
 
     socket.emit('join_queue', payload, callback)
@@ -155,6 +163,7 @@ class GameSocket {
       name: displayName,
       displayName,
       email: user.email ?? '',
+      photoURL: playerData?.photoURL ?? user.photoURL ?? null,
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
@@ -188,6 +197,7 @@ class GameSocket {
       name: displayName,
       displayName,
       email: user.email ?? '',
+      photoURL: playerData?.photoURL ?? user.photoURL ?? null,
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
@@ -218,6 +228,34 @@ class GameSocket {
 
   gameOver(data: GameOverData): void {
     this.socket?.emit('game_over', data)
+  }
+
+  emitVoiceOffer(payload: VoiceSignalPayload): void { this.socket?.emit('voice_offer', payload) }
+  emitVoiceAnswer(payload: VoiceSignalPayload): void { this.socket?.emit('voice_answer', payload) }
+  emitIceCandidate(payload: VoiceSignalPayload): void { this.socket?.emit('ice_candidate', payload) }
+
+  onVoiceOffer(cb: (payload: VoiceSignalPayload) => void): () => void {
+    const socket = this.connect()
+    socket.on('voice_offer', cb)
+    return () => socket.off('voice_offer', cb)
+  }
+
+  onVoiceAnswer(cb: (payload: VoiceSignalPayload) => void): () => void {
+    const socket = this.connect()
+    socket.on('voice_answer', cb)
+    return () => socket.off('voice_answer', cb)
+  }
+
+  onIceCandidate(cb: (payload: VoiceSignalPayload) => void): () => void {
+    const socket = this.connect()
+    socket.on('ice_candidate', cb)
+    return () => socket.off('ice_candidate', cb)
+  }
+
+  onDisconnect(cb: () => void): () => void {
+    const socket = this.connect()
+    socket.on('disconnect', cb)
+    return () => socket.off('disconnect', cb)
   }
 
   requestAdminData(adminKey?: string): Promise<AdminDataResponse> {

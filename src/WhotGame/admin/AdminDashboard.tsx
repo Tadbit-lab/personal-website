@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
+import { AdminMark } from '../PlayerIdentityBadge'
 import { gameSocket, type AdminDataResponse } from '../multiplayer/GameSocket'
 import './admin.css'
 
@@ -130,7 +131,7 @@ export default function AdminDashboard() {
         <Link to="/whot/menu" className="menu-back-link" title="Return to Menu">
           <span>Whot Menu</span>
         </Link>
-        <span className="menu-admin-badge">ADMIN ACCESS</span>
+        <span className="admin-access-badge"><AdminMark />ADMIN ACCESS</span>
       </nav>
 
       <main className="admin-container">

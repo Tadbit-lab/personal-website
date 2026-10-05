@@ -28,6 +28,21 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
+.admin-access-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--admin-gold-border, rgba(212, 175, 55, 0.55));
+  border-radius: 5px;
+  background: var(--admin-gold-soft, rgba(212, 175, 55, 0.08));
+  color: #E8C872;
+  font: 700 9px/1.2 'DM Mono', monospace;
+  letter-spacing: .08em;
+}
+
+.admin-access-badge .player-admin-mark { width: 10px; height: 12px; }
+
 .admin-container {
   max-width: 1000px;
   width: 100%;

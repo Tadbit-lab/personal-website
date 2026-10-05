@@ -1,0 +1,144 @@
+:root {
+  --admin-gold: #D4AF37;
+  --admin-gold-soft: rgba(212, 175, 55, 0.08);
+  --admin-gold-border: rgba(212, 175, 55, 0.55);
+  --admin-glow: 0 0 0 1px rgba(212, 175, 55, 0.24), 0 0 10px rgba(212, 175, 55, 0.09);
+}
+
+.player-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: #f2f0e9;
+}
+
+.player-identity-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: #15956d;
+  color: #081510;
+  font: 800 13px/1 'Manrope', sans-serif;
+}
+
+.player-identity.is-admin .player-identity-avatar {
+  border: 1.75px solid var(--admin-gold);
+  box-shadow: var(--admin-glow);
+}
+
+.player-identity-details {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.player-identity-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.player-identity-name {
+  overflow: hidden;
+  color: inherit;
+  font: 650 13px/1.25 'Manrope', sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-identity.is-admin .player-identity-name { color: #E8C872; }
+
+.player-admin-mark {
+  width: 12px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--admin-gold);
+}
+
+.player-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 1px 6px;
+  border: 1px solid var(--admin-gold-border);
+  border-radius: 5px;
+  background: var(--admin-gold-soft);
+  color: #E8C872;
+  font: 700 9px/1 'DM Mono', monospace;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  transition: border-color 150ms ease;
+}
+
+.player-identity-suffix {
+  color: #91a09a;
+  font: 500 10px/1.2 'DM Mono', monospace;
+  white-space: nowrap;
+}
+
+.player-identity-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #a8b4ae;
+  font: 500 10px/1.3 'DM Mono', monospace;
+}
+
+.player-identity-status-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #63d6ad;
+}
+
+.player-identity--compact { gap: 7px; }
+.player-identity--compact .player-identity-avatar { width: 24px; height: 24px; font-size: 10px; }
+.player-identity--compact .player-identity-name { max-width: 180px; font: 600 12px/1.2 'DM Mono', monospace; }
+.player-identity--compact .player-identity-name-row { gap: 5px; }
+.player-identity--compact .player-admin-mark { width: 10px; height: 12px; }
+.player-identity--compact .player-admin-badge { min-height: 16px; padding: 1px 5px; font-size: 8px; }
+
+.menu-user-identity-wrap { display: inline-flex; min-width: 0; }
+.menu-user-chip.is-admin { border-color: rgba(212, 175, 55, .3); }
+
+.mm-identity { gap: 15px; }
+.mm-identity .player-identity-avatar { width: 54px; height: 54px; font-size: 18px; }
+.mm-identity .player-identity-name { font-size: clamp(16px, 2vw, 19px); }
+.mm-identity .player-identity-status { font-size: 11px; color: #91b9a8; }
+.mm-identity .player-identity-status-dot { box-shadow: 0 0 7px rgba(52, 211, 153, .4); }
+.mm-room-identity { gap: 10px; }
+.mm-room-identity .player-identity-avatar { width: 30px; height: 30px; color: #fff; font-size: 12px; }
+.mm-room-identity .player-identity-name { font-size: 13px; font-weight: 600; }
+.mm-room-identity .player-identity-name-row { gap: 6px; }
+.mm-room-identity .player-identity-suffix { color: #63d6ad; font-size: 9px; }
+
+.online-player-identity { flex-direction: column; gap: 8px; }
+.online-player-identity .player-identity-avatar {
+  width: 58px;
+  height: 58px;
+  color: #fff;
+  font-size: 1.4rem;
+}
+.online-player-identity .player-identity-details { align-items: center; }
+.online-player-identity .player-identity-name-row { justify-content: center; max-width: 150px; flex-wrap: wrap; }
+.online-player-identity .player-identity-name { max-width: 100px; color: #f8fafc; font-size: .85rem; }
+.online-player-identity.is-admin .player-identity-name { color: #E8C872; }
+
+@media (hover: hover) and (pointer: fine) {
+  .player-identity:hover .player-admin-badge { border-color: rgba(212, 175, 55, 0.64); }
+}
+
+@media (max-width: 480px) {
+  .menu-user-chip { gap: 6px; padding-right: 6px; }
+  .player-identity--compact .player-identity-name { max-width: 90px; }
+}

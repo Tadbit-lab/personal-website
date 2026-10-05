@@ -12,6 +12,8 @@ const WhotGame = lazy(() => import('./WhotGame/WhotGame'))
 const LoginScreen = lazy(() => import('./auth/LoginScreen'))
 const MatchmakingScreen = lazy(() => import('./WhotGame/multiplayer/MatchmakingScreen'))
 const AdminDashboard = lazy(() => import('./WhotGame/admin/AdminDashboard'))
+const ProfilePage = lazy(() => import('./WhotGame/ProfilePage'))
+const LeaderboardPage = lazy(() => import('./WhotGame/leaderboard/LeaderboardPage'))
 
 function PageFallback() {
   return (
@@ -52,6 +54,9 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+            <Route path="/whot/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+            <Route path="/whot/leaderboard" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
 
             {/* Admin Dashboard — protected admin console */}
             <Route

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { voiceChat } from './VoiceChat'
+import { useCallback, useEffect, useState } from 'react'
+import { voiceChat, type VoiceChatStatus } from './VoiceChat'
 import './voicechat.css'
 
 interface VoiceChatUIProps {
@@ -7,98 +7,73 @@ interface VoiceChatUIProps {
   isInitiator: boolean
 }
 
+const statusLabels: Record<VoiceChatStatus, string> = {
+  connecting: 'Connecting voice…',
+  connected: 'Voice connected',
+  muted: 'Microphone muted',
+  error: 'Voice unavailable',
+  off: 'Voice off',
+}
+
 export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
-  const [muted, setMuted] = useState(false)
-  const [active, setActive] = useState(false)
-  const [opponentSpeaking, _setOpponentSpeaking] = useState(false) // future: audio-level detection via RTCPeerConnection.getStats()
+  const [status, setStatus] = useState<VoiceChatStatus>('connecting')
+  const [errorMessage, setErrorMessage] = useState('')
+  const [muted, setMuted] = useState(voiceChat.muted)
 
-  // Auto-start voice call on mount
-  useEffect(() => {
-    const start = async () => {
-      try {
-        if (isInitiator) {
-          await voiceChat.initiateCall(roomId)
-        }
-        // Answerer side: listen for offer via socket (handled inside VoiceChat)
-        setActive(true)
-      } catch (err) {
-        console.warn('[VoiceChatUI] Could not start voice call:', err)
-      }
-    }
-    void start()
-
-    return () => {
-      voiceChat.endCall()
+  const start = useCallback(async () => {
+    setErrorMessage('')
+    setStatus('connecting')
+    try {
+      await voiceChat.start(roomId, isInitiator, (nextStatus, message) => {
+        setStatus(nextStatus)
+        if (message) setErrorMessage(message)
+      })
+      setMuted(voiceChat.muted)
+    } catch (error) {
+      setStatus('error')
+      setErrorMessage(error instanceof Error ? error.message : 'Could not access the microphone.')
     }
   }, [roomId, isInitiator])
 
-  const handleMuteToggle = () => {
-    if (muted) {
-      voiceChat.unmute()
-      setMuted(false)
-    } else {
-      voiceChat.mute()
-      setMuted(true)
-    }
+  useEffect(() => {
+    void start()
+    return () => voiceChat.destroy()
+  }, [start])
+
+  const toggleMute = () => {
+    if (muted) voiceChat.unmute()
+    else voiceChat.mute()
+    setMuted(voiceChat.muted)
   }
 
-  const handleEndCall = () => {
+  const stop = () => {
     voiceChat.endCall()
-    setActive(false)
+    setStatus('off')
   }
-
-  if (!active) return null
 
   return (
-    <div className="vc-container" role="region" aria-label="Voice chat controls">
-      {/* Opponent speaking indicator */}
-      <div
-        className={`vc-speaking-ring ${opponentSpeaking ? 'vc-speaking' : ''}`}
-        aria-hidden="true"
-      />
-
-      {/* Mute / Unmute button */}
-      <button
-        id="vc-mute-btn"
-        type="button"
-        className={`vc-btn vc-mute ${muted ? 'vc-muted' : ''}`}
-        onClick={handleMuteToggle}
-        aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
-        title={muted ? 'Unmute' : 'Mute'}
-      >
-        {muted ? (
-          // Microphone with slash
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <line x1="1" y1="1" x2="23" y2="23" />
-            <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
-            <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23" />
-            <line x1="12" y1="19" x2="12" y2="23" />
-            <line x1="8" y1="23" x2="16" y2="23" />
-          </svg>
-        ) : (
-          // Microphone
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-            <line x1="12" y1="19" x2="12" y2="23" />
-            <line x1="8" y1="23" x2="16" y2="23" />
-          </svg>
-        )}
-      </button>
-
-      {/* End call button */}
-      <button
-        id="vc-end-call-btn"
-        type="button"
-        className="vc-btn vc-end"
-        onClick={handleEndCall}
-        aria-label="End voice call"
-        title="End call"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07C9.44 17.29 7.76 15.6 6.32 13.6A19.79 19.79 0 0 1 3.25 5 2 2 0 0 1 5.22 3h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11z" transform="rotate(135 12 12)" />
-        </svg>
-      </button>
-    </div>
+    <aside className="vc-container" role="region" aria-label="Voice chat controls">
+      <span className={`vc-status-dot is-${status}`} aria-hidden="true" />
+      <span className="vc-status-text" role="status" title={errorMessage || undefined}>
+        {status === 'error' && errorMessage ? errorMessage : statusLabels[status]}
+      </span>
+      {status === 'off' || status === 'error' ? (
+        <button type="button" className="vc-action-btn" onClick={() => void start()}>
+          {status === 'off' ? 'Enable' : 'Retry'}
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            className={`vc-action-btn${muted ? ' is-muted' : ''}`}
+            onClick={toggleMute}
+            aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+          >
+            {muted ? 'Unmute' : 'Mute'}
+          </button>
+          <button type="button" className="vc-stop-btn" onClick={stop} aria-label="Turn voice chat off">Off</button>
+        </>
+      )}
+    </aside>
   )
 }

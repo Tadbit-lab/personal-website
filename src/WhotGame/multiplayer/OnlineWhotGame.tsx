@@ -1,13 +1,17 @@
 import { type MatchFoundPayload } from './GameSocket'
 import VoiceChatUI from './VoiceChatUI'
+import PlayerIdentityBadge from '../PlayerIdentityBadge'
 import './multiplayer.css'
 
 interface OnlineWhotGameProps {
   matchData: MatchFoundPayload
   localPlayerName: string
+  localPlayerUid: string
+  localPlayerIsAdmin: boolean
+  onLeave: () => void
 }
 
-export default function OnlineWhotGame({ matchData, localPlayerName }: OnlineWhotGameProps) {
+export default function OnlineWhotGame({ matchData, localPlayerName, localPlayerUid, localPlayerIsAdmin, onLeave }: OnlineWhotGameProps) {
   const players = matchData.players || []
   const otherPlayers = players.filter((p) => p.name !== localPlayerName)
 
@@ -70,39 +74,13 @@ export default function OnlineWhotGame({ matchData, localPlayerName }: OnlineWho
                   minWidth: 80,
                 }}
               >
-                <div
-                  style={{
-                    width: 58,
-                    height: 58,
-                    borderRadius: '50%',
-                    background: avatarColor,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.4rem',
-                    fontWeight: 800,
-                    color: '#fff',
-                    marginBottom: 8,
-                    boxShadow: isLocal
-                      ? '0 0 0 3px rgba(16,185,129,0.35)'
-                      : '0 0 0 3px rgba(255,255,255,0.1)',
-                  }}
-                >
-                  {p.name.charAt(0).toUpperCase()}
-                </div>
-                <span
-                  style={{
-                    color: '#f8fafc',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    maxWidth: 100,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {p.name} {isLocal && '(You)'}
-                </span>
+                <PlayerIdentityBadge
+                  name={p.name}
+                  isAdmin={localPlayerIsAdmin && (p.uid === localPlayerUid || isLocal)}
+                  className="online-player-identity"
+                  avatarStyle={{ background: avatarColor }}
+                  suffix={isLocal ? '(You)' : undefined}
+                />
                 {p.isHost && (
                   <span
                     style={{
@@ -128,6 +106,10 @@ export default function OnlineWhotGame({ matchData, localPlayerName }: OnlineWho
           <br />
           Full real-time gameplay loop sync with server connected.
         </p>
+
+        <button type="button" className="mm-btn-cancel" style={{ maxWidth: 320, margin: '0 auto' }} onClick={onLeave}>
+          Leave Match
+        </button>
 
         {/* Voice chat UI floats in corner */}
         <VoiceChatUI

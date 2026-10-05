@@ -8,6 +8,8 @@ import {
   type MatchFoundPayload,
 } from './GameSocket'
 import OnlineWhotGame from './OnlineWhotGame'
+import VoiceChatUI from './VoiceChatUI'
+import PlayerIdentityBadge from '../PlayerIdentityBadge'
 import './multiplayer.css'
 
 export default function MatchmakingScreen() {
@@ -31,6 +33,13 @@ export default function MatchmakingScreen() {
   const playerName = useMemo(() => {
     return currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Player'
   }, [currentUser])
+  const playerStatus = status === 'idle'
+    ? 'Online · Ready to play'
+    : status === 'searching'
+      ? 'In matchmaking queue...'
+      : status === 'lobby'
+        ? `In room (${players.length}/6)`
+        : 'Connection issue'
 
   // Animate dots for searching state
   useEffect(() => {
@@ -90,11 +99,10 @@ export default function MatchmakingScreen() {
       offGameStarted()
       offActionError()
       offServerShutdown()
-      if (status !== 'matched') {
-        gameSocket.disconnect()
-      }
     }
   }, [currentUser, playerName, players, status])
+
+  useEffect(() => () => gameSocket.disconnect(), [])
 
   // Check if current user is the host in the room
   const isHost = useMemo(() => {
@@ -121,6 +129,7 @@ export default function MatchmakingScreen() {
         uid: currentUser.uid,
         displayName: playerName,
         email: currentUser.email ?? '',
+        photoURL: currentUser.photoURL,
       })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to join matchmaking queue'
@@ -145,6 +154,7 @@ export default function MatchmakingScreen() {
         uid: currentUser.uid,
         displayName: playerName,
         email: currentUser.email ?? '',
+        photoURL: currentUser.photoURL,
       })
       setRoomId(generatedCode)
       setPlayers([hostPlayer])
@@ -189,6 +199,7 @@ export default function MatchmakingScreen() {
         uid: currentUser.uid,
         displayName: playerName,
         email: currentUser.email ?? '',
+        photoURL: currentUser.photoURL,
       })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to join room'
@@ -220,6 +231,16 @@ export default function MatchmakingScreen() {
     } else if (roomId) {
       gameSocket.leaveRoom(roomId)
     }
+    gameSocket.disconnect()
+    setStatus('idle')
+    setRoomId('')
+    setPlayers([])
+    setMatchData(null)
+    setErrorMessage('')
+  }
+
+  const handleLeaveMatch = () => {
+    if (roomId) gameSocket.leaveRoom(roomId)
     gameSocket.disconnect()
     setStatus('idle')
     setRoomId('')
@@ -269,6 +290,9 @@ export default function MatchmakingScreen() {
       <OnlineWhotGame
         matchData={matchData}
         localPlayerName={playerName}
+        localPlayerUid={currentUser?.uid ?? ''}
+        localPlayerIsAdmin={isAdmin}
+        onLeave={handleLeaveMatch}
       />
     )
   }
@@ -287,7 +311,6 @@ export default function MatchmakingScreen() {
             <span>Menu</span>
           </Link>
           <span className="mm-logo-badge">WHOT MULTIPLAYER</span>
-          {isAdmin && <span className="mm-admin-badge">ADMIN</span>}
         </div>
 
         <button type="button" className="mm-logout" onClick={handleLogout}>
@@ -298,24 +321,13 @@ export default function MatchmakingScreen() {
       <div className="mm-card">
         {/* Current user profile badge */}
         <div className="mm-player-badge">
-          <div className="mm-player-info-wrap">
-            <div className="mm-avatar" aria-hidden="true">
-              {playerName.charAt(0).toUpperCase()}
-            </div>
-            <div className="mm-player-info">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span className="mm-player-name">{playerName}</span>
-                {isAdmin && <span className="mm-admin-badge">ADMIN</span>}
-              </div>
-              <span className="mm-player-status">
-                <span className="mm-online-dot" />
-                {status === 'idle' && 'Online - Ready to play'}
-                {status === 'searching' && 'In matchmaking queue...'}
-                {status === 'lobby' && `In room (${players.length}/6)`}
-                {status === 'error' && 'Connection issue'}
-              </span>
-            </div>
-          </div>
+          <PlayerIdentityBadge
+            name={playerName}
+            isAdmin={isAdmin}
+            className="mm-identity"
+            status={playerStatus}
+            statusDot
+          />
         </div>
 
         {/* ── STATE 1: IDLE ── */}
@@ -495,17 +507,13 @@ export default function MatchmakingScreen() {
                     className={`mm-player-item ${isSelf ? 'is-self' : ''}`}
                   >
                     <div className="mm-player-item-left">
-                      <div
-                        className="mm-slot-avatar"
-                        style={{ background: getAvatarGradient(idx, isSelf) }}
-                        aria-hidden="true"
-                      >
-                        {p.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="mm-player-item-name">
-                        <span>{p.name}</span>
-                        {isSelf && <span className="mm-badge-self">YOU</span>}
-                      </div>
+                      <PlayerIdentityBadge
+                        name={p.name}
+                        isAdmin={isSelf && isAdmin}
+                        className="mm-room-identity"
+                        avatarStyle={{ background: getAvatarGradient(idx, isSelf) }}
+                        suffix={isSelf ? 'YOU' : undefined}
+                      />
                     </div>
 
                     <div className="mm-player-item-right">
@@ -567,6 +575,7 @@ export default function MatchmakingScreen() {
             >
               Leave Room
             </button>
+            <VoiceChatUI roomId={roomId} isInitiator={isHost} />
           </div>
         )}
       </div>

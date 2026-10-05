@@ -75,19 +75,6 @@
   border-radius: 4px;
 }
 
-.mm-admin-badge {
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #f59e0b;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  padding: 2px 7px;
-  border-radius: 4px;
-}
-
-
 .mm-logout {
   background: none;
   border: 1px solid rgba(100, 116, 139, 0.35);
@@ -797,4 +784,141 @@
   place-items: center;
   font-family: var(--font-body, 'Manrope', sans-serif);
   color: #f8fafc;
+}
+
+/* Premium responsive lobby surface */
+.mm-page {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: 100vh;
+  min-height: var(--shell-min-height, 100svh);
+  justify-content: flex-start;
+  padding: 6.5rem 1.5rem 3rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 32%, rgba(18, 92, 67, 0.22), transparent 54%),
+    radial-gradient(ellipse at 8% 90%, rgba(17, 60, 49, 0.26), transparent 48%),
+    repeating-linear-gradient(112deg, rgba(255,255,255,.012) 0 1px, transparent 1px 5px),
+    #08110f;
+}
+
+.mm-header {
+  padding: 0.85rem clamp(1rem, 4vw, 3rem);
+  background: rgba(5, 12, 11, 0.82);
+  border-bottom-color: rgba(148, 163, 184, 0.16);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+.mm-header-left { gap: clamp(8px, 1.5vw, 16px); }
+
+.mm-menu-link,
+.mm-logout {
+  min-height: 40px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mm-logo-badge {
+  padding: 7px 12px;
+  letter-spacing: 0.14em;
+  border-radius: 6px;
+  box-shadow: inset 0 1px rgba(255,255,255,.08), 0 0 22px rgba(16,185,129,.08);
+}
+
+.mm-card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 680px);
+  margin: auto 0;
+  padding: clamp(1.25rem, 3.5vw, 2.5rem);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(22, 37, 33, 0.96), rgba(12, 23, 21, 0.97));
+  box-shadow: 0 28px 80px rgba(0,0,0,.48), 0 4px 18px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.07);
+}
+
+.mm-player-badge {
+  justify-content: flex-start;
+  margin-bottom: 1.5rem;
+  padding: 0 0 1.35rem;
+  border-bottom-color: rgba(148, 163, 184, 0.15);
+}
+
+.mm-player-info-wrap { gap: 15px; }
+
+.mm-avatar {
+  width: 54px;
+  height: 54px;
+  font-size: 18px;
+  border: 2px solid rgba(99, 214, 173, 0.7);
+  box-shadow: 0 0 0 4px rgba(99, 214, 173, 0.09), 0 8px 24px rgba(0,0,0,.35);
+}
+
+.mm-player-status { font-size: 11px; color: #91b9a8; }
+.mm-online-dot { width: 7px; height: 7px; box-shadow: 0 0 9px rgba(52,211,153,.75); }
+
+.mm-title { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -.035em; }
+.mm-desc { max-width: 500px; font-size: 14px; margin-bottom: 1.5rem; }
+.mm-cards-preview { margin-bottom: 1.35rem; transform: scale(1.08); }
+
+.mm-private-card {
+  margin-bottom: 1rem;
+  padding: clamp(1rem, 2.6vw, 1.4rem);
+  border-color: rgba(148, 163, 184, .2);
+  background: linear-gradient(145deg, rgba(4, 15, 13, .8), rgba(14, 29, 25, .72));
+  box-shadow: inset 0 1px rgba(255,255,255,.035), 0 10px 26px rgba(0,0,0,.15);
+}
+
+.mm-private-card-title { font-size: 14px; }
+.mm-private-card-desc { font-size: 13px; line-height: 1.5; margin-bottom: 14px; }
+.mm-code-input-row { align-items: stretch; min-width: 0; }
+.mm-input-code { min-width: 0; min-height: 48px; }
+.mm-btn-join { min-width: 112px; min-height: 48px; padding: 0 20px; }
+.mm-btn-secondary, .mm-btn-primary { min-height: 50px; border-radius: 10px; }
+.mm-btn-secondary { border-color: rgba(148, 163, 184, .27); background: rgba(255,255,255,.035); color: #d7e2dc; }
+.mm-divider { margin: .8rem 0; }
+
+@media (max-width: 639px) {
+  .mm-page { padding: 5.5rem 0.85rem 1.25rem; }
+  .mm-header { padding: .7rem .85rem; }
+  .mm-header-left { gap: 7px; }
+  .mm-menu-link, .mm-logout { min-height: 44px; padding: 0 10px; font-size: 11px; }
+  .mm-logo-badge { font-size: 9px; padding: 7px 8px; letter-spacing: .09em; }
+  .mm-card { margin: 0; padding: 1.25rem 1rem; border-radius: 16px; }
+  .mm-player-badge { margin-bottom: 1rem; padding-bottom: 1rem; }
+  .mm-identity { gap: 12px; min-width: 0; }
+  .mm-identity .player-identity-avatar { width: 48px; height: 48px; }
+  .mm-player-status { font-size: 10px; }
+  .mm-state-idle { width: 100%; }
+  .mm-cards-preview { margin-bottom: 1rem; }
+  .mm-title { font-size: 23px; }
+  .mm-desc { font-size: 12px; margin-bottom: 1rem; }
+  .mm-private-card { padding: 1rem; margin-bottom: .75rem; }
+  .mm-code-input-row { flex-direction: column; gap: 8px; }
+  .mm-input-code, .mm-btn-join { width: 100%; min-height: 48px; }
+  .mm-btn-secondary, .mm-btn-primary { min-height: 48px; }
+  .mm-actions-stack { gap: 8px; }
+}
+
+@media (min-width: 640px) {
+  .mm-code-input-row { flex-direction: row; }
+  .mm-btn-join { flex: 0 0 120px; }
+}
+
+@media (min-width: 900px) {
+  .mm-page { padding-top: 7rem; padding-bottom: 4rem; }
+  .mm-card { padding: 2.75rem 3rem; border-radius: 22px; }
+  .mm-player-badge { margin-bottom: 1.8rem; padding-bottom: 1.6rem; }
+  .mm-cards-preview { margin-bottom: 1.65rem; transform: scale(1.15); }
+  .mm-private-card { margin-bottom: 1.2rem; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mm-card { transition: border-color .25s ease, box-shadow .25s ease; }
+  .mm-card:hover { border-color: rgba(99, 214, 173, .3); box-shadow: 0 32px 90px rgba(0,0,0,.52), 0 0 34px rgba(16,185,129,.055), inset 0 1px rgba(255,255,255,.08); }
+  .mm-private-card:hover { border-color: rgba(99, 214, 173, .38); }
+  .mm-btn-secondary:hover, .mm-btn-join:hover:not(:disabled) { transform: translateY(-1px); }
 }
