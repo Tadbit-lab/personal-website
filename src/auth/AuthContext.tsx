@@ -5,6 +5,8 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
   signOut,
+  GoogleAuthProvider,
+  signInWithPopup,
   type User,
 } from 'firebase/auth'
 import {
@@ -21,6 +23,7 @@ interface AuthContextValue {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   signup: (email: string, password: string, displayName?: string) => Promise<void>
+  loginWithGoogle: () => Promise<User>
   logout: () => Promise<void>
   updateGamertag: (name: string) => Promise<void>
   isAdmin: boolean
@@ -105,6 +108,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const loginWithGoogle = async () => {
+    const provider = new GoogleAuthProvider()
+    const result = await signInWithPopup(auth, provider)
+    const user = result.user
+
+    const initialName = user.displayName || user.email?.split('@')[0] || 'Player'
+    const tagKey = initialName.toLowerCase()
+    try {
+      const snap = await getDoc(doc(db, 'gamertags', tagKey))
+      if (!snap.exists()) {
+        await setDoc(doc(db, 'gamertags', tagKey), {
+          uid: user.uid,
+          displayName: initialName,
+          email: user.email,
+          createdAt: serverTimestamp(),
+        })
+      }
+    } catch (fsErr) {
+      console.warn('Gamertag registration notice on Google login:', fsErr)
+    }
+
+    return user
+  }
+
   const logout = async () => {
     await signOut(auth)
   }
@@ -161,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         login,
         signup,
+        loginWithGoogle,
         logout,
         updateGamertag,
         isAdmin,
