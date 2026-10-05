@@ -20,6 +20,17 @@ export interface RoomPlayer {
   uid: string
   name: string
   isHost: boolean
+  photoURL?: string | null
+  isAdmin?: boolean
+}
+
+export interface NetworkCard {
+  id: string
+  suit: string
+  value: number
+  label: string
+  isAction: boolean
+  isWild: boolean
 }
 
 export interface RoomUpdatePayload {
@@ -47,16 +58,20 @@ export interface MatchFoundPayload {
   opponent?: RoomPlayer
   settings?: RoomSettings
   startingPlayerIndex?: number
-  hand?: Array<{ id: string; suit: string; value: number; label: string; isAction: boolean; isWild: boolean }>
-  discardTop?: { id: string; suit: string; value: number; label: string; isAction: boolean; isWild: boolean }
+  hand?: NetworkCard[]
+  discardTop?: NetworkCard
   marketCount?: number
+  gameState?: GameStatePayload
 }
 
 export interface CardPlayData {
   roomId: string
   cardId: string
+  card?: NetworkCard
   playerId?: string
   namedSuit?: string | null
+  requestedShape?: string | null
+  nextTurnIndex?: number
 }
 
 export interface DrawCardData {
@@ -68,7 +83,24 @@ export interface DrawCardData {
 export interface WhotCallData {
   roomId: string
   playerId?: string
+  cardId?: string
   namedSuit: string
+}
+
+export interface GameStatePayload {
+  roomId: string
+  players: RoomPlayer[]
+  handCounts: Record<string, number>
+  currentTurnUid: string
+  currentTurnIndex: number
+  discardTop: NonNullable<MatchFoundPayload['discardTop']>
+  activeSuit: string | null
+  pendingPenalty: number
+  penaltyType: 'two' | 'three' | null
+  marketCount: number
+  status: 'playing' | 'ended'
+  winnerUid?: string
+  playedCount: number
 }
 
 export interface GameOverData {
@@ -387,6 +419,30 @@ class GameSocket {
     const socket = this.connect()
     socket.on('game_started', cb)
     return () => socket.off('game_started', cb)
+  }
+
+  onGameState(cb: (payload: GameStatePayload) => void): () => void {
+    const socket = this.connect()
+    socket.on('game_state', cb)
+    return () => socket.off('game_state', cb)
+  }
+
+  onHandUpdate(cb: (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => void): () => void {
+    const socket = this.connect()
+    socket.on('hand_update', cb)
+    return () => socket.off('hand_update', cb)
+  }
+
+  onGameEnded(cb: (payload: { roomId: string; winnerUid: string }) => void): () => void {
+    const socket = this.connect()
+    socket.on('game_ended', cb)
+    return () => socket.off('game_ended', cb)
+  }
+
+  onGameError(cb: (error: { error?: string; message?: string } | string) => void): () => void {
+    const socket = this.connect()
+    socket.on('game_action_error', cb)
+    return () => socket.off('game_action_error', cb)
   }
 
   onInitialHand(cb: (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => void): () => void {

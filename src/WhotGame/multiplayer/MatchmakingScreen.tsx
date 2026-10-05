@@ -59,6 +59,7 @@ export default function MatchmakingScreen() {
     })
 
     const offRoomUpdate = gameSocket.onRoomUpdate((payload: RoomUpdatePayload) => {
+      if (payload.state === 'playing' || payload.state === 'ended') return
       setRoomId(payload.roomId)
       setPlayers(payload.players)
       if (payload.settings) setRoomSettings(payload.settings)
@@ -83,6 +84,10 @@ export default function MatchmakingScreen() {
       setMatchData((prev) => prev?.roomId === handRoomId ? { ...prev, hand } : prev)
     })
 
+    const offGameState = gameSocket.onGameState((gameState) => {
+      setMatchData((prev) => prev?.roomId === gameState.roomId ? { ...prev, gameState } : prev)
+    })
+
     const offActionError = gameSocket.onActionError((err: unknown) => {
       const msg = typeof err === 'string' ? err : (err as { message?: string })?.message || 'A match error occurred.'
       setErrorMessage(msg)
@@ -100,6 +105,7 @@ export default function MatchmakingScreen() {
       offMatchFound()
       offGameStarted()
       offInitialHand()
+      offGameState()
       offActionError()
       offServerShutdown()
     }
