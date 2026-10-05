@@ -228,13 +228,13 @@ export default function MatchmakingScreen() {
   }
 
   // Action: Host Starts Game (requires at least 2 players)
-  const suggestedSettings = players.length >= 5
-    ? { startingHandSize: 4, decks: 2 as const }
-    : players.length >= 3
-      ? { startingHandSize: 5, decks: 1 as const }
-      : { startingHandSize: 6, decks: 1 as const }
-  const setupValid = players.length >= 2 && players.length <= 6 && players.length * roomSettings.startingHandSize + 1 < 54 * roomSettings.decks
-    && !(players.length >= 5 && roomSettings.startingHandSize >= 7 && roomSettings.decks < 2)
+  const suggestedSettings = {
+    startingHandSize: players.length >= 5 ? 4 : players.length >= 3 ? 5 : 6,
+    decks: players.length >= 4 ? 2 as const : 1 as const,
+  }
+  const cardsNeeded = players.length * roomSettings.startingHandSize + 1
+  const deckCapacity = 54 * roomSettings.decks
+  const setupValid = players.length >= 2 && players.length <= 6 && cardsNeeded < deckCapacity
   const handleStartGame = () => {
     if (isHost && setupValid) gameSocket.startGame({ roomId })
   }
@@ -420,7 +420,7 @@ export default function MatchmakingScreen() {
               <div className="mm-pulse-inner">...</div>
             </div>
             <h2 className="mm-title">Searching for Opponents{'.'.repeat(dotCount)}</h2>
-            <p className="mm-desc">Matching with live players. Room will open automatically once found.</p>
+            <p className="mm-desc">Matching with live players. The host will start the game when everyone is ready.</p>
             <button
               type="button"
               className="mm-btn-cancel"
@@ -577,7 +577,8 @@ export default function MatchmakingScreen() {
                     ))}
                   </div>
                   <p className="mm-settings-hint">Recommended for {players.length || 2} players: {suggestedSettings.startingHandSize} cards · {suggestedSettings.decks} {suggestedSettings.decks === 1 ? 'deck' : 'decks'}</p>
-                  {!setupValid && players.length >= 2 && <p className="mm-settings-warning">Not enough cards for this setup. Choose fewer cards or 2 decks.</p>}
+                  {!setupValid && players.length >= 2 && <p className="mm-settings-warning">This setup needs {cardsNeeded} cards including the discard, but the selected stack has {deckCapacity}. Choose fewer starting cards or a larger stack.</p>}
+                  <p className="mm-settings-hint">Selected stack: {deckCapacity} cards · {Math.max(0, deckCapacity - cardsNeeded)} in the market after dealing</p>
                 </section>
                 <button
                   id="mm-start-game-btn"
@@ -587,7 +588,7 @@ export default function MatchmakingScreen() {
                   onClick={handleStartGame}
                 >
                   {players.length >= 2 ? (
-                    <span>Start Game ({players.length} Players · {roomSettings.startingHandSize} Cards)</span>
+                    <span>Start Game ({players.length} Players)</span>
                   ) : (
                     <span>Start Game (Need 2+ Players)</span>
                   )}
@@ -602,7 +603,7 @@ export default function MatchmakingScreen() {
             ) : (
               <div className="mm-guest-settings">
                 <strong>Starting Cards</strong>
-                <span>{roomSettings.startingHandSize} each · {roomSettings.decks} {roomSettings.decks === 1 ? 'deck' : 'decks'}</span>
+                <span>Starting cards: {roomSettings.startingHandSize} each · {roomSettings.decks} {roomSettings.decks === 1 ? '54-card stack' : '54-card stacks'}</span>
                 <p>Waiting for host to start...</p>
               </div>
             )}

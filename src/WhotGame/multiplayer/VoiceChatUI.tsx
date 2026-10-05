@@ -11,7 +11,7 @@ const statusLabels: Record<VoiceChatStatus, string> = {
   connecting: 'Connecting voice…',
   connected: 'Voice connected',
   muted: 'Microphone muted',
-  'mic-denied': 'Mic unavailable',
+  'mic-denied': 'Mic denied',
   error: 'Voice unavailable',
   off: 'Voice off',
 }

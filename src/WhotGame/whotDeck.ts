@@ -318,6 +318,109 @@ export function drawGeneralMarket(state: GameState, excludedPlayerIndex: number)
   }
 }
 
+/** Resolve a card that has already been removed from its hand and added to discards. */
+export function resolveCommittedPlay(state: GameState, play: PendingPlay): Player | null {
+  const { playerIndex, card, namedSuit } = play
+  const player = state.players[playerIndex]
+
+  player.calledLastCard = false
+  state.hasDrawnThisTurn = false
+  state.pendingPlay = null
+  state.status = 'playing'
+
+  if (player.hand.length === 0) {
+    state.status = 'game-over'
+    state.winner = player
+    state.turnLog.push(`Winner: ${player.name} played their last card and won the match!`)
+    return player
+  }
+
+  if (card.value === 1) {
+    state.turnLog.push(`Action: ${player.name} played Hold On (1). Plays again immediately.`)
+    return null
+  }
+
+  if (card.value === 2) {
+    state.pendingPenalty += 2
+    state.penaltyType = 'two'
+    state.turnLog.push(`Action: ${player.name} played Pick Two (2). Pending penalty is ${state.pendingPenalty}.`)
+  } else if (card.value === 5) {
+    state.pendingPenalty += 3
+    state.penaltyType = 'three'
+    state.turnLog.push(`Action: ${player.name} played Pick Three (5). Pending penalty is ${state.pendingPenalty}.`)
+  } else if (card.value === 8) {
+    const skip = card.suit === 'stars' ? 2 : 1
+    const suspendedNames = Array.from({ length: skip })
+      .map((_, index) => state.players[(playerIndex + 1 + index) % state.players.length].name)
+      .join(', ')
+    state.turnLog.push(`Action: ${player.name} played Suspension (8). Suspended: ${suspendedNames}.`)
+    state.currentTurnIndex = (playerIndex + 1 + skip) % state.players.length
+    return null
+  } else if (card.value === 14) {
+    drawGeneralMarket(state, playerIndex)
+    state.turnLog.push(`Action: ${player.name} played General Market (14). All other players drew 1 card.`)
+  } else if (card.value === 20 || card.isWild) {
+    if (namedSuit) {
+      state.activeSuit = namedSuit
+      state.turnLog.push(`Action: ${player.name} played Whot (20) and called suit: ${namedSuit.toUpperCase()}.`)
+    }
+  } else {
+    state.activeSuit = null
+  }
+
+  state.currentTurnIndex = (playerIndex + 1) % state.players.length
+  return null
+}
+
+/** Draw using the bots-mode market and penalty rules. */
+export function resolveTurnDraw(state: GameState, playerIndex: number, passAfterSingleDraw = false): number {
+  const player = state.players[playerIndex]
+  const isPenaltyDraw = state.pendingPenalty > 0
+  const drawCount = isPenaltyDraw ? state.pendingPenalty : 1
+  ensureDeckHasCards(state, drawCount)
+  let drawn = 0
+
+  for (let index = 0; index < drawCount && state.deck.length > 0; index += 1) {
+    player.hand.push(state.deck.pop()!)
+    drawn += 1
+  }
+  player.calledLastCard = false
+
+  if (isPenaltyDraw) {
+    state.turnLog.push(`${player.name} drew ${drawCount} penalty cards from Market.`)
+    state.pendingPenalty = 0
+    state.penaltyType = null
+    state.hasDrawnThisTurn = false
+    state.currentTurnIndex = (playerIndex + 1) % state.players.length
+  } else if (passAfterSingleDraw) {
+    state.turnLog.push(`${player.name} drew 1 card from Market and passed.`)
+    state.hasDrawnThisTurn = false
+    state.currentTurnIndex = (playerIndex + 1) % state.players.length
+  } else {
+    state.turnLog.push(`${player.name} drew 1 card from Market. Play a card or Pass.`)
+    state.hasDrawnThisTurn = true
+  }
+
+  return drawn
+}
+
+export function resolvePassTurn(state: GameState, playerIndex: number): void {
+  state.turnLog.push(`${state.players[playerIndex].name} passed their turn.`)
+  state.hasDrawnThisTurn = false
+  state.currentTurnIndex = (playerIndex + 1) % state.players.length
+}
+
+export function applyLastCardPenalty(state: GameState, playerIndex: number): number {
+  const player = state.players[playerIndex]
+  if (player.hand.length !== 2 || player.calledLastCard) return 0
+  ensureDeckHasCards(state, 1)
+  if (state.deck.length === 0) return 0
+  player.hand.push(state.deck.pop()!)
+  player.calledLastCard = false
+  state.turnLog.push(`Penalty: ${player.name} forgot to call Last Card. Penalized with 1 card from Market.`)
+  return 1
+}
+
 /** Apply penalty for illegal play in Brutality mode */
 export function applyPickupPenalty(
   state: GameState,

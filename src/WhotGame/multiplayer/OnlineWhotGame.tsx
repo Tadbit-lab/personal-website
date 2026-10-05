@@ -1,8 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { gameSocket, type GameStatePayload, type MatchFoundPayload, type RoomPlayer } from './GameSocket'
-import { createDeck, isValidPlay, type Card, type Suit } from '../whotDeck'
+import {
+  applyLastCardPenalty,
+  createDeck,
+  isValidPlay,
+  resolveCommittedPlay,
+  resolvePassTurn,
+  resolveTurnDraw,
+  type Card,
+  type GameState,
+  type PendingPlay,
+  type Player,
+  type Suit,
+} from '../whotDeck'
+import GameControls from '../GameControls'
+import Hand from '../Hand'
+import OpponentBar from '../OpponentBar'
+import RulesModal from '../RulesModal'
+import SuitPicker from '../SuitPicker'
+import TableCenter from '../TableCenter'
+import { isMuted, playCardDrop, playDrawCard, playPenalty, playWhot, playWin } from '../soundEngine'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
-import './multiplayer.css'
+import { gameSocket, type GameStatePayload, type MatchFoundPayload, type NetworkCard, type RoomPlayer } from './GameSocket'
+import '../whot.css'
+import './onlineWhot.css'
 
 interface OnlineWhotGameProps {
   matchData: MatchFoundPayload
@@ -12,232 +32,441 @@ interface OnlineWhotGameProps {
   onLeave: () => void
 }
 
-const SHAPES: Array<{ suit: Exclude<Suit, 'whot'>; label: string }> = [
-  { suit: 'circles', label: 'Circle' },
-  { suit: 'triangles', label: 'Triangle' },
-  { suit: 'crosses', label: 'Cross' },
-  { suit: 'squares', label: 'Square' },
-  { suit: 'stars', label: 'Star' },
-]
-
-function cardLabel(card?: Card | null) {
-  if (!card) return 'Waiting for deal'
-  return card.label || `${card.value}`
+function placeholderCard(id: string, index = 0): Card {
+  const card = createDeck()[index % 54]
+  return { ...card, id }
 }
 
-function getInitialGameState(match: MatchFoundPayload): GameStatePayload {
-  const players = match.players || []
-  const opener = createDeck().find((card) => !card.isAction && !card.isWild)
-  return {
-    roomId: match.roomId,
-    players,
-    handCounts: Object.fromEntries(players.map((player) => [player.uid, -1])),
-    currentTurnUid: match.startingPlayerUid || players[match.startingPlayerIndex || 0]?.uid || '',
-    currentTurnIndex: match.startingPlayerIndex || 0,
-    discardTop: (match.discardTop || opener || { id: 'pending', suit: 'circles', value: 3, label: '3', isAction: false, isWild: false }) as Card,
-    activeSuit: null,
-    pendingPenalty: 0,
-    penaltyType: null,
-    marketCount: match.marketCount ?? -1,
-    status: 'playing',
-    playedCount: 0,
-  }
+function fromNetworkCard(card: NetworkCard): Card {
+  return card
 }
 
-function applyInitialDeal(
-  state: GameStatePayload,
-  matchPlayers: RoomPlayer[],
-  settings: MatchFoundPayload['settings'],
+function stateFromSnapshot(
+  snapshot: GameStatePayload | undefined,
+  match: MatchFoundPayload,
   localPlayerUid: string,
-  handSize: number,
-): GameStatePayload {
-  const players = state.players.length ? state.players : matchPlayers
-  const startingHandSize = settings?.startingHandSize ?? handSize
-  const handCounts = { ...state.handCounts }
-  for (const player of players) {
-    if (handCounts[player.uid] === undefined || handCounts[player.uid] < 0) {
-      handCounts[player.uid] = startingHandSize
+  localHand: Card[],
+  previous?: GameState,
+): GameState {
+  const roomPlayers = snapshot?.players ?? match.players
+  const handCounts = snapshot?.handCounts ?? {}
+  const players: Player[] = roomPlayers.map((roomPlayer) => {
+    const count = Math.max(0, handCounts[roomPlayer.uid] ?? (roomPlayer.uid === localPlayerUid
+      ? localHand.length
+      : match.settings?.startingHandSize ?? 0))
+    return {
+      id: roomPlayer.uid,
+      name: roomPlayer.name,
+      isHuman: true,
+      hand: roomPlayer.uid === localPlayerUid
+        ? localHand
+        : Array.from({ length: count }, (_, index) => placeholderCard(`hidden-${roomPlayer.uid}-${index}`, index)),
+      calledLastCard: Boolean(roomPlayer.calledLastCard),
+      botTier: 'chill',
     }
+  })
+  const discard = snapshot?.discardPile?.map(fromNetworkCard)
+    ?? (snapshot?.discardTop ? [fromNetworkCard(snapshot.discardTop)] : match.discardTop ? [fromNetworkCard(match.discardTop)] : [])
+  const discardPile = discard.length ? discard : [placeholderCard('waiting-discard')]
+  const marketCount = Math.max(0, snapshot?.marketCount ?? match.marketCount ?? 0)
+  const marketCards = createDeck()
+  const deck = Array.from({ length: marketCount }, (_, index) => ({
+    ...marketCards[index % marketCards.length],
+    id: `market-${index}-${marketCards[index % marketCards.length].id}`,
+  }))
+  const currentTurnUid = snapshot?.currentTurnUid
+    ?? match.startingPlayerUid
+    ?? players[match.startingPlayerIndex ?? 0]?.id
+    ?? ''
+  const winner = players.find((player) => player.id === snapshot?.winnerUid) ?? null
+
+  return {
+    mode: 'standard',
+    deck,
+    discardPile,
+    players,
+    currentTurnIndex: Math.max(0, players.findIndex((player) => player.id === currentTurnUid)),
+    activeSuit: (snapshot?.activeSuit as Suit | null) ?? null,
+    pendingPenalty: snapshot?.pendingPenalty ?? 0,
+    penaltyType: snapshot?.penaltyType ?? null,
+    hasDrawnThisTurn: Boolean(snapshot?.hasDrawnThisTurn),
+    status: snapshot?.status === 'ended' ? 'game-over' : 'playing',
+    winner,
+    turnLog: previous?.turnLog ?? [`Game started. ${roomPlayers.length} players are seated.`],
+    awaitingSuitPickPlayerIndex: null,
+    pendingPlay: null,
+    bannerMessage: previous?.bannerMessage ?? null,
   }
-  handCounts[localPlayerUid] = handSize
-  const totalCards = createDeck().length * (settings?.decks ?? 1)
-  const marketCount = state.marketCount < 0
-    ? Math.max(0, totalCards - players.length * startingHandSize - 1)
-    : state.marketCount
-  return { ...state, players, handCounts, marketCount }
 }
 
-export default function OnlineWhotGame({ matchData, localPlayerName, localPlayerUid, localPlayerIsAdmin, onLeave }: OnlineWhotGameProps) {
-  const [gameState, setGameState] = useState<GameStatePayload>(() => {
-    const initialState = matchData.gameState || getInitialGameState(matchData)
-    return matchData.hand
-      ? applyInitialDeal(initialState, matchData.players, matchData.settings, localPlayerUid, matchData.hand.length)
-      : initialState
-  })
-  const [hand, setHand] = useState<Card[]>((matchData.hand || []) as Card[])
-  const [shapePickerOpen, setShapePickerOpen] = useState(false)
-  const [invalidCardId, setInvalidCardId] = useState<string | null>(null)
-  const [notice, setNotice] = useState('')
-  const [winnerUid, setWinnerUid] = useState<string | null>(null)
-  const [startedAt] = useState(() => Date.now())
-  const [durationSeconds, setDurationSeconds] = useState(0)
-  const gameEndedSent = useRef(false)
-  const pendingWildCard = useRef<Card | null>(null)
+function cloneGameState(state: GameState): GameState {
+  return {
+    ...state,
+    deck: [...state.deck],
+    discardPile: [...state.discardPile],
+    players: state.players.map((player) => ({ ...player, hand: [...player.hand] })),
+    turnLog: [...state.turnLog],
+  }
+}
 
-  const players = gameState.players.length ? gameState.players : matchData.players
-  const localPlayer = players.find((player) => player.uid === localPlayerUid) || ({ uid: localPlayerUid, name: localPlayerName, isHost: false } as RoomPlayer)
-  const isLocalTurn = gameState.currentTurnUid === localPlayerUid && gameState.status === 'playing'
-  const topCard = gameState.discardTop as Card
-  const activeSuit = gameState.activeSuit as Suit | null
-  const penaltyType = gameState.penaltyType
-  const canPlay = (card: Card) => isValidPlay(card, topCard, activeSuit, gameState.pendingPenalty, penaltyType)
-  const opponents = useMemo(() => players
-    .map((player, index) => ({ player, index }))
-    .filter(({ player }) => player.uid !== localPlayerUid), [players, localPlayerUid])
+function resolveOnlinePlay(state: GameState, playerIndex: number, card: Card, namedSuit: Suit | null): GameState {
+  const nextState = cloneGameState(state)
+  const player = nextState.players[playerIndex]
+  let cardIndex = player.hand.findIndex((handCard) => handCard.id === card.id)
+  if (cardIndex < 0) cardIndex = player.hand.findIndex((handCard) => handCard.id.startsWith('hidden-'))
+  if (cardIndex < 0) return state
+  if (applyLastCardPenalty(nextState, playerIndex) > 0) playPenalty()
+  const previousTopDiscard = nextState.discardPile[nextState.discardPile.length - 1] ?? null
+  const previousActiveSuit = nextState.activeSuit
+  const previousPendingPenalty = nextState.pendingPenalty
+  const previousPenaltyType = nextState.penaltyType
+  player.hand.splice(cardIndex, 1)
+  player.calledLastCard = false
+  nextState.discardPile.push(card)
+  const play: PendingPlay = {
+    playerIndex,
+    card,
+    namedSuit,
+    wasLegal: true,
+    timestamp: Date.now(),
+    previousTopDiscard,
+    previousActiveSuit,
+    previousPendingPenalty,
+    previousPenaltyType,
+  }
+  resolveCommittedPlay(nextState, play)
+  return nextState
+}
+
+export default function OnlineWhotGame({
+  matchData,
+  localPlayerName,
+  localPlayerUid,
+  localPlayerIsAdmin,
+  onLeave,
+}: OnlineWhotGameProps) {
+  const [gameState, setGameState] = useState<GameState>(() =>
+    stateFromSnapshot(matchData.gameState, matchData, localPlayerUid, (matchData.hand ?? []).map(fromNetworkCard)),
+  )
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
+  const [pendingWildCard, setPendingWildCard] = useState<Card | null>(null)
+  const [showRules, setShowRules] = useState(false)
+  const [muted, setMuted] = useState(() => isMuted())
+  const [notice, setNotice] = useState('')
+  const [playedCount, setPlayedCount] = useState(matchData.gameState?.playedCount ?? 0)
+  const [winnerUid, setWinnerUid] = useState<string | null>(matchData.gameState?.winnerUid ?? null)
+  const confirmedState = useRef(gameState)
+  const gameEndedSent = useRef(false)
+  const gameSetup = useMemo<MatchFoundPayload>(() => ({
+    roomId: matchData.roomId,
+    players: matchData.players,
+    startsFirst: matchData.startsFirst,
+    startingPlayerUid: matchData.startingPlayerUid,
+    startingPlayerIndex: matchData.startingPlayerIndex,
+    settings: matchData.settings,
+    discardTop: matchData.discardTop,
+    marketCount: matchData.marketCount,
+  }), [
+    matchData.discardTop,
+    matchData.marketCount,
+    matchData.players,
+    matchData.roomId,
+    matchData.settings,
+    matchData.startsFirst,
+    matchData.startingPlayerIndex,
+    matchData.startingPlayerUid,
+  ])
+
+  const localPlayerIndex = gameState.players.findIndex((player) => player.id === localPlayerUid)
+  const localPlayer = gameState.players[localPlayerIndex]
+  const localHand = localPlayer?.hand ?? []
+  const isLocalTurn = gameState.status === 'playing'
+    && gameState.players[gameState.currentTurnIndex]?.id === localPlayerUid
+  const opponents = useMemo(
+    () => gameState.players.filter((player) => player.id !== localPlayerUid),
+    [gameState.players, localPlayerUid],
+  )
+  const topDiscard = gameState.discardPile[gameState.discardPile.length - 1] ?? null
+  const winner = gameState.players.find((player) => player.id === winnerUid)
+  const currentTurnPlayer = gameState.players[gameState.currentTurnIndex]
 
   useEffect(() => {
+    const applyHand = (cards: NetworkCard[]) => {
+      const hand = cards.map(fromNetworkCard)
+      const next = cloneGameState(confirmedState.current)
+      const playerIndex = next.players.findIndex((player) => player.id === localPlayerUid)
+      if (playerIndex >= 0) next.players[playerIndex].hand = hand
+      confirmedState.current = next
+      setGameState(next)
+    }
     const offGameState = gameSocket.onGameState((snapshot) => {
-      if (snapshot.roomId !== matchData.roomId) return
-      setGameState(snapshot)
+      if (snapshot.roomId !== gameSetup.roomId) return
+      setPlayedCount(snapshot.playedCount)
       if (snapshot.status === 'ended' && snapshot.winnerUid) setWinnerUid(snapshot.winnerUid)
-    })
-    const offHand = gameSocket.onHandUpdate((payload) => {
-      if (payload.roomId === matchData.roomId) {
-        const cards = payload.hand as Card[]
-        setHand(cards)
-        setGameState((state) => applyInitialDeal(state, matchData.players, matchData.settings, localPlayerUid, cards.length))
-      }
+      const localHand = confirmedState.current.players.find((player) => player.id === localPlayerUid)?.hand ?? []
+      const next = stateFromSnapshot(snapshot, gameSetup, localPlayerUid, localHand, confirmedState.current)
+      confirmedState.current = next
+      setGameState(next)
     })
     const offInitialHand = gameSocket.onInitialHand((payload) => {
-      if (payload.roomId === matchData.roomId) {
-        const cards = payload.hand as Card[]
-        setHand(cards)
-        setGameState((state) => applyInitialDeal(state, matchData.players, matchData.settings, localPlayerUid, cards.length))
-      }
+      if (payload.roomId === gameSetup.roomId) applyHand(payload.hand)
+    })
+    const offHandUpdate = gameSocket.onHandUpdate((payload) => {
+      if (payload.roomId === gameSetup.roomId) applyHand(payload.hand)
+    })
+    const offPlayed = gameSocket.onOpponentPlayedCard((payload) => {
+      if (payload.roomId !== gameSetup.roomId || !payload.card) return
+      const card = fromNetworkCard(payload.card)
+      setGameState((previous) => {
+        const playerIndex = previous.players.findIndex((player) => player.id === payload.playerId)
+        if (playerIndex < 0) return previous
+        return resolveOnlinePlay(previous, playerIndex, card, (payload.requestedShape ?? payload.namedSuit ?? null) as Suit | null)
+      })
+      setPlayedCount((count) => count + 1)
+      setNotice(`${gameSetup.players.find((player) => player.uid === payload.playerId)?.name ?? 'Opponent'} played ${card.label}.`)
+    })
+    const offDrew = gameSocket.onOpponentDrewCard((payload) => {
+      if (payload.roomId !== gameSetup.roomId) return
+      setGameState((previous) => {
+        const playerIndex = previous.players.findIndex((player) => player.id === payload.playerId)
+        if (playerIndex < 0) return previous
+        const next = cloneGameState(previous)
+        resolveTurnDraw(next, playerIndex, next.pendingPenalty === 0)
+        return next
+      })
+    })
+    const offCalledWhot = gameSocket.onOpponentCalledWhot((payload) => {
+      if (payload.roomId !== gameSetup.roomId) return
+      const player = gameSetup.players.find((seat) => seat.uid === payload.playerId)
+      setNotice(`${player?.name ?? 'Opponent'} named ${payload.namedSuit}.`)
     })
     const offEnded = gameSocket.onGameEnded((payload) => {
-      if (payload.roomId !== matchData.roomId) return
+      if (payload.roomId !== gameSetup.roomId) return
       setWinnerUid(payload.winnerUid)
-      setGameState((state) => ({ ...state, status: 'ended', winnerUid: payload.winnerUid }))
+      setGameState((previous) => ({
+        ...previous,
+        status: 'game-over',
+        winner: previous.players.find((player) => player.id === payload.winnerUid) ?? null,
+      }))
       if (!gameEndedSent.current) {
         gameEndedSent.current = true
-        gameSocket.gameOver({ roomId: matchData.roomId, winnerId: payload.winnerUid })
+        gameSocket.gameOver({ roomId: gameSetup.roomId, winnerId: payload.winnerUid })
       }
     })
     const offError = gameSocket.onGameError((error) => {
-      const message = typeof error === 'string' ? error : (error as { error?: string; message?: string })?.error || (error as { message?: string })?.message
-      if (message) setNotice(message)
+      const message = typeof error === 'string'
+        ? error
+        : (error as { error?: string; message?: string })?.error
+          || (error as { message?: string })?.message
+      if (!message) return
+      setNotice(message)
+      setGameState(confirmedState.current)
     })
-    return () => { offGameState(); offHand(); offInitialHand(); offEnded(); offError() }
-  }, [localPlayerUid, matchData.players, matchData.roomId, matchData.settings])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setDurationSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000)
-    return () => window.clearInterval(timer)
-  }, [startedAt])
-
-  useEffect(() => {
-    if (!invalidCardId) return
-    const timer = window.setTimeout(() => setInvalidCardId(null), 450)
-    return () => window.clearTimeout(timer)
-  }, [invalidCardId])
-
-  const sendPlay = (card: Card, requestedShape?: Suit) => {
-    if (requestedShape) gameSocket.callWhot({ roomId: matchData.roomId, playerId: localPlayerUid, cardId: card.id, namedSuit: requestedShape })
-    gameSocket.playCard({ roomId: matchData.roomId, cardId: card.id, card, playerId: localPlayerUid, requestedShape: requestedShape || null })
-    pendingWildCard.current = null
-    setShapePickerOpen(false)
-  }
+    return () => {
+      offGameState()
+      offInitialHand()
+      offHandUpdate()
+      offPlayed()
+      offDrew()
+      offCalledWhot()
+      offEnded()
+      offError()
+    }
+  }, [gameSetup, localPlayerUid])
 
   const handlePlayCard = (card: Card) => {
-    if (!isLocalTurn || !canPlay(card)) {
-      setInvalidCardId(card.id)
-      if (isLocalTurn && !canPlay(card)) setNotice('That card does not match the active shape or number.')
+    if (!isLocalTurn || !isValidPlay(card, topDiscard, gameState.activeSuit, gameState.pendingPenalty, gameState.penaltyType)) {
+      setNotice('That card does not match the active shape or number.')
       return
     }
     setNotice('')
     if (card.isWild || card.value === 20) {
-      pendingWildCard.current = card
-      setShapePickerOpen(true)
+      setPendingWildCard(card)
       return
     }
     sendPlay(card)
   }
 
-  const handleDraw = () => {
-    if (!isLocalTurn) return
-    setNotice('')
-    gameSocket.drawCard({ roomId: matchData.roomId, playerId: localPlayerUid, count: gameState.pendingPenalty || 1 })
+  const sendPlay = (card: Card, namedSuit: Suit | null = null) => {
+    const playerIndex = gameState.players.findIndex((player) => player.id === localPlayerUid)
+    if (playerIndex < 0) return
+    if (namedSuit) gameSocket.callWhot({ roomId: matchData.roomId, playerId: localPlayerUid, cardId: card.id, namedSuit })
+    setGameState((previous) => resolveOnlinePlay(previous, playerIndex, card, namedSuit))
+    if (card.isWild || card.value === 20) playWhot()
+    else playCardDrop()
+    if (localHand.length === 1) playWin()
+    gameSocket.playCard({
+      roomId: gameSetup.roomId,
+      cardId: card.id,
+      card,
+      playerId: localPlayerUid,
+      requestedShape: namedSuit,
+    })
+    setSelectedCardId(null)
+    setPendingWildCard(null)
   }
 
-  const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-  const winner = players.find((player) => player.uid === winnerUid)
-  const activeShapeName = SHAPES.find((shape) => shape.suit === activeSuit)?.label
+  const handleSelectWildSuit = (suit: Suit) => {
+    if (pendingWildCard) sendPlay(pendingWildCard, suit)
+  }
+
+  const handleDraw = () => {
+    if (!isLocalTurn || (gameState.hasDrawnThisTurn && gameState.pendingPenalty === 0)) return
+    const wasPenalty = gameState.pendingPenalty > 0
+    setGameState((previous) => {
+      const next = cloneGameState(previous)
+      resolveTurnDraw(next, localPlayerIndex)
+      return next
+    })
+    playDrawCard()
+    if (wasPenalty) playPenalty()
+    gameSocket.drawCard({ roomId: gameSetup.roomId, playerId: localPlayerUid, count: wasPenalty ? gameState.pendingPenalty : 1 })
+  }
+
+  const handlePassTurn = () => {
+    if (!isLocalTurn || !gameState.hasDrawnThisTurn) return
+    setGameState((previous) => {
+      const next = cloneGameState(previous)
+      resolvePassTurn(next, localPlayerIndex)
+      return next
+    })
+    gameSocket.passTurn({ roomId: gameSetup.roomId })
+  }
+
+  const handleToggleLastCard = () => {
+    if (!localPlayer || localHand.length !== 2) return
+    const calledLastCard = !localPlayer.calledLastCard
+    setGameState((previous) => {
+      const next = cloneGameState(previous)
+      next.players[localPlayerIndex].calledLastCard = calledLastCard
+      return next
+    })
+    gameSocket.callLastCard({ roomId: gameSetup.roomId })
+  }
+
+  const handleOpenRules = () => setShowRules(true)
+  const localPlayerIdentity: RoomPlayer = {
+    uid: localPlayerUid,
+    name: localPlayer?.name ?? localPlayerName,
+    isHost: matchData.players.find((player) => player.uid === localPlayerUid)?.isHost ?? false,
+    photoURL: matchData.players.find((player) => player.uid === localPlayerUid)?.photoURL,
+    isAdmin: localPlayerIsAdmin,
+  }
+  const winnerName = winner?.name ?? matchData.players.find((player) => player.uid === winnerUid)?.name ?? 'A player'
 
   return (
-    <main className="online-game-page">
-      <header className="online-game-header">
-        <div><span className="online-game-eyebrow">WHOT MULTIPLAYER</span><h1>Room {matchData.roomId}</h1></div>
-        <div className="online-game-header-meta"><span>{players.length} players</span><button type="button" className="mm-btn-cancel" onClick={onLeave}>Leave Match</button></div>
-      </header>
+    <div className="whot-page online-whot-page">
+      <main className="whot-wrapper online-whot-wrapper">
+        <header className="whot-header glass-panel">
+          <div className="whot-header-left">
+            <h1>Whot Card Game <span className="whot-mode-badge standard">ONLINE</span></h1>
+            <p>Room {matchData.roomId} · {gameState.players.length} players</p>
+          </div>
+          <div className="whot-header-actions">
+            <button type="button" className="whot-btn" onClick={handleOpenRules}>Rules</button>
+            <button type="button" className="whot-btn alert" onClick={onLeave}>Leave Match</button>
+          </div>
+        </header>
 
-      <section className="online-table" aria-label="Whot game table">
-        <div className="online-opponents">
-          {opponents.map(({ player, index }) => {
-            const isTurn = gameState.currentTurnUid === player.uid
-            return (
-              <article key={player.uid} className={`online-seat ${isTurn ? 'is-turn' : ''}`}>
-                <PlayerIdentityBadge name={player.name} isAdmin={Boolean(player.isAdmin)} className="online-player-identity" suffix={player.isHost ? 'HOST' : undefined} />
-                <span className="online-card-count">{gameState.handCounts[player.uid] === undefined || gameState.handCounts[player.uid] < 0 ? 'Waiting for deal' : `${gameState.handCounts[player.uid]} cards`}</span>
-                <div className="online-opponent-cards" aria-label={`${gameState.handCounts[player.uid] ?? 0} cards in hand`}>
-                  {Array.from({ length: Math.min(Math.max(gameState.handCounts[player.uid] ?? 0, 0), 6) }, (_, cardIndex) => <span key={`${player.uid}-${cardIndex}`} className="online-card-back" />)}
-                </div>
-                {isTurn && <span className="online-turn-label">ACTIVE TURN</span>}
-                <span className="online-seat-index">Seat {index + 1}</span>
-              </article>
-            )
-          })}
+        {notice && <div className="whot-banner-alert glass-panel info" role="status">{notice}</div>}
+        <div className="whot-banner-alert glass-panel online-turn-banner" role="status">
+          {isLocalTurn ? 'Your turn' : `${currentTurnPlayer?.name ?? 'Opponent'} is playing`}
+          {gameState.pendingPenalty > 0 && ` · Draw ${gameState.pendingPenalty} or defend with a ${gameState.penaltyType === 'two' ? '2' : '5'}`}
         </div>
 
-        <div className="online-center-table">
-          <div className="online-game-status">
-            <span>{isLocalTurn ? 'Your turn' : `${players.find((player) => player.uid === gameState.currentTurnUid)?.name || 'Opponent'} is playing`}</span>
-            {gameState.pendingPenalty > 0 && <strong>Draw {gameState.pendingPenalty} or defend with a {gameState.penaltyType === 'two' ? '2' : '5'}</strong>}
+        <div className="game-table online-bots-table">
+          <div className="zone-opp-top">
+            <OpponentBar
+              opponents={opponents}
+              currentTurnIndex={gameState.currentTurnIndex}
+              allPlayers={gameState.players}
+            />
           </div>
-          <div className="online-piles">
-            <button type="button" className="online-market-pile" disabled={!isLocalTurn} onClick={handleDraw} aria-label="Draw from market">
-              <span>MARKET</span><strong>{gameState.marketCount < 0 ? '—' : gameState.marketCount}</strong><small>{gameState.pendingPenalty ? `Draw ${gameState.pendingPenalty}` : 'Draw card'}</small>
-            </button>
-            <div className="online-discard-card" aria-label={`Discard ${cardLabel(topCard)}`}>
-              <span>{topCard.suit}</span><strong>{cardLabel(topCard)}</strong><small>{topCard.value}</small>
+          <div className="zone-center">
+            <TableCenter
+              deckCount={gameState.deck.length}
+              discardPile={gameState.discardPile}
+              activeSuit={gameState.activeSuit}
+              pendingPenalty={gameState.pendingPenalty}
+              penaltyType={gameState.penaltyType}
+              isPlayerTurn={isLocalTurn && (!gameState.hasDrawnThisTurn || gameState.pendingPenalty > 0)}
+              onDrawDeck={handleDraw}
+            />
+          </div>
+          <div className="zone-actionlog">
+            <div className="whot-action-log-strip glass-panel">
+              <span className="whot-action-log-caret">&gt;</span>
+              <span className="whot-action-log-messages">
+                <span>{localPlayerIdentity.name} · {localHand.length} cards · {playedCount} played</span>
+                <span>{gameState.turnLog[gameState.turnLog.length - 1]}</span>
+              </span>
             </div>
           </div>
-          <div className="online-active-shape" aria-live="polite">{activeShapeName ? `Active shape: ${activeShapeName}` : `Active shape: ${SHAPES.find((shape) => shape.suit === topCard.suit)?.label || 'Choose with Whot'}`}</div>
-          {notice && <p className="online-game-notice" role="status">{notice}</p>}
-          <div className="online-play-stats"><span>Cards played {gameState.playedCount}</span><span>Time {formatTime(durationSeconds)}</span></div>
+          <div className="zone-hand">
+            <div className="online-local-player glass-panel">
+              <PlayerIdentityBadge
+                name={localPlayerIdentity.name}
+                isAdmin={localPlayerIsAdmin}
+                className="online-player-identity"
+                suffix={localPlayerIdentity.isHost ? 'HOST · YOU' : 'YOU'}
+              />
+              <span>{localHand.length} cards</span>
+            </div>
+            {localHand.length > 0 ? (
+              <Hand
+                hand={localHand}
+                topDiscard={topDiscard}
+                activeSuit={gameState.activeSuit}
+                pendingPenalty={gameState.pendingPenalty}
+                penaltyType={gameState.penaltyType}
+                isPlayerTurn={isLocalTurn && gameState.status === 'playing'}
+                onPlayCard={handlePlayCard}
+                selectedCardId={selectedCardId}
+                onSelectCard={setSelectedCardId}
+              />
+            ) : (
+              <p className="online-hand-wait">{gameState.status === 'playing' ? 'Waiting for your cards...' : 'No cards in hand.'}</p>
+            )}
+            <div className="whot-docked-controls glass-panel">
+              <GameControls
+                isPlayerTurn={isLocalTurn && gameState.status === 'playing'}
+                hasDrawnThisTurn={gameState.hasDrawnThisTurn}
+                pendingPenalty={gameState.pendingPenalty}
+                playerHandCount={localHand.length}
+                calledLastCard={Boolean(localPlayer?.calledLastCard)}
+                muted={muted}
+                onDrawCard={handleDraw}
+                onPassTurn={handlePassTurn}
+                onToggleLastCard={handleToggleLastCard}
+                onMuteChange={setMuted}
+                onOpenRules={handleOpenRules}
+              />
+            </div>
+          </div>
         </div>
 
-        <section className={`online-local-seat ${isLocalTurn ? 'is-turn' : ''}`} aria-label="Your hand">
-          <div className="online-local-identity">
-            <PlayerIdentityBadge name={localPlayer.name || localPlayerName} isAdmin={localPlayerIsAdmin} className="online-player-identity" suffix="YOU" />
-            <span>{hand.length} cards</span>
+        <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
+        <SuitPicker isOpen={Boolean(pendingWildCard)} onSelectSuit={handleSelectWildSuit} />
+        {gameState.status === 'game-over' && (
+          <div className="whot-modal-backdrop">
+            <div className="whot-modal-card glass-panel">
+              <h2 className="whot-winner-banner">WHOT!</h2>
+              <p>{winnerUid === localPlayerUid ? 'Congratulations! You cleared your hand and won the match.' : `${winnerName} cleared their hand and won the match.`}</p>
+              <div className="whot-stats-summary">
+                <div className="whot-stat-item glass-panel">
+                  <span className="whot-stat-number">{playedCount}</span>
+                  <span className="whot-stat-label">Cards Played</span>
+                </div>
+                <div className="whot-stat-item glass-panel">
+                  <span className="whot-stat-number">{gameState.players.length}</span>
+                  <span className="whot-stat-label">Players</span>
+                </div>
+              </div>
+              <button type="button" className="whot-btn primary" onClick={onLeave}>Return to Lobby</button>
+            </div>
           </div>
-          {isLocalTurn && <span className="online-turn-label">YOUR TURN</span>}
-          <div className="online-card-hand">
-            {hand.map((card, index) => (
-              <button key={card.id} type="button" className={`online-hand-card ${canPlay(card) && isLocalTurn ? 'is-playable' : ''} ${invalidCardId === card.id ? 'is-invalid' : ''}`} style={{ '--card-index': index, '--hand-size': hand.length } as React.CSSProperties} disabled={!isLocalTurn} onClick={() => handlePlayCard(card)} aria-label={`Play ${cardLabel(card)} of ${card.suit}`}>
-                <span>{card.suit}</span><strong>{cardLabel(card)}</strong><small>{card.value}</small>
-              </button>
-            ))}
-            {hand.length === 0 && <p className="online-empty-hand">Waiting for your cards…</p>}
-          </div>
-        </section>
-      </section>
-
-      {shapePickerOpen && <div className="online-modal-backdrop" role="presentation"><section className="online-shape-modal" role="dialog" aria-modal="true" aria-labelledby="shape-picker-title"><h2 id="shape-picker-title">Choose a shape</h2><p>Whot lets you name the next active shape.</p><div className="online-shape-options">{SHAPES.map(({ suit, label }) => <button key={suit} type="button" onClick={() => pendingWildCard.current && sendPlay(pendingWildCard.current, suit)}>{label}</button>)}</div><button className="online-modal-cancel" type="button" onClick={() => { pendingWildCard.current = null; setShapePickerOpen(false) }}>Cancel</button></section></div>}
-
-      {winnerUid && <div className="online-modal-backdrop"><section className="online-winner-modal" role="dialog" aria-modal="true" aria-labelledby="winner-title"><span className="online-game-eyebrow">MATCH COMPLETE</span><h2 id="winner-title">{winnerUid === localPlayerUid ? 'Victory' : 'Match complete'}</h2><PlayerIdentityBadge name={winner?.name || 'Winner'} isAdmin={Boolean(winner?.isAdmin)} className="online-player-identity" suffix="WINNER" /><p>{winner?.name || 'A player'} won in {formatTime(durationSeconds)} with {gameState.playedCount} cards played.</p><button type="button" className="mm-btn-primary" onClick={onLeave}>Return to Lobby</button></section></div>}
-
-    </main>
+        )}
+      </main>
+    </div>
   )
 }

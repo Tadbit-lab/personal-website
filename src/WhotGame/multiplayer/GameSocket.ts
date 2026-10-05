@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client'
 import { auth } from '../../firebase'
+import type { Suit } from '../whotDeck'
 
 const SERVER_URL = import.meta.env.VITE_GAME_SERVER_URL ?? 'http://localhost:3001'
 
@@ -20,13 +21,14 @@ export interface RoomPlayer {
   uid: string
   name: string
   isHost: boolean
+  calledLastCard?: boolean
   photoURL?: string | null
   isAdmin?: boolean
 }
 
 export interface NetworkCard {
   id: string
-  suit: string
+  suit: Suit
   value: number
   label: string
   isAction: boolean
@@ -94,9 +96,11 @@ export interface GameStatePayload {
   currentTurnUid: string
   currentTurnIndex: number
   discardTop: NonNullable<MatchFoundPayload['discardTop']>
+  discardPile?: NetworkCard[]
   activeSuit: string | null
   pendingPenalty: number
   penaltyType: 'two' | 'three' | null
+  hasDrawnThisTurn?: boolean
   marketCount: number
   status: 'playing' | 'ended'
   winnerUid?: string
@@ -271,6 +275,14 @@ class GameSocket {
 
   drawCard(data: DrawCardData): void {
     this.socket?.emit('draw_card', data)
+  }
+
+  passTurn(data: { roomId: string }): void {
+    this.socket?.emit('pass_turn', data)
+  }
+
+  callLastCard(data: { roomId: string }): void {
+    this.socket?.emit('call_last_card', data)
   }
 
   callWhot(data: WhotCallData): void {

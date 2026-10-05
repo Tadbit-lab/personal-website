@@ -4,9 +4,11 @@ import {
   Card as CardType,
   GameState,
   initGame,
+  applyLastCardPenalty,
   isValidPlay,
-  ensureDeckHasCards,
-  drawGeneralMarket,
+  resolveCommittedPlay,
+  resolveTurnDraw,
+  resolvePassTurn,
   Suit,
   BotTier,
   GameMode,
@@ -223,88 +225,29 @@ const WhotGame: React.FC = () => {
   const commitPendingPlay = useCallback(
     (state: GameState, play: PendingPlay): GameState => {
       const nextState = { ...state }
-      const { playerIndex, card, namedSuit } = play
-      const player = nextState.players[playerIndex]
-
       setCardsPlayedCount((c) => c + 1)
+      const winningPlayer = resolveCommittedPlay(nextState, play)
 
-      // Check win condition
-      if (player.hand.length === 0) {
-        nextState.status = 'game-over'
-        nextState.winner = player
-        nextState.pendingPlay = null
-        nextState.turnLog.push(`Winner: ${player.name} played their last card and won the match!`)
-        if (player.isHuman) {
+      if (winningPlayer) {
+        if (winningPlayer.isHuman) {
           const bot = getBot('ruthless')
           const reaction = getRandomMessage(bot, 'whenPlayerWins')
           nextState.turnLog.push(`Ruthless: ${reaction}`)
           speechEngine.speakEvent(bot.name, 'whenPlayerWins')
         } else {
-          const bot = getBot(player.botTier)
+          const bot = getBot(winningPlayer.botTier)
           const reaction = getRandomMessage(bot, 'whenBotWins')
-          nextState.turnLog.push(`${player.name}: ${reaction}`)
-          speechEngine.speakEvent(player.name, 'whenBotWins')
+          nextState.turnLog.push(`${winningPlayer.name}: ${reaction}`)
+          speechEngine.speakEvent(winningPlayer.name, 'whenBotWins')
         }
 
         playWin()
-        if (player.isHuman) {
+        if (winningPlayer.isHuman) {
           setSessionWins((w) => ({ ...w, user: w.user + 1 }))
         } else {
           setSessionWins((w) => ({ ...w, bots: w.bots + 1 }))
         }
-        return nextState
       }
-
-      nextState.hasDrawnThisTurn = false
-      nextState.pendingPlay = null
-      nextState.status = 'playing'
-
-      // Handle Action Cards
-      if (card.value === 1) {
-        nextState.turnLog.push(`Action: ${player.name} played Hold On (1). Plays again immediately.`)
-        return nextState
-      }
-
-      if (card.value === 2) {
-        nextState.pendingPenalty += 2
-        nextState.penaltyType = 'two'
-        nextState.turnLog.push(
-          `Action: ${player.name} played Pick Two (2). Pending penalty is ${nextState.pendingPenalty}.`
-        )
-      } else if (card.value === 5) {
-        nextState.pendingPenalty += 3
-        nextState.penaltyType = 'three'
-        nextState.turnLog.push(
-          `Action: ${player.name} played Pick Three (5). Pending penalty is ${nextState.pendingPenalty}.`
-        )
-      } else if (card.value === 8) {
-        const skip = card.suit === 'stars' ? 2 : 1
-        const suspendedNames = Array.from({ length: skip })
-          .map((_, i) => nextState.players[(playerIndex + 1 + i) % nextState.players.length].name)
-          .join(', ')
-
-        nextState.turnLog.push(
-          `Action: ${player.name} played Suspension (8). Suspended: ${suspendedNames}.`
-        )
-        nextState.currentTurnIndex = (playerIndex + 1 + skip) % nextState.players.length
-        return nextState
-      } else if (card.value === 14) {
-        drawGeneralMarket(nextState, playerIndex)
-        nextState.turnLog.push(
-          `Action: ${player.name} played General Market (14). All other players drew 1 card.`
-        )
-      } else if (card.value === 20 || card.isWild) {
-        if (namedSuit) {
-          nextState.activeSuit = namedSuit
-          nextState.turnLog.push(
-            `Action: ${player.name} played Whot (20) and called suit: ${namedSuit.toUpperCase()}.`
-          )
-        }
-      } else {
-        nextState.activeSuit = null
-      }
-
-      nextState.currentTurnIndex = (playerIndex + 1) % nextState.players.length
       return nextState
     },
     []
@@ -460,18 +403,17 @@ const WhotGame: React.FC = () => {
     // Check Last Card rule
     if (humanPlayer.hand.length === 2 && !humanPlayer.calledLastCard) {
       setGameState((prev) => {
-        const state = { ...prev, deck: [...prev.deck], turnLog: [...prev.turnLog] }
-        ensureDeckHasCards(state, 1)
-        if (state.deck.length > 0) {
-          humanPlayer.hand.push(state.deck.pop()!)
-          state.turnLog.push(`Penalty: You forgot to call Last Card. Penalized with 1 card from Market.`)
-          playPenalty()
+        const state = {
+          ...prev,
+          deck: [...prev.deck],
+          discardPile: [...prev.discardPile],
+          players: prev.players.map((player) => ({ ...player, hand: [...player.hand] })),
+          turnLog: [...prev.turnLog],
         }
+        if (applyLastCardPenalty(state, 0) > 0) playPenalty()
         return state
       })
     }
-
-    humanPlayer.calledLastCard = false
 
     if (card.isWild || card.value === 20) {
       setShowSuitPicker(true)
@@ -506,32 +448,10 @@ const WhotGame: React.FC = () => {
         turnLog: [...prev.turnLog],
       }
 
-      const player = state.players[0]
-      const drawCount = state.pendingPenalty > 0 ? state.pendingPenalty : 1
-
-      ensureDeckHasCards(state, drawCount)
-      const drawnCards: CardType[] = []
-
-      for (let i = 0; i < drawCount; i++) {
-        if (state.deck.length > 0) drawnCards.push(state.deck.pop()!)
-      }
-
-      player.hand.push(...drawnCards)
-      player.calledLastCard = false
-
-      if (state.pendingPenalty > 0) {
-        state.turnLog.push(`You drew ${drawCount} penalty cards from Market.`)
-        state.pendingPenalty = 0
-        state.penaltyType = null
-        state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length
-        state.hasDrawnThisTurn = false
-        playPenalty()
-        return state
-      } else {
-        state.hasDrawnThisTurn = true
-        state.turnLog.push(`You drew 1 card from Market. Play a card or Pass.`)
-        return state
-      }
+      const isPenaltyDraw = state.pendingPenalty > 0
+      resolveTurnDraw(state, 0)
+      if (isPenaltyDraw) playPenalty()
+      return state
     })
   }
 
@@ -539,9 +459,7 @@ const WhotGame: React.FC = () => {
     if (!isHumanTurn || !hasDrawnThisTurn) return
     setGameState((prev) => {
       const state = { ...prev, turnLog: [...prev.turnLog] }
-      state.turnLog.push(`You passed your turn.`)
-      state.hasDrawnThisTurn = false
-      state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length
+      resolvePassTurn(state, 0)
       return state
     })
   }
@@ -666,28 +584,11 @@ const WhotGame: React.FC = () => {
         } else {
           // Draw from Market
           playDrawCard()
-          const drawCount = state.pendingPenalty > 0 ? state.pendingPenalty : 1
-          ensureDeckHasCards(state, drawCount)
-
-          for (let i = 0; i < drawCount; i++) {
-            if (state.deck.length > 0) ai.hand.push(state.deck.pop()!)
-          }
-          ai.calledLastCard = false
-
-          if (state.pendingPenalty > 0) {
-            state.turnLog.push(`${ai.name} drew ${drawCount} penalty cards from Market.`)
-            const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
-            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
-            state.pendingPenalty = 0
-            state.penaltyType = null
-            playPenalty()
-          } else {
-            state.turnLog.push(`${ai.name} drew 1 card from Market and passed.`)
-            const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
-            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
-          }
-
-          state.currentTurnIndex = (aiPlayerIndex + 1) % state.players.length
+          const wasPenaltyDraw = state.pendingPenalty > 0
+          resolveTurnDraw(state, aiPlayerIndex, true)
+          if (wasPenaltyDraw) playPenalty()
+          const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
+          state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
           return deferTurnAdvanceUntilDialogueEnds(state, aiPlayerIndex)
         }
       })

@@ -20,7 +20,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
       {thought && !eliminated && <div className="whot-opponent-thought">{thought}</div>}
       <div className="whot-opponent-header">
         <span>{player.name}</span>
-        <span className={`whot-bot-tier-tag ${tier}`}>{tier}</span>
+        <span className={`whot-bot-tier-tag ${tier}`}>{player.isHuman ? 'PLAYER' : tier}</span>
       </div>
 
       <div className="whot-opponent-hand-preview">

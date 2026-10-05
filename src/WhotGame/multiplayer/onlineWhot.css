@@ -1,0 +1,95 @@
+.online-whot-page {
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: radial-gradient(ellipse at 50% 42%, rgba(16, 185, 129, .12), transparent 48%), #0f172a;
+  background-image: none;
+}
+
+.online-whot-page::before { background: linear-gradient(180deg, rgba(15, 23, 42, .35), rgba(15, 23, 42, .72)); }
+.online-whot-wrapper { min-height: 100vh; justify-content: flex-start; gap: 14px; padding: 18px clamp(12px, 2.5vw, 32px); }
+.online-whot-page .whot-header { width: 100%; background: rgba(30, 41, 59, .82); }
+.online-whot-page .whot-header-actions .whot-btn { min-height: 42px; }
+.online-turn-banner { margin: 0 auto; max-width: 1250px; }
+
+.online-whot-page .online-bots-table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(250px, 1fr) auto auto;
+  grid-template-areas: "opp-top" "center" "actionlog" "hand";
+  gap: 12px;
+  width: 100%;
+  max-width: 1250px;
+  min-height: min(76vh, 850px);
+  padding: clamp(18px, 3vw, 34px);
+  border-radius: 36px;
+  background: color-mix(in srgb, #1e293b 76%, transparent);
+}
+
+.online-whot-page .zone-opp-top { min-width: 0; }
+.online-whot-page .whot-opponents-row-mobile {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+
+.online-whot-page .whot-opponent-seat { flex: 1 1 145px; }
+.online-whot-page .whot-center-arena { flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(12px, 3vw, 32px); }
+.online-whot-page .whot-status-column { padding-bottom: 0; }
+.online-whot-page .whot-deck-area { cursor: pointer; }
+.online-whot-page .zone-actionlog { min-height: 36px; }
+.online-whot-page .zone-hand { gap: 4px; }
+.online-local-player { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 7px 12px; color: #cbd5e1; font-size: .75rem; }
+.online-hand-wait { margin: 20px 0; color: #cbd5e1; text-align: center; }
+
+@media (max-width: 900px) {
+  .online-whot-page { height: auto; min-height: 100dvh; overflow-y: auto; }
+  .online-whot-wrapper { height: auto; min-height: 100dvh; justify-content: flex-start; padding: 58px 10px 24px; overflow: visible; }
+  .online-whot-page .online-bots-table {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas: "opp-top" "center" "actionlog" "hand";
+    gap: 8px;
+    min-height: 0;
+    padding: 12px 8px 16px;
+    border-radius: 20px;
+    overflow: visible;
+  }
+  .online-whot-page .whot-opponents-row-mobile { gap: 6px; }
+  .online-whot-page .whot-opponent-seat { flex: 1 1 92px; min-width: 74px; max-width: 160px; padding: 6px; }
+  .online-whot-page .zone-center { min-height: 170px; }
+  .online-whot-page .whot-center-arena { gap: 10px; padding: 8px 2px; }
+  .online-whot-page .whot-status-column { flex-basis: 100%; }
+  .online-whot-page .whot-status-strip { width: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .online-whot-page .zone-hand { padding-top: 5px; }
+  .online-whot-page .whot-hand-container { min-height: 105px; padding: 6px 0 2px; }
+  .online-whot-page .whot-hand-fanned { width: 100%; max-width: 100%; padding: 0 10px; }
+  .online-whot-page .whot-hand-fanned .whot-card-wrapper { margin-left: clamp(-29px, -4.6vw, -16px); }
+  .online-whot-page .whot-hand-fanned .whot-card-wrapper:first-child { margin-left: 0; }
+  .online-whot-page .whot-card { width: clamp(48px, 9vw, 70px); }
+  .online-whot-page .whot-docked-controls { margin-top: 6px; padding: 8px; }
+}
+
+@media (max-width: 639px) {
+  .online-whot-page .whot-header { padding: 7px 9px; }
+  .online-whot-page .whot-header-left h1 { font-size: .76rem; }
+  .online-whot-page .whot-header-left p { display: none; }
+  .online-whot-page .whot-header-actions { gap: 5px; }
+  .online-whot-page .whot-header-actions .whot-btn { min-height: 36px; padding: 5px 8px; font-size: .62rem; }
+  .online-whot-page .whot-opponent-seat { flex-basis: 76px; min-width: 66px; }
+  .online-whot-page .whot-center-arena { gap: 7px; }
+  .online-whot-page .whot-deck-stack,
+  .online-whot-page .whot-deck-layer,
+  .online-whot-page .whot-deck-top { width: 66px; height: 92px; }
+  .online-whot-page .whot-discard-stack { width: 66px; height: 92px; }
+  .online-whot-page .whot-discard-stack .whot-card { width: 66px; }
+  .online-whot-page .whot-deck-label { font-size: .62rem; }
+  .online-whot-page .whot-hand-fanned { padding: 0 6px; }
+  .online-whot-page .whot-hand-fanned .whot-card-wrapper { margin-left: clamp(-25px, -5vw, -15px); }
+  .online-whot-page .whot-card { width: clamp(46px, 12vw, 62px); }
+  .online-whot-page .whot-docked-controls .whot-btn { min-height: 38px; padding: 6px 8px; font-size: .62rem; }
+  .online-whot-page .whot-hand-container { min-height: 94px; }
+}
