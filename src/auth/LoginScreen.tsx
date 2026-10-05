@@ -24,6 +24,10 @@ function mapAuthError(err: unknown): string {
   const rawMsg = err instanceof Error ? err.message : String(err)
   const lowerMsg = rawMsg.toLowerCase()
 
+  if (lowerMsg.includes('already taken')) {
+    return rawMsg
+  }
+
   if (
     code.includes('wrong-password') ||
     code.includes('invalid-credential') ||

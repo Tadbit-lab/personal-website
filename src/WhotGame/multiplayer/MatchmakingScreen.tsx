@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import {
   gameSocket,
@@ -12,13 +12,21 @@ import './multiplayer.css'
 
 export default function MatchmakingScreen() {
   const { currentUser, logout, isAdmin } = useAuth()
+  const [searchParams] = useSearchParams()
+
   const [status, setStatus] = useState<'idle' | 'searching' | 'matched' | 'lobby' | 'error'>('idle')
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [roomId, setRoomId] = useState<string>('')
   const [players, setPlayers] = useState<RoomPlayer[]>([])
   const [matchData, setMatchData] = useState<MatchFoundPayload | null>(null)
   const [dotCount, setDotCount] = useState(1)
-  const [copied, setCopied] = useState(false)
+
+  // Room code inputs & copy state
+  const [codeInputValue, setCodeInputValue] = useState<string>(
+    searchParams.get('room')?.toUpperCase() || ''
+  )
+  const [copiedCode, setCopiedCode] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
 
   const playerName = useMemo(() => {
     return currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Player'
@@ -95,7 +103,7 @@ export default function MatchmakingScreen() {
     return self?.isHost ?? false
   }, [currentUser, players])
 
-  // Action: Find Match
+  // Action: Find Match (Queue)
   const handleFindMatch = async () => {
     if (!currentUser) return
     setErrorMessage('')
@@ -121,12 +129,10 @@ export default function MatchmakingScreen() {
     }
   }
 
-  // Action: Create Room as Host
-  const handleCreateRoom = () => {
+  // Action: Create Private Room as Host
+  const handleCreateRoom = async () => {
     if (!currentUser) return
     setErrorMessage('')
-    const generatedRoomId = 'WHOT-' + Math.random().toString(36).substring(2, 7).toUpperCase()
-    setRoomId(generatedRoomId)
 
     const hostPlayer: RoomPlayer = {
       uid: currentUser.uid,
@@ -134,17 +140,61 @@ export default function MatchmakingScreen() {
       isHost: true,
     }
 
-    setPlayers([hostPlayer])
-    setStatus('lobby')
-
-    gameSocket.createRoom(
-      {
+    try {
+      const generatedCode = await gameSocket.createRoom({
         uid: currentUser.uid,
         displayName: playerName,
         email: currentUser.email ?? '',
-      },
-      generatedRoomId
-    )
+      })
+      setRoomId(generatedCode)
+      setPlayers([hostPlayer])
+      setStatus('lobby')
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to create room'
+      setErrorMessage(msg)
+      setStatus('error')
+    }
+  }
+
+  // Action: Join Private Room via Code
+  const handleJoinWithCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    if (!currentUser) return
+
+    const cleanCode = codeInputValue.trim().toUpperCase()
+    if (!cleanCode) {
+      setErrorMessage('Please enter a room code.')
+      return
+    }
+
+    if (cleanCode.length < 4) {
+      setErrorMessage('Room code must be at least 4 characters.')
+      return
+    }
+
+    setErrorMessage('')
+    setRoomId(cleanCode)
+
+    const joiningPlayer: RoomPlayer = {
+      uid: currentUser.uid,
+      name: playerName,
+      isHost: false,
+    }
+
+    setPlayers([joiningPlayer])
+    setStatus('lobby')
+
+    try {
+      await gameSocket.joinRoom(cleanCode, {
+        uid: currentUser.uid,
+        displayName: playerName,
+        email: currentUser.email ?? '',
+      })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to join room'
+      setErrorMessage(msg)
+      setStatus('error')
+    }
   }
 
   // Action: Host Starts Game (requires at least 2 players)
@@ -163,7 +213,7 @@ export default function MatchmakingScreen() {
     setStatus('matched')
   }
 
-  // Action: Cancel Search / Leave
+  // Action: Cancel / Leave Room
   const handleCancel = () => {
     if (status === 'searching') {
       gameSocket.leaveQueue()
@@ -183,11 +233,21 @@ export default function MatchmakingScreen() {
     await logout()
   }
 
+  // Copy Room Code Only
   const handleCopyCode = () => {
     if (!roomId) return
     navigator.clipboard?.writeText(roomId)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    setCopiedCode(true)
+    setTimeout(() => setCopiedCode(false), 2200)
+  }
+
+  // Copy Direct Invite URL
+  const handleCopyInviteLink = () => {
+    if (!roomId) return
+    const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${roomId}`
+    navigator.clipboard?.writeText(inviteUrl)
+    setCopiedLink(true)
+    setTimeout(() => setCopiedLink(false), 2200)
   }
 
   // Avatar gradient generator
@@ -270,26 +330,56 @@ export default function MatchmakingScreen() {
 
             <h2 className="mm-title">Whot Online Lobby</h2>
             <p className="mm-desc">
-              Search for live opponents in the queue or create a custom multiplayer room.
+              Play with friends using a shared Room Code or jump into quick matchmaking.
             </p>
 
-            <div className="mm-actions-stack">
-              <button
-                id="mm-find-match-btn"
-                type="button"
-                className="mm-btn-primary"
-                onClick={handleFindMatch}
-              >
-                <span>Find Match</span>
-              </button>
+            {/* Section 1: Private Room with Code */}
+            <div className="mm-private-card">
+              <h3 className="mm-private-card-title">Join with Room Code</h3>
+              <p className="mm-private-card-desc">
+                Have a code from a friend? Enter it below to join their room directly.
+              </p>
 
+              <form onSubmit={handleJoinWithCode} className="mm-code-input-row">
+                <input
+                  type="text"
+                  value={codeInputValue}
+                  onChange={(e) => setCodeInputValue(e.target.value.toUpperCase())}
+                  placeholder="e.g. WHOT-9842"
+                  className="mm-input-code"
+                  maxLength={12}
+                />
+                <button
+                  type="submit"
+                  className="mm-btn-join"
+                  disabled={!codeInputValue.trim()}
+                >
+                  Join Room
+                </button>
+              </form>
+            </div>
+
+            <div className="mm-actions-stack">
               <button
                 id="mm-create-room-btn"
                 type="button"
                 className="mm-btn-secondary"
                 onClick={handleCreateRoom}
               >
-                <span>Create Custom Room</span>
+                <span>Create New Room with Code</span>
+              </button>
+
+              <div className="mm-divider">
+                <span>or</span>
+              </div>
+
+              <button
+                id="mm-find-match-btn"
+                type="button"
+                className="mm-btn-primary"
+                onClick={handleFindMatch}
+              >
+                <span>Find Quick Match (Random Queue)</span>
               </button>
             </div>
           </div>
@@ -308,7 +398,7 @@ export default function MatchmakingScreen() {
               className="mm-btn-cancel"
               onClick={handleCancel}
             >
-              Cancel
+              Cancel Search
             </button>
           </div>
         )}
@@ -316,7 +406,7 @@ export default function MatchmakingScreen() {
         {/* ── STATE: ERROR ── */}
         {status === 'error' && (
           <div className="mm-state-searching">
-            <h2 className="mm-title" style={{ color: '#fca5a5' }}>Matchmaking Error</h2>
+            <h2 className="mm-title" style={{ color: '#fca5a5' }}>Matchmaking Notice</h2>
             <p className="mm-desc" style={{ color: '#f87171' }}>
               {errorMessage || 'Unable to connect to matchmaking server.'}
             </p>
@@ -326,47 +416,67 @@ export default function MatchmakingScreen() {
                 className="mm-btn-primary"
                 onClick={handleFindMatch}
               >
-                <span>Find Match</span>
+                <span>Try Again</span>
               </button>
               <button
                 type="button"
                 className="mm-btn-cancel"
                 onClick={handleCancel}
               >
-                Cancel
+                Back to Lobby
               </button>
             </div>
           </div>
         )}
 
-        {/* ── STATE 3: 2 TO 6 PLAYERS LOBBY ── */}
+        {/* ── STATE 3: ROOM LOBBY (HOST OR JOINED WITH CODE) ── */}
         {status === 'lobby' && (
           <div className="mm-lobby-container">
-            {/* Room Info Tag */}
-            <div className="mm-room-banner">
-              <div className="mm-room-tag-group">
-                <span className="mm-room-label">Room:</span>
-                <span className="mm-room-code">{roomId}</span>
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: copied ? '#10b981' : '#94a3b8',
-                    cursor: 'pointer',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                  }}
-                  title="Copy room code"
-                >
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
+            {/* Prominent Room Code Hero Box */}
+            <div className="mm-code-hero">
+              <div className="mm-code-hero-top">
+                <span className="mm-code-hero-label">Room Code</span>
+                <span className="mm-room-count-badge">
+                  {players.length} / 6 Players
+                </span>
               </div>
 
-              <span className="mm-room-count-badge">
-                {players.length} / 6 Players
-              </span>
+              <div className="mm-code-hero-val">{roomId}</div>
+
+              <div className="mm-code-actions-row">
+                <button
+                  type="button"
+                  className="mm-btn-copy-action"
+                  onClick={handleCopyCode}
+                  title="Copy room code to clipboard"
+                >
+                  {copiedCode ? 'Copied Code' : 'Copy Room Code'}
+                </button>
+                <button
+                  type="button"
+                  className="mm-btn-copy-action"
+                  onClick={handleCopyInviteLink}
+                  title="Copy direct invite link to clipboard"
+                >
+                  {copiedLink ? 'Copied Link' : 'Copy Invite Link'}
+                </button>
+              </div>
+            </div>
+
+            {/* Step-by-Step Instructions */}
+            <div className="mm-instructions-panel">
+              <div className="mm-instructions-step">
+                <span className="mm-instructions-num">1.</span>
+                <span>Send room code <strong style={{ color: '#34d399' }}>{roomId}</strong> to friends.</span>
+              </div>
+              <div className="mm-instructions-step">
+                <span className="mm-instructions-num">2.</span>
+                <span>Friends enter the code in "Join with Room Code" or click the invite link.</span>
+              </div>
+              <div className="mm-instructions-step">
+                <span className="mm-instructions-num">3.</span>
+                <span>When 2+ players join, host starts the game.</span>
+              </div>
             </div>
 
             {/* Players List Heading */}
@@ -415,7 +525,7 @@ export default function MatchmakingScreen() {
                   <div className="mm-slot-empty-circle">
                     +{players.length + slotIdx + 1}
                   </div>
-                  <span>Waiting for player to join...</span>
+                  <span>Waiting for player with code {roomId}...</span>
                 </div>
               ))}
             </div>
@@ -439,14 +549,14 @@ export default function MatchmakingScreen() {
 
                 {players.length < 2 && (
                   <p className="mm-host-note">
-                    Share Room Code <code style={{ color: '#10b981' }}>{roomId}</code> with friends to join. Minimum 2 players required to begin.
+                    Minimum 2 players required. Share code <code style={{ color: '#10b981' }}>{roomId}</code> to begin.
                   </p>
                 )}
               </div>
             ) : (
               <div className="mm-guest-waiting-box">
                 <span className="mm-pulsing-dot" aria-hidden="true" />
-                <span>Waiting for host to start the game...</span>
+                <span>Connected! Waiting for host to start the game...</span>
               </div>
             )}
 
@@ -455,7 +565,7 @@ export default function MatchmakingScreen() {
               className="mm-btn-cancel"
               onClick={handleCancel}
             >
-              Cancel
+              Leave Room
             </button>
           </div>
         )}

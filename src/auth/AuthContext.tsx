@@ -7,7 +7,14 @@ import {
   signOut,
   type User,
 } from 'firebase/auth'
-import { auth } from '../firebase'
+import {
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
+import { auth, db } from '../firebase'
 
 interface AuthContextValue {
   currentUser: User | null
@@ -22,6 +29,19 @@ interface AuthContextValue {
 // eslint-disable-next-line react-refresh/only-export-components
 export function getGamertag(user: User | null): string {
   return user?.displayName || user?.email?.split('@')[0] || 'Player'
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export async function checkGamertagAvailable(tag: string): Promise<boolean> {
+  const clean = tag.trim().toLowerCase()
+  if (!clean) return false
+  try {
+    const snap = await getDoc(doc(db, 'gamertags', clean))
+    if (!snap.exists()) return true
+    return snap.data()?.uid === auth.currentUser?.uid
+  } catch {
+    return true
+  }
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -43,10 +63,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const signup = async (email: string, password: string, displayName?: string) => {
+    const cleanName = (displayName || email.split('@')[0]).trim()
+    if (!cleanName) {
+      throw new Error('Please choose a valid gamertag.')
+    }
+    const tagKey = cleanName.toLowerCase()
+
+    // 1. Verify uniqueness against Firestore gamertags
+    try {
+      const tagSnap = await getDoc(doc(db, 'gamertags', tagKey))
+      if (tagSnap.exists()) {
+        const existingData = tagSnap.data()
+        if (existingData?.uid && existingData.uid !== auth.currentUser?.uid) {
+          throw new Error(`Gamertag "${cleanName}" is already taken. Please choose another.`)
+        }
+      }
+    } catch (checkErr) {
+      if (checkErr instanceof Error && checkErr.message.includes('already taken')) {
+        throw checkErr
+      }
+    }
+
+    // 2. Create Auth user
     const res = await createUserWithEmailAndPassword(auth, email, password)
-    if (displayName && res.user) {
-      await updateProfile(res.user, { displayName })
-      setCurrentUser({ ...res.user, displayName } as User)
+    if (res.user) {
+      await updateProfile(res.user, { displayName: cleanName })
+
+      // 3. Claim the gamertag document
+      try {
+        await setDoc(doc(db, 'gamertags', tagKey), {
+          uid: res.user.uid,
+          displayName: cleanName,
+          email: res.user.email,
+          createdAt: serverTimestamp(),
+        })
+      } catch (saveErr) {
+        console.warn('Could not record gamertag document:', saveErr)
+      }
+
+      setCurrentUser({ ...res.user, displayName: cleanName } as User)
     }
   }
 
@@ -56,8 +111,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateGamertag = async (name: string) => {
     if (!auth.currentUser) return
-    await updateProfile(auth.currentUser, { displayName: name })
-    setCurrentUser({ ...auth.currentUser, displayName: name } as User)
+    const cleanName = name.trim()
+    if (!cleanName) {
+      throw new Error('Gamertag cannot be empty.')
+    }
+    const tagKey = cleanName.toLowerCase()
+    const currentTag = auth.currentUser.displayName?.toLowerCase()
+
+    if (currentTag === tagKey) return
+
+    const tagSnap = await getDoc(doc(db, 'gamertags', tagKey))
+    if (tagSnap.exists()) {
+      const existingData = tagSnap.data()
+      if (existingData?.uid && existingData.uid !== auth.currentUser.uid) {
+        throw new Error(`Gamertag "${cleanName}" is already taken. Please choose another.`)
+      }
+    }
+
+    await updateProfile(auth.currentUser, { displayName: cleanName })
+
+    try {
+      await setDoc(doc(db, 'gamertags', tagKey), {
+        uid: auth.currentUser.uid,
+        displayName: cleanName,
+        email: auth.currentUser.email,
+        updatedAt: serverTimestamp(),
+      })
+      if (currentTag && currentTag !== tagKey) {
+        await deleteDoc(doc(db, 'gamertags', currentTag)).catch(() => {})
+      }
+    } catch (saveErr) {
+      console.warn('Could not update gamertag document:', saveErr)
+    }
+
+    setCurrentUser({ ...auth.currentUser, displayName: cleanName } as User)
   }
 
   const adminEmail = import.meta.env.VITE_ADMIN_EMAIL
@@ -90,4 +177,3 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
   return ctx
 }
-

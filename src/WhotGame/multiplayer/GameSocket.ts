@@ -128,12 +128,72 @@ class GameSocket {
     this.socket?.emit('leave_queue', callback)
   }
 
-  createRoom(playerData: PlayerData, roomId?: string): void {
-    this.socket?.emit('create_room', { playerData, roomId })
+  async createRoom(
+    playerData?: Partial<PlayerData>,
+    roomId?: string,
+    callback?: (response: unknown) => void
+  ): Promise<string> {
+    const socket = this.connect()
+    const user = auth.currentUser
+    if (!user) throw new Error('Not authenticated')
+
+    const idToken = await user.getIdToken(true)
+    const displayName =
+      playerData?.displayName ||
+      user.displayName ||
+      user.email?.split('@')[0] ||
+      'Player'
+
+    const targetRoomId = (
+      roomId ||
+      'WHOT-' + Math.random().toString(36).substring(2, 7).toUpperCase()
+    ).trim().toUpperCase()
+
+    const payload = {
+      idToken,
+      uid: user.uid,
+      name: displayName,
+      displayName,
+      email: user.email ?? '',
+      roomId: targetRoomId,
+      roomCode: targetRoomId,
+    }
+
+    socket.emit('create_room', payload, callback)
+    socket.emit('join_queue', payload)
+    return targetRoomId
   }
 
-  joinRoom(roomId: string, playerData: PlayerData): void {
-    this.socket?.emit('join_room', { roomId, playerData })
+  async joinRoom(
+    roomId: string,
+    playerData?: Partial<PlayerData>,
+    callback?: (response: unknown) => void
+  ): Promise<void> {
+    const socket = this.connect()
+    const user = auth.currentUser
+    if (!user) throw new Error('Not authenticated')
+
+    const idToken = await user.getIdToken(true)
+    const displayName =
+      playerData?.displayName ||
+      user.displayName ||
+      user.email?.split('@')[0] ||
+      'Player'
+
+    const targetRoomId = roomId.trim().toUpperCase()
+
+    const payload = {
+      idToken,
+      uid: user.uid,
+      name: displayName,
+      displayName,
+      email: user.email ?? '',
+      roomId: targetRoomId,
+      roomCode: targetRoomId,
+    }
+
+    socket.emit('join_room', payload, callback)
+    socket.emit('join_queue', payload)
   }
 
   leaveRoom(roomId: string): void {

@@ -247,6 +247,199 @@
   width: 100%;
 }
 
+/* ── Private Room & Room Code System Styles ── */
+.mm-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 1.25rem 0;
+  width: 100%;
+  color: var(--muted, #94a3b8);
+  font-size: 11px;
+  font-family: 'DM Mono', monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.mm-divider::before,
+.mm-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.mm-private-card {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  margin-bottom: 0.75rem;
+}
+
+.mm-private-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0 0 4px;
+}
+
+.mm-private-card-desc {
+  font-size: 12px;
+  color: #94a3b8;
+  margin: 0 0 12px;
+  line-height: 1.4;
+}
+
+.mm-code-input-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.mm-input-code {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  color: #ffffff;
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 10px 14px;
+  outline: none;
+  text-transform: uppercase;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.mm-input-code:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3);
+}
+
+.mm-input-code::placeholder {
+  color: #64748b;
+  font-weight: 400;
+  text-transform: none;
+}
+
+.mm-btn-join {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.mm-btn-join:hover:not(:disabled) {
+  background: #10b981;
+  color: #0f172a;
+  border-color: #10b981;
+}
+
+.mm-btn-join:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Room Banner & Instructions */
+.mm-code-hero {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mm-code-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mm-code-hero-label {
+  font-size: 11px;
+  font-family: 'DM Mono', monospace;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.mm-code-hero-val {
+  font-size: 24px;
+  font-family: 'DM Mono', monospace;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #34d399;
+  text-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+}
+
+.mm-code-actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mm-btn-copy-action {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #e2e8f0;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.mm-btn-copy-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.mm-instructions-panel {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+}
+
+.mm-instructions-step {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.mm-instructions-num {
+  font-family: 'DM Mono', monospace;
+  font-weight: 800;
+  color: #34d399;
+}
+
+
 /* Buttons */
 .mm-btn-primary {
   width: 100%;
