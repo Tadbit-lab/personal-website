@@ -26,6 +26,16 @@ export interface RoomUpdatePayload {
   roomId: string
   players: RoomPlayer[]
   maxPlayers?: number
+  hostUid?: string
+  state?: 'waiting' | 'playing' | 'ended'
+  settings?: RoomSettings
+}
+
+export interface RoomSettings {
+  minPlayers: number
+  maxPlayers: number
+  startingHandSize: 4 | 5 | 6 | 7 | 8
+  decks: 1 | 2
 }
 
 export interface MatchFoundPayload {
@@ -35,6 +45,11 @@ export interface MatchFoundPayload {
   startingPlayerUid?: string
   /** Optional 1v1 legacy fallback */
   opponent?: RoomPlayer
+  settings?: RoomSettings
+  startingPlayerIndex?: number
+  hand?: Array<{ id: string; suit: string; value: number; label: string; isAction: boolean; isWild: boolean }>
+  discardTop?: { id: string; suit: string; value: number; label: string; isAction: boolean; isWild: boolean }
+  marketCount?: number
 }
 
 export interface CardPlayData {
@@ -138,8 +153,7 @@ class GameSocket {
 
   async createRoom(
     playerData?: Partial<PlayerData>,
-    roomId?: string,
-    callback?: (response: unknown) => void
+    roomId?: string
   ): Promise<string> {
     const socket = this.connect()
     const user = auth.currentUser
@@ -168,15 +182,13 @@ class GameSocket {
       roomCode: targetRoomId,
     }
 
-    socket.emit('create_room', payload, callback)
-    socket.emit('join_queue', payload)
+    await new Promise<void>((resolve, reject) => socket.emit('create_room', payload, (response: { error?: string } = {}) => response.error ? reject(new Error(response.error)) : resolve()))
     return targetRoomId
   }
 
   async joinRoom(
     roomId: string,
-    playerData?: Partial<PlayerData>,
-    callback?: (response: unknown) => void
+    playerData?: Partial<PlayerData>
   ): Promise<void> {
     const socket = this.connect()
     const user = auth.currentUser
@@ -202,8 +214,7 @@ class GameSocket {
       roomCode: targetRoomId,
     }
 
-    socket.emit('join_room', payload, callback)
-    socket.emit('join_queue', payload)
+    await new Promise<void>((resolve, reject) => socket.emit('join_room', payload, (response: { error?: string } = {}) => response.error ? reject(new Error(response.error)) : resolve()))
   }
 
   leaveRoom(roomId: string): void {
@@ -212,6 +223,10 @@ class GameSocket {
 
   startGame(data: { roomId: string }): void {
     this.socket?.emit('start_game', data)
+  }
+
+  updateRoomSettings(data: { roomId: string; startingHandSize: number; decks: number }): void {
+    this.socket?.emit('update_room_settings', data)
   }
 
   playCard(data: CardPlayData): void {
@@ -363,14 +378,21 @@ class GameSocket {
 
   onRoomUpdate(cb: (payload: RoomUpdatePayload) => void): () => void {
     const socket = this.connect()
+    socket.on('room_updated', cb)
     socket.on('room_update', cb)
-    return () => socket.off('room_update', cb)
+    return () => { socket.off('room_updated', cb); socket.off('room_update', cb) }
   }
 
-  onGameStarted(cb: (payload: { roomId: string; startingPlayerUid?: string }) => void): () => void {
+  onGameStarted(cb: (payload: MatchFoundPayload) => void): () => void {
     const socket = this.connect()
     socket.on('game_started', cb)
     return () => socket.off('game_started', cb)
+  }
+
+  onInitialHand(cb: (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => void): () => void {
+    const socket = this.connect()
+    socket.on('initial_hand', cb)
+    return () => socket.off('initial_hand', cb)
   }
 }
 

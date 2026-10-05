@@ -6,6 +6,7 @@ import {
   type RoomPlayer,
   type RoomUpdatePayload,
   type MatchFoundPayload,
+  type RoomSettings,
 } from './GameSocket'
 import OnlineWhotGame from './OnlineWhotGame'
 import VoiceChatUI from './VoiceChatUI'
@@ -20,6 +21,7 @@ export default function MatchmakingScreen() {
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [roomId, setRoomId] = useState<string>('')
   const [players, setPlayers] = useState<RoomPlayer[]>([])
+  const [roomSettings, setRoomSettings] = useState<RoomSettings>({ minPlayers: 2, maxPlayers: 6, startingHandSize: 6, decks: 1 })
   const [matchData, setMatchData] = useState<MatchFoundPayload | null>(null)
   const [dotCount, setDotCount] = useState(1)
 
@@ -59,26 +61,26 @@ export default function MatchmakingScreen() {
     const offRoomUpdate = gameSocket.onRoomUpdate((payload: RoomUpdatePayload) => {
       setRoomId(payload.roomId)
       setPlayers(payload.players)
+      if (payload.settings) setRoomSettings(payload.settings)
       setStatus('lobby')
     })
 
     const offMatchFound = gameSocket.onMatchFound((payload: MatchFoundPayload) => {
-      setMatchData(payload)
+      setMatchData({ ...payload, startsFirst: payload.startingPlayerUid === currentUser?.uid })
       setRoomId(payload.roomId)
       setPlayers(payload.players || [])
       setStatus('matched')
     })
 
-    const offGameStarted = gameSocket.onGameStarted((payload: { roomId: string; startingPlayerUid?: string }) => {
-      setMatchData((prev) => ({
-        roomId: payload.roomId,
-        players: players.length > 0 ? players : [
-          { uid: currentUser?.uid ?? 'p1', name: playerName, isHost: true }
-        ],
-        startsFirst: payload.startingPlayerUid ? payload.startingPlayerUid === currentUser?.uid : true,
-        ...prev,
-      }))
+    const offGameStarted = gameSocket.onGameStarted((payload: MatchFoundPayload) => {
+      setMatchData({ ...payload, startsFirst: payload.startingPlayerUid === currentUser?.uid })
+      setPlayers(payload.players || [])
+      if (payload.settings) setRoomSettings(payload.settings)
       setStatus('matched')
+    })
+
+    const offInitialHand = gameSocket.onInitialHand(({ roomId: handRoomId, hand }) => {
+      setMatchData((prev) => prev?.roomId === handRoomId ? { ...prev, hand } : prev)
     })
 
     const offActionError = gameSocket.onActionError((err: unknown) => {
@@ -97,10 +99,11 @@ export default function MatchmakingScreen() {
       offRoomUpdate()
       offMatchFound()
       offGameStarted()
+      offInitialHand()
       offActionError()
       offServerShutdown()
     }
-  }, [currentUser, playerName, players, status])
+  }, [currentUser, playerName])
 
   useEffect(() => () => gameSocket.disconnect(), [])
 
@@ -158,7 +161,7 @@ export default function MatchmakingScreen() {
       })
       setRoomId(generatedCode)
       setPlayers([hostPlayer])
-      setStatus('lobby')
+      setRoomSettings({ minPlayers: 2, maxPlayers: 6, startingHandSize: 6, decks: 1 })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to create room'
       setErrorMessage(msg)
@@ -192,7 +195,7 @@ export default function MatchmakingScreen() {
     }
 
     setPlayers([joiningPlayer])
-    setStatus('lobby')
+    setStatus('searching')
 
     try {
       await gameSocket.joinRoom(cleanCode, {
@@ -209,19 +212,19 @@ export default function MatchmakingScreen() {
   }
 
   // Action: Host Starts Game (requires at least 2 players)
+  const suggestedSettings = players.length >= 5
+    ? { startingHandSize: 4, decks: 2 as const }
+    : players.length >= 3
+      ? { startingHandSize: 5, decks: 1 as const }
+      : { startingHandSize: 6, decks: 1 as const }
+  const setupValid = players.length >= 2 && players.length <= 6 && players.length * roomSettings.startingHandSize + 1 < 54 * roomSettings.decks
+    && !(players.length >= 5 && roomSettings.startingHandSize >= 7 && roomSettings.decks < 2)
   const handleStartGame = () => {
-    if (!isHost || players.length < 2) return
-
-    gameSocket.startGame({ roomId })
-
-    const payload: MatchFoundPayload = {
-      roomId,
-      players,
-      startsFirst: true,
-      startingPlayerUid: currentUser?.uid,
-    }
-    setMatchData(payload)
-    setStatus('matched')
+    if (isHost && setupValid) gameSocket.startGame({ roomId })
+  }
+  const handleRoomSettingsChange = (startingHandSize: number, decks: number) => {
+    setRoomSettings((settings) => ({ ...settings, startingHandSize: startingHandSize as RoomSettings['startingHandSize'], decks: decks as RoomSettings['decks'] }))
+    gameSocket.updateRoomSettings({ roomId, startingHandSize, decks })
   }
 
   // Action: Cancel / Leave Room
@@ -541,15 +544,37 @@ export default function MatchmakingScreen() {
             {/* Host Controls vs Non-Host Waiting View */}
             {isHost ? (
               <div className="mm-host-controls">
+                <section className="mm-settings-panel" aria-label="Starting card settings">
+                  <div>
+                    <h3>Starting Cards</h3>
+                    <p>Choose how many cards each player gets</p>
+                  </div>
+                  <div className="mm-setting-label">Cards per player</div>
+                  <div className="mm-segmented-control" role="group" aria-label="Starting cards">
+                    {[4, 5, 6, 7, 8].map((size) => (
+                      <button key={size} type="button" aria-pressed={roomSettings.startingHandSize === size}
+                        onClick={() => handleRoomSettingsChange(size, roomSettings.decks)}>{size}</button>
+                    ))}
+                  </div>
+                  <div className="mm-setting-label">Decks</div>
+                  <div className="mm-segmented-control mm-deck-control" role="group" aria-label="Deck count">
+                    {[1, 2].map((decks) => (
+                      <button key={decks} type="button" aria-pressed={roomSettings.decks === decks}
+                        onClick={() => handleRoomSettingsChange(roomSettings.startingHandSize, decks)}>{decks} {decks === 1 ? 'Deck' : 'Decks'}</button>
+                    ))}
+                  </div>
+                  <p className="mm-settings-hint">Recommended for {players.length || 2} players: {suggestedSettings.startingHandSize} cards · {suggestedSettings.decks} {suggestedSettings.decks === 1 ? 'deck' : 'decks'}</p>
+                  {!setupValid && players.length >= 2 && <p className="mm-settings-warning">Not enough cards for this setup. Choose fewer cards or 2 decks.</p>}
+                </section>
                 <button
                   id="mm-start-game-btn"
                   type="button"
                   className="mm-btn-primary"
-                  disabled={players.length < 2}
+                  disabled={!setupValid}
                   onClick={handleStartGame}
                 >
                   {players.length >= 2 ? (
-                    <span>Start Game ({players.length} Players)</span>
+                    <span>Start Game ({players.length} Players · {roomSettings.startingHandSize} Cards)</span>
                   ) : (
                     <span>Start Game (Need 2+ Players)</span>
                   )}
@@ -562,9 +587,10 @@ export default function MatchmakingScreen() {
                 )}
               </div>
             ) : (
-              <div className="mm-guest-waiting-box">
-                <span className="mm-pulsing-dot" aria-hidden="true" />
-                <span>Connected! Waiting for host to start the game...</span>
+              <div className="mm-guest-settings">
+                <strong>Starting Cards</strong>
+                <span>{roomSettings.startingHandSize} each · {roomSettings.decks} {roomSettings.decks === 1 ? 'deck' : 'decks'}</span>
+                <p>Waiting for host to start...</p>
               </div>
             )}
 

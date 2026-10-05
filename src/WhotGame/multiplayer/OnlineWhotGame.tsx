@@ -103,9 +103,21 @@ export default function OnlineWhotGame({ matchData, localPlayerName, localPlayer
 
         <p style={{ color: '#64748b', fontSize: '0.85rem', lineHeight: 1.6 }}>
           Room ID: <code style={{ color: '#10b981' }}>{matchData.roomId}</code>
-          <br />
-          Full real-time gameplay loop sync with server connected.
+          {matchData.settings && <><br />{matchData.settings.startingHandSize} starting cards · {matchData.settings.decks} {matchData.settings.decks === 1 ? 'deck' : 'decks'}</>}
         </p>
+
+        <div className="online-deal-table">
+          <div className="online-table-meta"><span>MARKET · {matchData.marketCount ?? '—'}</span><span>DISCARD</span></div>
+          <div className="online-discard-card">{matchData.discardTop?.label || 'WHOT'}</div>
+          <h2>Your hand <span>{matchData.hand?.length ?? 0} cards</span></h2>
+          <div className="online-card-hand">
+            {matchData.hand?.map((card) => (
+              <div className="online-hand-card" key={card.id}>
+                <span>{card.suit.toUpperCase()}</span><strong>{card.label}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
 
         <button type="button" className="mm-btn-cancel" style={{ maxWidth: 320, margin: '0 auto' }} onClick={onLeave}>
           Leave Match

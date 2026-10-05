@@ -697,6 +697,35 @@
   font-weight: 500;
 }
 
+.mm-settings-panel, .mm-guest-settings {
+  padding: 16px;
+  margin: 0 0 12px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  background: rgba(8, 15, 28, 0.54);
+}
+.online-deal-table { margin: 20px 0; padding: 18px; border: 1px solid rgba(148,163,184,.2); border-radius: 14px; background: radial-gradient(ellipse at center, rgba(16,185,129,.12), rgba(4,12,18,.8) 70%); }
+.online-table-meta { display: flex; justify-content: space-between; color: #aab8c8; font: 600 10px 'DM Mono', monospace; letter-spacing: .1em; }
+.online-discard-card { display: grid; place-items: center; width: 62px; height: 86px; margin: 14px auto 22px; border: 2px solid #d4af37; border-radius: 8px; background: #f8fafc; color: #172033; font-weight: 800; font-size: 11px; }
+.online-deal-table h2 { display: flex; justify-content: space-between; color: #e2e8f0; font-size: 14px; text-align: left; }
+.online-deal-table h2 span { color: #94a3b8; font-size: 11px; font-weight: 500; }
+.online-card-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.online-hand-card { display: flex; flex-direction: column; justify-content: space-between; width: 61px; min-height: 86px; padding: 7px; border: 1px solid #cbd5e1; border-radius: 7px; background: #f8fafc; color: #0f172a; text-align: left; box-sizing: border-box; }
+.online-hand-card span { color: #64748b; font-size: 8px; text-transform: uppercase; }
+.online-hand-card strong { font-size: 10px; }
+.mm-settings-panel h3 { margin: 0; color: #f1f5f9; font-size: 15px; }
+.mm-settings-panel > div:first-child p, .mm-guest-settings p { margin: 4px 0 12px; color: #94a3b8; font-size: 12px; }
+.mm-setting-label { margin: 10px 0 6px; color: #a8b4c4; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+.mm-segmented-control { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.mm-segmented-control button { min-height: 42px; border: 1px solid rgba(148,163,184,.24); border-radius: 6px; background: rgba(255,255,255,.035); color: #cbd5e1; font: inherit; cursor: pointer; }
+.mm-segmented-control button[aria-pressed="true"] { border-color: rgba(16,185,129,.75); background: rgba(16,185,129,.15); color: #6ee7b7; }
+.mm-deck-control { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mm-settings-hint, .mm-settings-warning { margin: 10px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.4; }
+.mm-settings-warning { color: #fca5a5; }
+.mm-guest-settings { display: grid; gap: 5px; color: #cbd5e1; font-size: 13px; }
+.mm-guest-settings span { color: #6ee7b7; }
+.mm-guest-settings p { margin: 2px 0 0; }
+
 .mm-pulsing-dot {
   width: 6px;
   height: 6px;
