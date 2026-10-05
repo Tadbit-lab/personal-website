@@ -1,4 +1,10 @@
+node_modules/
 dist/
 .env
 .env.local
-.env.*
+.env.*.local
+
+# System / OS files
+.DS_Store
+Thumbs.db
+*.Zone.Identifier

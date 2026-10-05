@@ -1,11 +1,17 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Landing from './pages/Landing'
+import { AuthProvider } from './auth/AuthContext'
+import ProtectedRoute from './auth/ProtectedRoute'
 import './index.css'
 
 const Craps = lazy(() => import('./pages/Craps'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const WhotMenu = lazy(() => import('./WhotGame/WhotMenu'))
 const WhotGame = lazy(() => import('./WhotGame/WhotGame'))
+const LoginScreen = lazy(() => import('./auth/LoginScreen'))
+const MatchmakingScreen = lazy(() => import('./WhotGame/multiplayer/MatchmakingScreen'))
+const AdminDashboard = lazy(() => import('./WhotGame/admin/AdminDashboard'))
 
 function PageFallback() {
   return (
@@ -18,17 +24,52 @@ function PageFallback() {
 function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <Suspense fallback={<PageFallback />}>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/craps" element={<Craps />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/whot" element={<WhotGame />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+      <AuthProvider>
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/craps" element={<Craps />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+
+            {/* Whot Game Mode Menu */}
+            <Route path="/whot/menu" element={<WhotMenu />} />
+
+            {/* Single-player Whot (vs Bots) — public, no login required */}
+            <Route path="/whot/singleplayer" element={<WhotGame />} />
+
+            {/* Legacy redirect for /whot */}
+            <Route path="/whot" element={<Navigate to="/whot/menu" replace />} />
+
+            {/* Auth */}
+            <Route path="/login" element={<LoginScreen />} />
+
+            {/* Online Whot — protected 2-6 player multiplayer lobby */}
+            <Route
+              path="/whot/online"
+              element={
+                <ProtectedRoute>
+                  <MatchmakingScreen />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Admin Dashboard — protected admin console */}
+            <Route
+              path="/whot/admin"
+              element={
+                <ProtectedRoute>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </AuthProvider>
     </BrowserRouter>
   )
 }
+
 
 export default App

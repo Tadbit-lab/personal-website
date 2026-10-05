@@ -21,7 +21,7 @@ function Landing() {
           <Link className="action-button" to="/dashboard">
             Open Stock Dashboard <span aria-hidden="true">↗</span>
           </Link>
-          <Link className="action-button" to="/whot">
+          <Link className="action-button" to="/whot/menu">
             Launch Whot Game <span aria-hidden="true">↗</span>
           </Link>
         </div>

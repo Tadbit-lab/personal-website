@@ -1,6 +1,6 @@
 # Personal Systems — Portfolio & Interactive Web Suite
 
-A modern, high-performance web application built with **React 19**, **TypeScript**, and **Vite**. The project combines an interactive 3D casino gaming simulation with a comprehensive real-time financial market analytics dashboard.
+A modern, high-performance web application built with **React 19**, **TypeScript**, and **Vite**. The project combines an interactive card game with voice-acting bots, Firebase-authenticated online multiplayer scaffolding, WebRTC voice chat, a 3D casino simulation, and a real-time financial analytics dashboard.
 
 ---
 
@@ -12,21 +12,26 @@ A modern, high-performance web application built with **React 19**, **TypeScript
   - [1. Landing Hub & Dynamic Quotes](#1-landing-hub--dynamic-quotes)
   - [2. 3D Craps Game Simulation](#2-3d-craps-game-simulation)
   - [3. Stock Analysis & Financial Intelligence Dashboard](#3-stock-analysis--financial-intelligence-dashboard)
+- [🎤 Nigerian Pidgin Voice System](#-nigerian-pidgin-voice-system)
+- [🔐 Authentication & Online Multiplayer](#-authentication--online-multiplayer)
+- [🎙️ Voice Chat](#️-voice-chat)
 - [Project Directory Structure](#project-directory-structure)
 - [Data Flow & API Integration](#data-flow--api-integration)
 - [Getting Started & Installation](#getting-started--installation)
 - [Environment Variables](#environment-variables)
 - [Available Scripts](#available-scripts)
 - [Deployment](#deployment)
+- [🗺️ Roadmap](#️-roadmap)
 
 ---
 
 ## 🌟 Overview
 
-**Personal Systems** (by TABIT-LABs) delivers two distinct, deeply-engineered applications unified within a single sleek interface:
+**Personal Systems** (by TABIT-LABs) delivers distinct, deeply-engineered applications unified within a single sleek interface:
 
-1. **Craps Casino Experience**: A physics-driven 3D dice roller featuring realistic table betting rules, audio feedback, and state-managed wagering mechanics.
-2. **Stock Analysis Dashboard**: An institutional-grade market visualization hub providing OHLCV candlestick/line charts, fundamental metrics, multi-year income statements, valuation multiples, news feeds, and sentiment analysis.
+1. **Whot Card Game**: Nigerian Pidgin variant with AI bot opponents, 78 pre-recorded voice lines, and a fully scaffolded online multiplayer and WebRTC voice chat pathway.
+2. **Craps Casino Experience**: A physics-driven 3D dice roller featuring realistic table betting rules, audio feedback, and state-managed wagering mechanics.
+3. **Stock Analysis Dashboard**: An institutional-grade market visualization hub providing OHLCV candlestick/line charts, fundamental metrics, multi-year income statements, valuation multiples, news feeds, and sentiment analysis.
 
 ---
 
@@ -34,49 +39,186 @@ A modern, high-performance web application built with **React 19**, **TypeScript
 
 - **Frontend Core**: [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/)
 - **Routing**: [React Router DOM v7](https://reactrouter.com/) with code splitting and lazy-loaded route views
+- **Auth**: [Firebase](https://firebase.google.com/) Email/Password authentication with `onAuthStateChanged` context
+- **Realtime**: [Socket.io-client](https://socket.io/) for matchmaking and game event transport
+- **Voice**: WebRTC `RTCPeerConnection` audio-only streams with Socket.io signaling
 - **3D Graphics & Physics**: [Three.js](https://threejs.org/) custom canvas-textured 3D dice engine & `@3d-dice/dice-box-threejs`
 - **Data Visualization**: [Chart.js](https://www.chartjs.org/) & [react-chartjs-2](https://react-chartjs-2.js.org/)
 - **Styling**: Modular CSS3 design system with custom CSS variables, dark-mode aesthetics, and responsive mobile-first layouts
-- **Audio Engine**: Web Audio HTML5 sound effect pipeline with preload caches and mount safeguards
+- **Audio Engine**: Web Audio API with `HTMLAudioElement` fallback; preloaded `.webm` clips for bot speech
 
 ---
 
 ## 🚀 Core Features & Modules
 
 ### 1. Landing Hub & Dynamic Quotes
-- **Hero Interface**: Fast navigation portal routing to the Craps simulator or the Market Dashboard.
-- **Resilient Quote Engine**: Multi-tiered API fallback system querying:
-  1. API Ninjas (`VITE_QUOTES_API_KEY`)
-  2. Quotable API
-  3. DummyJSON Quotes API
+- **Hero Interface**: Fast navigation portal routing to all sub-apps.
+- **Resilient Quote Engine**: Multi-tiered API fallback querying API Ninjas → Quotable → DummyJSON.
 
 ### 2. 3D Craps Game Simulation
 - **Realistic Rules & Phases**:
-  - **Come-Out Roll**:
-    - Natural 7 or 11 (Pass wins, Don't Pass loses).
-    - Craps 2, 3, or 12 (Pass loses; Don't Pass wins or pushes on 12).
-    - Establishes Point on 4, 5, 6, 8, 9, or 10.
-  - **Point Phase**:
-    - Hit Point: Pass wins, Don't Pass loses.
-    - Seven Out (7): Pass loses, Don't Pass wins.
-    - Other numbers: Re-roll.
-  - **Proposition & Multi-Bets**:
-    - **Field Bet**: One-roll wager on 2, 3, 4, 9, 10, 11, 12 (Double payout on 2 & 12).
-    - **Place 6 & Place 8**: Multi-roll bets paying 7:6 odds when the selected number hits before a 7.
-- **3D Dice Roller Engine**: Custom Three.js renderer featuring dynamic canvas face textures, realistic roll physics, and spatial rotation animations.
-- **Audio Integration**: Dynamic SFX for dice tossing, table impacts, chip movements, and win/loss feedback.
+  - **Come-Out Roll**: Natural 7/11 (Pass wins), Craps 2/3/12, Point establishment.
+  - **Point Phase**: Hit Point wins, Seven Out loses, Proposition bets.
+  - **Multi-Bets**: Field Bet, Place 6 & Place 8 paying 7:6.
+- **3D Dice Roller Engine**: Custom Three.js renderer with physics and spatial rotation.
+- **Audio Integration**: Dynamic SFX for dice, chips, win/loss feedback.
 
 ### 3. Stock Analysis & Financial Intelligence Dashboard
-- **Live Market Watchlist**: Real-time quote polling with 10-second background intervals, price deltas, volume tracking, and market cap calculations.
-- **Advanced Interactive Charts**:
-  - Timeframe toggles (`1M`, `6M`, `1Y`, `5Y`, `MAX`).
-  - Dynamic dataset rendering for historical closing trends, volume histograms, and moving averages.
-- **Fundamental & Valuation Breakdown**:
-  - P/E ratio, EPS, YoY Revenue Growth, YoY EPS Growth, Profit Margin, ROE.
-  - Enterprise Value, EV/EBITDA, P/B, P/S, PEG ratios.
-- **Financial Statements**: Multi-year income statement breakdown tracking Revenue, Gross Profit, Operating Income, and EBITDA.
-- **News & Sentiment Engine**: Real-time aggregated financial headlines paired with automated sentiment analysis doughnut visualizers and keyword tag clouds.
-- **Client-Side In-Memory Cache**: Automatic response caching to minimize duplicate network roundtrips and avoid rate limits.
+- **Live Market Watchlist**: Real-time quote polling, price deltas, volume tracking.
+- **Advanced Charts**: Timeframe toggles (1M/6M/1Y/5Y/MAX), OHLCV, moving averages.
+- **Fundamental & Valuation Breakdown**: P/E, EPS, YoY Growth, EV/EBITDA, P/B, P/S, PEG.
+- **Financial Statements**: Multi-year Revenue, Gross Profit, Operating Income, EBITDA.
+- **News & Sentiment Engine**: Headlines + automated sentiment doughnut + keyword tags.
+- **Client-Side Cache**: In-memory Map cache to minimize API roundtrips.
+
+---
+
+## 🎤 Nigerian Pidgin Voice System
+
+The Whot game uses a lightweight, recorded-audio workflow instead of browser speech synthesis. The system is intentionally simple and reliable for production gameplay.
+
+### 78 pre-recorded voice lines
+
+Three bot personalities × 13 reaction categories × 2 variations = **78 `.webm` clips** total:
+
+| Bot | Personality | Color |
+|-----|-------------|-------|
+| Kofi | Chill | Teal |
+| Amaka | Sharp | Yellow |
+| Tunde | Ruthless | Red |
+
+Reaction categories: `whenPlaysCard`, `whenDefends`, `whenForcedToDraw`, `whenPenalizesPlayer`, `whenSuspendsPlayer`, `whenGeneralMarket`, `whenPlaysWhot`, `whenPlayerHasTwoCards`, `whenPlayerWins`, `whenBotWins`, `whenEliminated`, `whenPlayerPlaysCard`, `randomTrashTalk`.
+
+### Web Audio preload engine
+
+1. On mount, `speechEngine.preload()` fetches all 78 `.webm` files via `fetch()` and decodes them with `AudioContext.decodeAudioData()`.
+2. If a browser can play WebM but cannot decode it through the Web Audio pipeline, the engine falls back to `HTMLAudioElement` using a `Blob` object URL.
+3. When a bot fires an event, `speakEvent(botName, event)` picks a random reaction, cancels any currently playing clip, and starts the new one immediately from the decoded buffer.
+4. The subtitle string is returned so the speech bubble renders even when audio is muted.
+5. Mute state persists via `localStorage('whot-muted')`. `AudioContext` is created lazily on first user interaction to satisfy browser autoplay policies.
+
+### Bot-dialogue event mapping
+
+The game inspects each card played by a bot and maps it to the correct speech event before calling `speakEvent`:
+
+| Card | Event |
+|------|-------|
+| Whot 20 | `whenPlaysWhot` |
+| Pick 2 / Pick 3 (5) | `whenPenalizesPlayer` |
+| General Market (14) | `whenGeneralMarket` |
+| Hold On (1) / Suspension (8) | `whenSuspendsPlayer` |
+| Defending a Pick penalty | `whenDefends` |
+| Normal number | `whenPlaysCard` |
+| Forced to draw from market | `whenForcedToDraw` |
+
+### Recording pipeline
+
+- **`record.js`** — Node.js script listing all audio file names that must be recorded.
+- **`recorder.html`** — In-browser MediaRecorder UI for capturing and downloading `.webm` clips.
+- **`AUDIO_RECORDING_CHECKLIST.md`** — Complete checklist of all 78 lines with expected subtitle text.
+
+### Audio file naming convention
+
+```
+{botname}_{event_snake_case}_{number}.webm
+```
+
+Examples: `kofi_plays_whot_1.webm`, `amaka_general_market_2.webm`, `tunde_penalizes_player_1.webm`
+
+All files live under `public/assets/audio/`. File names must exactly match the `audioFile` values in [`src/WhotGame/botPersonalities.ts`](src/WhotGame/botPersonalities.ts).
+
+---
+
+## 🔐 Authentication & Online Multiplayer
+
+### Firebase Email/Password Authentication
+
+Authentication is handled by the Firebase Auth SDK (modular v10+).
+
+**Setup:**
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+2. Enable **Email/Password** under Authentication → Sign-in method.
+3. Copy the web app config into `.env` (see [Environment Variables](#environment-variables)).
+
+**Key files:**
+
+| File | Purpose |
+|------|---------|
+| [`src/firebase.ts`](src/firebase.ts) | `initializeApp` + `getAuth` using Vite env vars |
+| [`src/auth/AuthContext.tsx`](src/auth/AuthContext.tsx) | React context; exposes `currentUser`, `loading`, `login`, `signup`, `logout` |
+| [`src/auth/LoginScreen.tsx`](src/auth/LoginScreen.tsx) | Login/signup form with tab toggle, dark theme, error handling |
+| [`src/auth/ProtectedRoute.tsx`](src/auth/ProtectedRoute.tsx) | Redirects unauthenticated users to `/login`; spinner while loading |
+
+Routes:
+- `/login` → `LoginScreen` (public)
+- `/whot` → `WhotGame` single-player (public, no login required)
+- `/whot/online` → `ProtectedRoute` → `MatchmakingScreen`
+
+### Matchmaking Queue (Socket.io)
+
+The matchmaking system uses a Socket.io singleton ([`src/WhotGame/multiplayer/GameSocket.ts`](src/WhotGame/multiplayer/GameSocket.ts)) connecting to `VITE_GAME_SERVER_URL`.
+
+**Flow:**
+1. Authenticated player opens `/whot/online` → `MatchmakingScreen`.
+2. Clicks "Find Match" → emits `join_queue` with `{ uid, displayName, email }`.
+3. Server responds with `waiting` → spinner shows.
+4. Server emits `match_found` → VS screen shows with opponent info and `roomId`.
+5. Both clients transition to `OnlineWhotGame` with the match payload.
+
+**Socket events (client → server):**
+
+| Event | Payload | Purpose |
+|-------|---------|---------|
+| `join_queue` | `PlayerData` | Enter matchmaking |
+| `play_card` | `{ roomId, cardId, namedSuit? }` | Play a card |
+| `draw_card` | `{ roomId, count }` | Draw from market |
+| `call_whot` | `{ roomId, namedSuit }` | Name suit after Whot 20 |
+| `game_over` | `{ roomId, winnerId }` | Declare winner |
+
+**Socket events (server → client):**
+
+| Event | Payload | Purpose |
+|-------|---------|---------|
+| `match_found` | `MatchFoundPayload` | Opponent found, start game |
+| `opponent_played` | `CardPlayData` | Relay opponent's card play |
+| `opponent_drew` | `DrawCardData` | Relay opponent's draw |
+| `opponent_called_whot` | `WhotCallData` | Relay opponent's suit call |
+| `opponent_disconnected` | — | Opponent left the game |
+| `waiting` | — | In queue, searching |
+
+### Planned Real-Time Game State Sync
+
+See `OnlineWhotGame.tsx` for detailed TODO comments. The planned protocol:
+1. Import the same `WhotGame` core logic (pure functions from `whotDeck.ts`).
+2. Both clients maintain identical local game state, updated deterministically.
+3. Local player actions → emit via `gameSocket.playCard / drawCard / callWhot`.
+4. Remote events → apply to local state using the same state-transition functions.
+5. Room ID from `match_found` scopes all events.
+
+---
+
+## 🎙️ Voice Chat
+
+WebRTC peer-to-peer audio streaming between matched players, built in [`src/WhotGame/multiplayer/VoiceChat.ts`](src/WhotGame/multiplayer/VoiceChat.ts).
+
+### How it works
+
+1. **Signaling**: The existing Socket.io connection relays WebRTC offer/answer/ICE candidate messages (`voice_offer`, `voice_answer`, `voice_ice` events).
+2. **Connection**: The match initiator calls `voiceChat.initiateCall(roomId)` which creates an `RTCPeerConnection`, captures the microphone, and emits an offer.
+3. **Answer**: The joining player receives the offer (future: via `voice_offer` socket event) and calls `voiceChat.answerCall(offer, roomId)`.
+4. **Audio**: Remote audio tracks are attached to an `HTMLAudioElement` injected into the DOM (`autoplay`).
+5. **STUN**: Uses Google public STUN servers (`stun.l.google.com:19302`, `stun1.l.google.com:19302`).
+
+### Mute / Unmute
+
+`voiceChat.mute()` / `voiceChat.unmute()` toggle `track.enabled` on the local `MediaStream` tracks — no re-negotiation needed.
+
+### UI
+
+[`VoiceChatUI.tsx`](src/WhotGame/multiplayer/VoiceChatUI.tsx) renders a floating bottom-right widget with:
+- **Pulsing green ring** when the opponent is speaking (future: audio-level detection via `getStats()`).
+- **Red mic-slash icon** when muted.
+- **End Call** button that calls `voiceChat.endCall()` and hides the widget.
 
 ---
 
@@ -87,17 +229,44 @@ personal-website/
 ├── public/
 │   ├── images/               # Hero and background assets
 │   ├── sounds/               # Audio effects (dice-roll, win, lose, chip, etc.)
+│   ├── assets/
+│   │   └── audio/            # 78 Whot bot voice lines (.webm)
+│   │       ├── kofi_plays_card_1.webm
+│   │       ├── amaka_general_market_2.webm
+│   │       ├── tunde_bot_wins_1.webm
+│   │       └── ...
 │   └── favicon.svg
 ├── src/
+│   ├── auth/                 # Firebase auth context, login screen, protected route
+│   │   ├── AuthContext.tsx
+│   │   ├── LoginScreen.tsx
+│   │   ├── ProtectedRoute.tsx
+│   │   └── auth.css
 │   ├── AboutMe/              # Profile view components and styles
 │   ├── CrapsGame/            # Craps game UI, chip betting, and table styling
 │   ├── StockAnalysisDashboard/ # Market dashboard views, charts, and API clients
-│   │   ├── CompanyInfoView.tsx       # Financial metrics, ratios, income history
-│   │   ├── DashboardSidebar.tsx      # View navigation sidebar
-│   │   ├── GraphView.tsx             # Interactive Chart.js graph container
-│   │   ├── NewsSentimentDoughnut.tsx # Sentiment analysis chart
-│   │   ├── defeatbetaClient.ts       # Typed API client with in-memory caching
-│   │   └── StockDashboard.tsx        # Main dashboard state & orchestration
+│   │   ├── CompanyInfoView.tsx
+│   │   ├── DashboardSidebar.tsx
+│   │   ├── GraphView.tsx
+│   │   ├── NewsSentimentDoughnut.tsx
+│   │   ├── defeatbetaClient.ts
+│   │   └── StockDashboard.tsx
+│   ├── WhotGame/             # Whot card game — single-player
+│   │   ├── multiplayer/      # Online multiplayer scaffolding
+│   │   │   ├── GameSocket.ts         # Socket.io singleton client
+│   │   │   ├── MatchmakingScreen.tsx # Queue UI at /whot/online
+│   │   │   ├── OnlineWhotGame.tsx    # Placeholder + TODO comments for sync
+│   │   │   ├── VoiceChat.ts          # WebRTC audio peer connection
+│   │   │   ├── VoiceChatUI.tsx       # Floating mute/end-call widget
+│   │   │   ├── multiplayer.css
+│   │   │   └── voicechat.css
+│   │   ├── botPersonalities.ts       # Bot data + subtitle/audio metadata
+│   │   ├── speechEngine.ts           # Web Audio playback and preload logic
+│   │   ├── WhotGame.tsx              # Game state and bot event triggers
+│   │   ├── whotDeck.ts               # Card types, deck creation, game rules
+│   │   ├── Hand.tsx                  # Card selection UI
+│   │   ├── Card.tsx                  # Card display
+│   │   └── whot.css                  # Game styling
 │   ├── components/           # Reusable UI components (Quotes, Watchlist, Charts)
 │   ├── dice/
 │   │   └── DiceRoller.ts     # Three.js 3D dice physics and rendering engine
@@ -105,10 +274,14 @@ personal-website/
 │   │   ├── Landing.tsx       # Root landing page
 │   │   ├── Craps.tsx         # Craps game page entry point
 │   │   └── Dashboard.tsx     # Stock dashboard page entry point
+│   ├── firebase.ts           # Firebase app init + auth export
 │   ├── App.tsx               # Main routing configuration
 │   ├── index.css             # Global stylesheet & design system tokens
 │   └── main.tsx              # React DOM root entry point
-├── .env                      # Environment configuration
+├── record.js                 # Node.js script listing all audio file names
+├── recorder.html             # In-browser MediaRecorder recording UI
+├── AUDIO_RECORDING_CHECKLIST.md  # Complete list of 78 voice lines + subtitles
+├── .env                      # Environment configuration (see below)
 ├── package.json              # Project dependencies and npm scripts
 ├── tsconfig.json             # TypeScript compiler configuration
 └── vite.config.ts            # Vite bundler configuration
@@ -125,70 +298,20 @@ The Whot game uses a lightweight, recorded-audio workflow instead of browser spe
 1. Each bot personality is defined in [src/WhotGame/botPersonalities.ts](src/WhotGame/botPersonalities.ts).
 2. Every reaction category stores entries shaped like:
    ```ts
-   { audioFile: 'kofi_penalizes_1', subtitle: 'Draw small small!' }
+   { audioFile: 'kofi_penalizes_player_1', subtitle: 'Draw small small!' }
    ```
 3. The audio engine in [src/WhotGame/speechEngine.ts](src/WhotGame/speechEngine.ts) loads all `.webm` files from `/assets/audio/` into memory using the Web Audio API.
 4. When a bot triggers an event, the engine picks a random reaction for that event, cancels any currently playing sound, and plays the matching recorded clip instantly.
 5. The subtitle is returned to the UI so the speech bubble still shows what the bot said, even when audio is muted or not available.
 6. The mute flag is checked through `localStorage.getItem('whot-muted') === 'true'`, and the `AudioContext` is created lazily on the first interaction to satisfy browser autoplay rules.
 
-### File structure for the audio system
-
-```text
-personal-website/
-├── public/
-│   └── assets/
-│       └── audio/
-│           ├── kofi_plays_card_1.webm
-│           ├── amaka_general_market_2.webm
-│           ├── tunde_bot_wins_1.webm
-│           └── ...
-├── src/
-│   └── WhotGame/
-│       ├── botPersonalities.ts      # bot data + subtitle/audio metadata
-│       ├── speechEngine.ts           # Web Audio playback and preload logic
-│       ├── WhotGame.tsx              # game state and bot event triggers
-│       ├── Hand.tsx                  # card selection UI
-│       ├── Card.tsx                  # card display
-│       └── whot.css                  # game styling
-└── AUDIO_RECORDING_CHECKLIST.md      # complete recording list for all bots
-```
-
 ### Bot personality model
-
-The bot system keeps the same three personalities:
 
 - `Kofi` — chill
 - `Amaka` — sharp
 - `Tunde` — ruthless
 
-Each bot has reaction categories such as:
-
-- `whenPlaysCard`
-- `whenDefends`
-- `whenForcedToDraw`
-- `whenPenalizesPlayer`
-- `whenSuspendsPlayer`
-- `whenGeneralMarket`
-- `whenPlaysWhot`
-- `whenPlayerHasTwoCards`
-- `whenPlayerWins`
-- `whenBotWins`
-- `whenEliminated`
-- `whenPlayerPlaysCard`
-- `randomTrashTalk`
-
-Every category has exactly two recorded variations per bot. The audio file naming convention is:
-
-```text
-{botname}_{event}_{number}
-```
-
-For example:
-
-- `kofi_penalizes_1`
-- `amaka_general_market_2`
-- `tunde_plays_whot_1`
+Each bot has reaction categories such as: `whenPlaysCard`, `whenDefends`, `whenForcedToDraw`, `whenPenalizesPlayer`, `whenSuspendsPlayer`, `whenGeneralMarket`, `whenPlaysWhot`, `whenPlayerHasTwoCards`, `whenPlayerWins`, `whenBotWins`, `whenEliminated`, `whenPlayerPlaysCard`, `randomTrashTalk`.
 
 ### Audio recording notes
 
@@ -218,3 +341,84 @@ graph TD
   E --> L[Chart.js / Metrics Grid / Sentiment Visualizer]
 ```
 
+---
+
+## 🚀 Getting Started & Installation
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/Tadbit-lab/personal-website.git
+cd personal-website
+
+# 2. Install dependencies
+npm install
+
+# 3. Configure environment variables
+cp .env .env.local
+# Edit .env.local and fill in Firebase and API keys
+
+# 4. Start the development server
+npm run dev
+```
+
+---
+
+## 🔧 Environment Variables
+
+All environment variables are prefixed with `VITE_` to be exposed to the Vite frontend.
+
+| Variable | Where to find it | Required for |
+|----------|-----------------|--------------|
+| `VITE_API_BASE_URL` | Your backend deploy URL | Stock dashboard sentiment API |
+| `VITE_QUOTES_API_KEY` | [api-ninjas.com](https://api-ninjas.com) | Landing page quote fallback |
+| `VITE_FIREBASE_API_KEY` | Firebase Console → Project Settings → Your apps | Auth |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Console → Project Settings | Auth |
+| `VITE_FIREBASE_PROJECT_ID` | Firebase Console → Project Settings | Auth |
+| `VITE_FIREBASE_STORAGE_BUCKET` | Firebase Console → Project Settings | Auth |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Firebase Console → Project Settings | Auth |
+| `VITE_FIREBASE_APP_ID` | Firebase Console → Project Settings | Auth |
+| `VITE_ADMIN_EMAIL` | Admin account email address | Admin dashboard & ADMIN flair |
+| `VITE_GAME_SERVER_URL` | Your Socket.io server URL (default: `http://localhost:3001`) | Online multiplayer |
+
+### Whot Multiplayer Auth & Admin Architecture Note
+- **Frontend admin flair**: Configured via `VITE_ADMIN_EMAIL`. Matching accounts receive the `ADMIN` badge and access to `/whot/admin` (Admin Dashboard).
+- **Backend protected room APIs**: Secured using `ADMIN_KEY` on the game server.
+- **Queue authentication**: The client automatically retrieves and sends a fresh Firebase `idToken` on every `join_queue` event payload (`{ idToken, name, uid }`).
+
+> **Note**: Never commit real API keys to source control. Use `.env.local` (gitignored) for local secrets.
+
+---
+
+## 📜 Available Scripts
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start Vite dev server with HMR on all network interfaces |
+| `npm run build` | Type-check and produce optimised production bundle |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run ESLint across all source files |
+| `npm run deploy` | Build and publish to GitHub Pages via `gh-pages` |
+
+---
+
+## 🌐 Deployment
+
+The app is deployed on **Vercel** via `vercel-build` (`npm ci && tsc --noEmit && vite build`).
+
+For GitHub Pages deployment: `npm run deploy` (builds and pushes `dist/` to the `gh-pages` branch).
+
+---
+
+## 🗺️ Roadmap
+
+- [x] Single-player Whot with Nigerian Pidgin voice acting (Kofi, Amaka, Tunde)
+- [x] Bot dialogue event mapping (Whot 20, Pick 2/3, General Market, Suspension, Defend, Draw)
+- [x] Firebase email/password authentication
+- [x] Matchmaking queue scaffolding (Socket.io client singleton)
+- [x] WebRTC voice chat scaffolding (offer/answer/ICE via Socket.io signaling)
+- [ ] Full real-time multiplayer game state sync
+- [ ] WebRTC voice chat in-game activation (audio-level speaking indicator)
+- [ ] Ranked matchmaking and leaderboards
+- [ ] Mobile-responsive bottom sheet for card selection
+- [ ] Tournament mode
+- [ ] Push notifications for match invites
