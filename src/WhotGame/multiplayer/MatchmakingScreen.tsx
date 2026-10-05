@@ -67,14 +67,24 @@ export default function MatchmakingScreen() {
     })
 
     const offMatchFound = gameSocket.onMatchFound((payload: MatchFoundPayload) => {
-      setMatchData({ ...payload, startsFirst: payload.startingPlayerUid === currentUser?.uid })
+      setMatchData({
+        ...payload,
+        startsFirst: payload.startingPlayerUid
+          ? payload.startingPlayerUid === currentUser?.uid
+          : payload.players?.find((player) => player.isHost)?.uid === currentUser?.uid,
+      })
       setRoomId(payload.roomId)
       setPlayers(payload.players || [])
       setStatus('matched')
     })
 
     const offGameStarted = gameSocket.onGameStarted((payload: MatchFoundPayload) => {
-      setMatchData({ ...payload, startsFirst: payload.startingPlayerUid === currentUser?.uid })
+      setMatchData({
+        ...payload,
+        startsFirst: payload.startingPlayerUid
+          ? payload.startingPlayerUid === currentUser?.uid
+          : payload.players?.find((player) => player.isHost)?.uid === currentUser?.uid,
+      })
       setPlayers(payload.players || [])
       if (payload.settings) setRoomSettings(payload.settings)
       setStatus('matched')
@@ -293,9 +303,9 @@ export default function MatchmakingScreen() {
     return gradients[idx % gradients.length]
   }
 
-  // Render game screen if match found / matched
-  if (status === 'matched' && matchData) {
-    return (
+  return (
+    <>
+    {status === 'matched' && matchData ? (
       <OnlineWhotGame
         matchData={matchData}
         localPlayerName={playerName}
@@ -303,10 +313,7 @@ export default function MatchmakingScreen() {
         localPlayerIsAdmin={isAdmin}
         onLeave={handleLeaveMatch}
       />
-    )
-  }
-
-  return (
+    ) : (
     <div className="mm-page">
       {/* Background Ambience */}
       <div className="mm-orb mm-orb-1" aria-hidden="true" />
@@ -607,10 +614,17 @@ export default function MatchmakingScreen() {
             >
               Leave Room
             </button>
-            <VoiceChatUI roomId={roomId} isInitiator={isHost} />
           </div>
         )}
       </div>
     </div>
+    )}
+    {roomId && players.length >= 2 && (
+      <VoiceChatUI
+        roomId={roomId}
+        isInitiator={isHost}
+      />
+    )}
+    </>
   )
 }

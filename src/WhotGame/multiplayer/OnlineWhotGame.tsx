@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { gameSocket, type GameStatePayload, type MatchFoundPayload, type RoomPlayer } from './GameSocket'
-import { isValidPlay, type Card, type Suit } from '../whotDeck'
-import VoiceChatUI from './VoiceChatUI'
+import { createDeck, isValidPlay, type Card, type Suit } from '../whotDeck'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
 import './multiplayer.css'
 
@@ -28,24 +27,53 @@ function cardLabel(card?: Card | null) {
 
 function getInitialGameState(match: MatchFoundPayload): GameStatePayload {
   const players = match.players || []
+  const opener = createDeck().find((card) => !card.isAction && !card.isWild)
   return {
     roomId: match.roomId,
     players,
-    handCounts: Object.fromEntries(players.map((player) => [player.uid, 0])),
+    handCounts: Object.fromEntries(players.map((player) => [player.uid, -1])),
     currentTurnUid: match.startingPlayerUid || players[match.startingPlayerIndex || 0]?.uid || '',
     currentTurnIndex: match.startingPlayerIndex || 0,
-    discardTop: (match.discardTop || { id: 'pending', suit: 'whot', value: 20, label: 'WHOT', isAction: true, isWild: true }) as Card,
+    discardTop: (match.discardTop || opener || { id: 'pending', suit: 'circles', value: 3, label: '3', isAction: false, isWild: false }) as Card,
     activeSuit: null,
     pendingPenalty: 0,
     penaltyType: null,
-    marketCount: match.marketCount || 0,
+    marketCount: match.marketCount ?? -1,
     status: 'playing',
     playedCount: 0,
   }
 }
 
+function applyInitialDeal(
+  state: GameStatePayload,
+  matchPlayers: RoomPlayer[],
+  settings: MatchFoundPayload['settings'],
+  localPlayerUid: string,
+  handSize: number,
+): GameStatePayload {
+  const players = state.players.length ? state.players : matchPlayers
+  const startingHandSize = settings?.startingHandSize ?? handSize
+  const handCounts = { ...state.handCounts }
+  for (const player of players) {
+    if (handCounts[player.uid] === undefined || handCounts[player.uid] < 0) {
+      handCounts[player.uid] = startingHandSize
+    }
+  }
+  handCounts[localPlayerUid] = handSize
+  const totalCards = createDeck().length * (settings?.decks ?? 1)
+  const marketCount = state.marketCount < 0
+    ? Math.max(0, totalCards - players.length * startingHandSize - 1)
+    : state.marketCount
+  return { ...state, players, handCounts, marketCount }
+}
+
 export default function OnlineWhotGame({ matchData, localPlayerName, localPlayerUid, localPlayerIsAdmin, onLeave }: OnlineWhotGameProps) {
-  const [gameState, setGameState] = useState<GameStatePayload>(() => matchData.gameState || getInitialGameState(matchData))
+  const [gameState, setGameState] = useState<GameStatePayload>(() => {
+    const initialState = matchData.gameState || getInitialGameState(matchData)
+    return matchData.hand
+      ? applyInitialDeal(initialState, matchData.players, matchData.settings, localPlayerUid, matchData.hand.length)
+      : initialState
+  })
   const [hand, setHand] = useState<Card[]>((matchData.hand || []) as Card[])
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [invalidCardId, setInvalidCardId] = useState<string | null>(null)
@@ -55,14 +83,6 @@ export default function OnlineWhotGame({ matchData, localPlayerName, localPlayer
   const [durationSeconds, setDurationSeconds] = useState(0)
   const gameEndedSent = useRef(false)
   const pendingWildCard = useRef<Card | null>(null)
-
-  useEffect(() => {
-    if (matchData.gameState) setGameState(matchData.gameState)
-  }, [matchData.gameState])
-
-  useEffect(() => {
-    if (matchData.hand) setHand(matchData.hand as Card[])
-  }, [matchData.hand])
 
   const players = gameState.players.length ? gameState.players : matchData.players
   const localPlayer = players.find((player) => player.uid === localPlayerUid) || ({ uid: localPlayerUid, name: localPlayerName, isHost: false } as RoomPlayer)
@@ -83,12 +103,17 @@ export default function OnlineWhotGame({ matchData, localPlayerName, localPlayer
     })
     const offHand = gameSocket.onHandUpdate((payload) => {
       if (payload.roomId === matchData.roomId) {
-        setHand(payload.hand as Card[])
-        setGameState((state) => ({ ...state, handCounts: { ...state.handCounts, [localPlayerUid]: payload.hand.length } }))
+        const cards = payload.hand as Card[]
+        setHand(cards)
+        setGameState((state) => applyInitialDeal(state, matchData.players, matchData.settings, localPlayerUid, cards.length))
       }
     })
     const offInitialHand = gameSocket.onInitialHand((payload) => {
-      if (payload.roomId === matchData.roomId) setHand(payload.hand as Card[])
+      if (payload.roomId === matchData.roomId) {
+        const cards = payload.hand as Card[]
+        setHand(cards)
+        setGameState((state) => applyInitialDeal(state, matchData.players, matchData.settings, localPlayerUid, cards.length))
+      }
     })
     const offEnded = gameSocket.onGameEnded((payload) => {
       if (payload.roomId !== matchData.roomId) return
@@ -104,7 +129,7 @@ export default function OnlineWhotGame({ matchData, localPlayerName, localPlayer
       if (message) setNotice(message)
     })
     return () => { offGameState(); offHand(); offInitialHand(); offEnded(); offError() }
-  }, [localPlayerUid, matchData.roomId])
+  }, [localPlayerUid, matchData.players, matchData.roomId, matchData.settings])
 
   useEffect(() => {
     const timer = window.setInterval(() => setDurationSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000)
@@ -163,9 +188,9 @@ export default function OnlineWhotGame({ matchData, localPlayerName, localPlayer
             return (
               <article key={player.uid} className={`online-seat ${isTurn ? 'is-turn' : ''}`}>
                 <PlayerIdentityBadge name={player.name} isAdmin={Boolean(player.isAdmin)} className="online-player-identity" suffix={player.isHost ? 'HOST' : undefined} />
-                <span className="online-card-count">{gameState.handCounts[player.uid] ?? 0} cards</span>
+                <span className="online-card-count">{gameState.handCounts[player.uid] === undefined || gameState.handCounts[player.uid] < 0 ? 'Waiting for deal' : `${gameState.handCounts[player.uid]} cards`}</span>
                 <div className="online-opponent-cards" aria-label={`${gameState.handCounts[player.uid] ?? 0} cards in hand`}>
-                  {Array.from({ length: Math.min(gameState.handCounts[player.uid] ?? 0, 6) }, (_, cardIndex) => <span key={`${player.uid}-${cardIndex}`} className="online-card-back" />)}
+                  {Array.from({ length: Math.min(Math.max(gameState.handCounts[player.uid] ?? 0, 0), 6) }, (_, cardIndex) => <span key={`${player.uid}-${cardIndex}`} className="online-card-back" />)}
                 </div>
                 {isTurn && <span className="online-turn-label">ACTIVE TURN</span>}
                 <span className="online-seat-index">Seat {index + 1}</span>
@@ -181,7 +206,7 @@ export default function OnlineWhotGame({ matchData, localPlayerName, localPlayer
           </div>
           <div className="online-piles">
             <button type="button" className="online-market-pile" disabled={!isLocalTurn} onClick={handleDraw} aria-label="Draw from market">
-              <span>MARKET</span><strong>{gameState.marketCount}</strong><small>{gameState.pendingPenalty ? `Draw ${gameState.pendingPenalty}` : 'Draw card'}</small>
+              <span>MARKET</span><strong>{gameState.marketCount < 0 ? '—' : gameState.marketCount}</strong><small>{gameState.pendingPenalty ? `Draw ${gameState.pendingPenalty}` : 'Draw card'}</small>
             </button>
             <div className="online-discard-card" aria-label={`Discard ${cardLabel(topCard)}`}>
               <span>{topCard.suit}</span><strong>{cardLabel(topCard)}</strong><small>{topCard.value}</small>
@@ -213,7 +238,6 @@ export default function OnlineWhotGame({ matchData, localPlayerName, localPlayer
 
       {winnerUid && <div className="online-modal-backdrop"><section className="online-winner-modal" role="dialog" aria-modal="true" aria-labelledby="winner-title"><span className="online-game-eyebrow">MATCH COMPLETE</span><h2 id="winner-title">{winnerUid === localPlayerUid ? 'Victory' : 'Match complete'}</h2><PlayerIdentityBadge name={winner?.name || 'Winner'} isAdmin={Boolean(winner?.isAdmin)} className="online-player-identity" suffix="WINNER" /><p>{winner?.name || 'A player'} won in {formatTime(durationSeconds)} with {gameState.playedCount} cards played.</p><button type="button" className="mm-btn-primary" onClick={onLeave}>Return to Lobby</button></section></div>}
 
-      <VoiceChatUI roomId={matchData.roomId} isInitiator={matchData.startsFirst} />
     </main>
   )
 }

@@ -11,6 +11,7 @@ const statusLabels: Record<VoiceChatStatus, string> = {
   connecting: 'Connecting voice…',
   connected: 'Voice connected',
   muted: 'Microphone muted',
+  'mic-denied': 'Mic unavailable',
   error: 'Voice unavailable',
   off: 'Voice off',
 }
@@ -30,14 +31,16 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
       })
       setMuted(voiceChat.muted)
     } catch (error) {
-      setStatus('error')
       setErrorMessage(error instanceof Error ? error.message : 'Could not access the microphone.')
     }
   }, [roomId, isInitiator])
 
   useEffect(() => {
-    void start()
-    return () => voiceChat.destroy()
+    const startupTimer = window.setTimeout(() => { void start() }, 0)
+    return () => {
+      window.clearTimeout(startupTimer)
+      voiceChat.destroy()
+    }
   }, [start])
 
   const toggleMute = () => {
@@ -55,9 +58,9 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
     <aside className="vc-container" role="region" aria-label="Voice chat controls">
       <span className={`vc-status-dot is-${status}`} aria-hidden="true" />
       <span className="vc-status-text" role="status" title={errorMessage || undefined}>
-        {status === 'error' && errorMessage ? errorMessage : statusLabels[status]}
+        {(status === 'error' || status === 'mic-denied') && errorMessage ? errorMessage : statusLabels[status]}
       </span>
-      {status === 'off' || status === 'error' ? (
+      {status === 'off' || status === 'error' || status === 'mic-denied' ? (
         <button type="button" className="vc-action-btn" onClick={() => void start()}>
           {status === 'off' ? 'Enable' : 'Retry'}
         </button>

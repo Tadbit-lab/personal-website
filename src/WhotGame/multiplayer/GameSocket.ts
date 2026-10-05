@@ -124,6 +124,8 @@ export interface AdminDataResponse {
 
 class GameSocket {
   private socket: Socket | null = null
+  private readonly latestGameStates = new Map<string, GameStatePayload>()
+  private readonly latestHands = new Map<string, NonNullable<MatchFoundPayload['hand']>>()
 
   connect(): Socket {
     if (this.socket?.connected) return this.socket
@@ -142,6 +144,8 @@ class GameSocket {
   disconnect(): void {
     this.socket?.disconnect()
     this.socket = null
+    this.latestGameStates.clear()
+    this.latestHands.clear()
   }
 
   get isConnected(): boolean {
@@ -280,6 +284,13 @@ class GameSocket {
   emitVoiceOffer(payload: VoiceSignalPayload): void { this.socket?.emit('voice_offer', payload) }
   emitVoiceAnswer(payload: VoiceSignalPayload): void { this.socket?.emit('voice_answer', payload) }
   emitIceCandidate(payload: VoiceSignalPayload): void { this.socket?.emit('ice_candidate', payload) }
+  notifyVoiceReady(roomId: string): void { this.socket?.emit('voice_ready', { roomId }) }
+
+  onVoiceReady(cb: (payload: { roomId: string }) => void): () => void {
+    const socket = this.connect()
+    socket.on('voice_ready', cb)
+    return () => socket.off('voice_ready', cb)
+  }
 
   onVoiceOffer(cb: (payload: VoiceSignalPayload) => void): () => void {
     const socket = this.connect()
@@ -423,14 +434,24 @@ class GameSocket {
 
   onGameState(cb: (payload: GameStatePayload) => void): () => void {
     const socket = this.connect()
-    socket.on('game_state', cb)
-    return () => socket.off('game_state', cb)
+    const handleState = (payload: GameStatePayload) => {
+      this.latestGameStates.set(payload.roomId, payload)
+      cb(payload)
+    }
+    socket.on('game_state', handleState)
+    this.latestGameStates.forEach(cb)
+    return () => socket.off('game_state', handleState)
   }
 
   onHandUpdate(cb: (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => void): () => void {
     const socket = this.connect()
-    socket.on('hand_update', cb)
-    return () => socket.off('hand_update', cb)
+    const handleHand = (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => {
+      this.latestHands.set(payload.roomId, payload.hand)
+      cb(payload)
+    }
+    socket.on('hand_update', handleHand)
+    this.latestHands.forEach((hand, roomId) => cb({ roomId, hand }))
+    return () => socket.off('hand_update', handleHand)
   }
 
   onGameEnded(cb: (payload: { roomId: string; winnerUid: string }) => void): () => void {
@@ -447,8 +468,13 @@ class GameSocket {
 
   onInitialHand(cb: (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => void): () => void {
     const socket = this.connect()
-    socket.on('initial_hand', cb)
-    return () => socket.off('initial_hand', cb)
+    const handleHand = (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => {
+      this.latestHands.set(payload.roomId, payload.hand)
+      cb(payload)
+    }
+    socket.on('initial_hand', handleHand)
+    this.latestHands.forEach((hand, roomId) => cb({ roomId, hand }))
+    return () => socket.off('initial_hand', handleHand)
   }
 }
 
