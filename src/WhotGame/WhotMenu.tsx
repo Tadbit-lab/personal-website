@@ -103,7 +103,7 @@ export default function WhotMenu() {
               <ul className="mode-features">
                 <li className="mode-feature-item">
                   <span className="mode-feature-check">•</span>
-                  <span>Akpors, Beatrice, Okonkwo and Segun AI personalities</span>
+                  <span> Kofi Tunde and Amaka AI personalities voiced by your admin</span>
                 </li>
                 <li className="mode-feature-item">
                   <span className="mode-feature-check">•</span>
