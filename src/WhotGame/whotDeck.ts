@@ -175,23 +175,28 @@ export function isValidPlay(
 ): boolean {
   if (!topDiscard) return true
 
+  const cardNumber = Number((card as Card & { number?: unknown }).number ?? card.value)
+  const topCardNumber = Number((topDiscard as Card & { number?: unknown }).number ?? topDiscard.value)
+  const cardShape = String((card as Card & { shape?: unknown }).shape ?? card.suit).toLowerCase()
+  const topCardShape = String((topDiscard as Card & { shape?: unknown }).shape ?? topDiscard.suit).toLowerCase()
+  const requestedShape = activeSuit ? String(activeSuit).toLowerCase() : null
+
+  if (card.isWild || cardNumber === 20) return true
+
   // If there is an active stacked penalty (e.g. from 2 or 5)
   if (pendingPenalty > 0 && penaltyType) {
-    if (penaltyType === 'two' && card.value === 2) return true
-    if (penaltyType === 'three' && card.value === 5) return true
+    if (penaltyType === 'two' && cardNumber === 2) return true
+    if (penaltyType === 'three' && cardNumber === 5) return true
     return false
   }
 
-  // Wild 20 is always playable when not blocked by penalty
-  if (card.isWild || card.value === 20) return true
-
   // If a wild suit was picked, card must match that suit or have same number
-  if (activeSuit && activeSuit !== 'whot') {
-    return card.suit === activeSuit || card.value === topDiscard.value
+  if (requestedShape && requestedShape !== 'whot') {
+    return cardShape === requestedShape || cardNumber === topCardNumber
   }
 
   // Normal matching: suit or value
-  return card.suit === topDiscard.suit || card.value === topDiscard.value
+  return cardShape === topCardShape || cardNumber === topCardNumber
 }
 
 /** Alias for backward compatibility */

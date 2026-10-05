@@ -1,6 +1,5 @@
 import { io, type Socket } from 'socket.io-client'
 import { auth } from '../../firebase'
-import type { Suit } from '../whotDeck'
 
 const SERVER_URL = import.meta.env.VITE_GAME_SERVER_URL ?? 'http://localhost:3001'
 
@@ -28,11 +27,13 @@ export interface RoomPlayer {
 
 export interface NetworkCard {
   id: string
-  suit: Suit
-  value: number
-  label: string
-  isAction: boolean
-  isWild: boolean
+  suit?: string
+  shape?: string
+  value?: number | string
+  number?: number | string
+  label?: string
+  isAction?: boolean
+  isWild?: boolean
 }
 
 export interface RoomUpdatePayload {
@@ -74,6 +75,7 @@ export interface CardPlayData {
   namedSuit?: string | null
   requestedShape?: string | null
   nextTurnIndex?: number
+  senderUid?: string
 }
 
 export interface DrawCardData {
@@ -475,7 +477,11 @@ class GameSocket {
   onGameError(cb: (error: { error?: string; message?: string } | string) => void): () => void {
     const socket = this.connect()
     socket.on('game_action_error', cb)
-    return () => socket.off('game_action_error', cb)
+    socket.on('action_error', cb)
+    return () => {
+      socket.off('game_action_error', cb)
+      socket.off('action_error', cb)
+    }
   }
 
   onInitialHand(cb: (payload: { roomId: string; hand: NonNullable<MatchFoundPayload['hand']> }) => void): () => void {

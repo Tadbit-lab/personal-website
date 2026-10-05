@@ -38,16 +38,8 @@ const Hand: React.FC<HandProps> = ({
               key={card.id}
               className={`whot-card-wrapper ${playable ? 'playable' : 'not-playable'} ${selectedCardId === card.id ? 'selected' : ''}`}
               style={{ zIndex: index + 1 }}
-              onClick={() => {
-                if (selectedCardId === card.id && playable) {
-                  onPlayCard(card)
-                  onSelectCard(null)
-                } else {
-                  onSelectCard(card.id)
-                }
-              }}
-              onTouchStart={(event) => {
-                event.preventDefault()
+              onClick={(event) => {
+                event.stopPropagation()
                 if (selectedCardId === card.id && playable) {
                   onPlayCard(card)
                   onSelectCard(null)

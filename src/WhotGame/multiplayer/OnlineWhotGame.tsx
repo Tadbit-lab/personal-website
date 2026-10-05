@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   applyLastCardPenalty,
   createDeck,
@@ -38,7 +38,20 @@ function placeholderCard(id: string, index = 0): Card {
 }
 
 function fromNetworkCard(card: NetworkCard): Card {
-  return card
+  const value = Number(card.value ?? card.number)
+  const suit = String(card.suit ?? card.shape ?? '').toLowerCase()
+  const validSuits: Suit[] = ['circles', 'crosses', 'squares', 'triangles', 'stars', 'whot']
+  if (!Number.isFinite(value) || !validSuits.includes(suit as Suit)) {
+    throw new Error('Received an invalid card from the game server.')
+  }
+  return {
+    id: card.id,
+    suit: suit as Suit,
+    value,
+    label: card.label ?? (value === 20 ? 'WHOT' : String(value)),
+    isAction: Boolean(card.isAction),
+    isWild: Boolean(card.isWild) || value === 20,
+  }
 }
 
 function stateFromSnapshot(
@@ -86,7 +99,7 @@ function stateFromSnapshot(
     discardPile,
     players,
     currentTurnIndex: Math.max(0, players.findIndex((player) => player.id === currentTurnUid)),
-    activeSuit: (snapshot?.activeSuit as Suit | null) ?? null,
+    activeSuit: snapshot?.activeSuit ? String(snapshot.activeSuit).toLowerCase() as Suit : null,
     pendingPenalty: snapshot?.pendingPenalty ?? 0,
     penaltyType: snapshot?.penaltyType ?? null,
     hasDrawnThisTurn: Boolean(snapshot?.hasDrawnThisTurn),
@@ -138,6 +151,12 @@ function resolveOnlinePlay(state: GameState, playerIndex: number, card: Card, na
   return nextState
 }
 
+interface PendingOnlineMove {
+  cardId: string
+  rollbackState: GameState
+  optimisticState: GameState
+}
+
 export default function OnlineWhotGame({
   matchData,
   localPlayerName,
@@ -156,6 +175,11 @@ export default function OnlineWhotGame({
   const [playedCount, setPlayedCount] = useState(matchData.gameState?.playedCount ?? 0)
   const [winnerUid, setWinnerUid] = useState<string | null>(matchData.gameState?.winnerUid ?? null)
   const confirmedState = useRef(gameState)
+  const pendingMoveRef = useRef<PendingOnlineMove | null>(null)
+  const moveLockRef = useRef(false)
+  const moveLockTimerRef = useRef<number | null>(null)
+  const moveAckTimerRef = useRef<number | null>(null)
+  const noticeTimerRef = useRef<number | null>(null)
   const gameEndedSent = useRef(false)
   const gameSetup = useMemo<MatchFoundPayload>(() => ({
     roomId: matchData.roomId,
@@ -191,11 +215,27 @@ export default function OnlineWhotGame({
   const currentTurnPlayer = gameState.players[gameState.currentTurnIndex]
 
   useEffect(() => {
+    return () => {
+      if (moveLockTimerRef.current !== null) window.clearTimeout(moveLockTimerRef.current)
+      if (moveAckTimerRef.current !== null) window.clearTimeout(moveAckTimerRef.current)
+      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
+    }
+  }, [])
+
+  const showNotice = useCallback((message: string) => {
+    setNotice(message)
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
+    noticeTimerRef.current = window.setTimeout(() => setNotice(''), 3000)
+  }, [])
+
+  useEffect(() => {
     const applyHand = (cards: NetworkCard[]) => {
       const hand = cards.map(fromNetworkCard)
       const next = cloneGameState(confirmedState.current)
       const playerIndex = next.players.findIndex((player) => player.id === localPlayerUid)
-      if (playerIndex >= 0) next.players[playerIndex].hand = hand
+      if (playerIndex < 0) return
+      if (hand.length === 0 && next.players[playerIndex].hand.length > 0) return
+      next.players[playerIndex].hand = hand
       confirmedState.current = next
       setGameState(next)
     }
@@ -203,8 +243,19 @@ export default function OnlineWhotGame({
       if (snapshot.roomId !== gameSetup.roomId) return
       setPlayedCount(snapshot.playedCount)
       if (snapshot.status === 'ended' && snapshot.winnerUid) setWinnerUid(snapshot.winnerUid)
-      const localHand = confirmedState.current.players.find((player) => player.id === localPlayerUid)?.hand ?? []
+      const pendingMove = pendingMoveRef.current
+      const acknowledgedMove = pendingMove && snapshot.discardTop?.id === pendingMove.cardId
+        ? pendingMove
+        : null
+      const localHand = acknowledgedMove
+        ? acknowledgedMove.optimisticState.players.find((player) => player.id === localPlayerUid)?.hand ?? []
+        : confirmedState.current.players.find((player) => player.id === localPlayerUid)?.hand ?? []
       const next = stateFromSnapshot(snapshot, gameSetup, localPlayerUid, localHand, confirmedState.current)
+      if (acknowledgedMove) {
+        pendingMoveRef.current = null
+        if (moveAckTimerRef.current !== null) window.clearTimeout(moveAckTimerRef.current)
+        moveAckTimerRef.current = null
+      }
       confirmedState.current = next
       setGameState(next)
     })
@@ -220,10 +271,14 @@ export default function OnlineWhotGame({
       setGameState((previous) => {
         const playerIndex = previous.players.findIndex((player) => player.id === payload.playerId)
         if (playerIndex < 0) return previous
-        return resolveOnlinePlay(previous, playerIndex, card, (payload.requestedShape ?? payload.namedSuit ?? null) as Suit | null)
+        const next = resolveOnlinePlay(previous, playerIndex, card, (payload.requestedShape ?? payload.namedSuit ?? null) as Suit | null)
+        if (Number.isInteger(payload.nextTurnIndex) && payload.nextTurnIndex! >= 0 && payload.nextTurnIndex! < next.players.length) {
+          next.currentTurnIndex = payload.nextTurnIndex!
+        }
+        return next
       })
       setPlayedCount((count) => count + 1)
-      setNotice(`${gameSetup.players.find((player) => player.uid === payload.playerId)?.name ?? 'Opponent'} played ${card.label}.`)
+      showNotice(`${gameSetup.players.find((player) => player.uid === payload.playerId)?.name ?? 'Opponent'} played ${card.label}.`)
     })
     const offDrew = gameSocket.onOpponentDrewCard((payload) => {
       if (payload.roomId !== gameSetup.roomId) return
@@ -238,7 +293,7 @@ export default function OnlineWhotGame({
     const offCalledWhot = gameSocket.onOpponentCalledWhot((payload) => {
       if (payload.roomId !== gameSetup.roomId) return
       const player = gameSetup.players.find((seat) => seat.uid === payload.playerId)
-      setNotice(`${player?.name ?? 'Opponent'} named ${payload.namedSuit}.`)
+      showNotice(`${player?.name ?? 'Opponent'} named ${payload.namedSuit}.`)
     })
     const offEnded = gameSocket.onGameEnded((payload) => {
       if (payload.roomId !== gameSetup.roomId) return
@@ -259,7 +314,15 @@ export default function OnlineWhotGame({
         : (error as { error?: string; message?: string })?.error
           || (error as { message?: string })?.message
       if (!message) return
-      setNotice(message)
+      const pendingMove = pendingMoveRef.current
+      if (pendingMove) {
+        confirmedState.current = pendingMove.rollbackState
+        pendingMoveRef.current = null
+        if (moveAckTimerRef.current !== null) window.clearTimeout(moveAckTimerRef.current)
+        moveAckTimerRef.current = null
+      }
+      showNotice(/not your turn/i.test(message) ? 'Not your turn!' : message)
+      setPendingWildCard(null)
       setGameState(confirmedState.current)
     })
     return () => {
@@ -272,11 +335,12 @@ export default function OnlineWhotGame({
       offEnded()
       offError()
     }
-  }, [gameSetup, localPlayerUid])
+  }, [gameSetup, localPlayerUid, showNotice])
 
   const handlePlayCard = (card: Card) => {
+    if (moveLockRef.current || pendingMoveRef.current) return
     if (!isLocalTurn || !isValidPlay(card, topDiscard, gameState.activeSuit, gameState.pendingPenalty, gameState.penaltyType)) {
-      setNotice('That card does not match the active shape or number.')
+      showNotice('Invalid card move.')
       return
     }
     setNotice('')
@@ -288,10 +352,34 @@ export default function OnlineWhotGame({
   }
 
   const sendPlay = (card: Card, namedSuit: Suit | null = null) => {
+    if (moveLockRef.current || pendingMoveRef.current) return
     const playerIndex = gameState.players.findIndex((player) => player.id === localPlayerUid)
     if (playerIndex < 0) return
+    moveLockRef.current = true
+    moveLockTimerRef.current = window.setTimeout(() => {
+      moveLockRef.current = false
+      moveLockTimerRef.current = null
+    }, 300)
     if (namedSuit) gameSocket.callWhot({ roomId: matchData.roomId, playerId: localPlayerUid, cardId: card.id, namedSuit })
-    setGameState((previous) => resolveOnlinePlay(previous, playerIndex, card, namedSuit))
+    const rollbackState = confirmedState.current
+    const optimisticState = resolveOnlinePlay(gameState, playerIndex, card, namedSuit)
+    if (optimisticState === gameState) {
+      moveLockRef.current = false
+      if (moveLockTimerRef.current !== null) window.clearTimeout(moveLockTimerRef.current)
+      moveLockTimerRef.current = null
+      showNotice('That card is no longer in your hand.')
+      return
+    }
+    pendingMoveRef.current = { cardId: card.id, rollbackState, optimisticState }
+    moveAckTimerRef.current = window.setTimeout(() => {
+      if (pendingMoveRef.current?.cardId !== card.id) return
+      confirmedState.current = pendingMoveRef.current.rollbackState
+      pendingMoveRef.current = null
+      moveAckTimerRef.current = null
+      setGameState(confirmedState.current)
+      showNotice('Move was not confirmed. Please try again.')
+    }, 5000)
+    setGameState(optimisticState)
     if (card.isWild || card.value === 20) playWhot()
     else playCardDrop()
     if (localHand.length === 1) playWin()
@@ -301,6 +389,8 @@ export default function OnlineWhotGame({
       card,
       playerId: localPlayerUid,
       requestedShape: namedSuit,
+      senderUid: localPlayerUid,
+      nextTurnIndex: optimisticState.currentTurnIndex,
     })
     setSelectedCardId(null)
     setPendingWildCard(null)
