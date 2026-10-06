@@ -341,7 +341,7 @@ export default function AdminDashboard() {
         <Link to="/whot/menu" className="menu-back-link">Whot Menu</Link>
         <span className="admin-access-badge"><AdminMark /> ADMIN ACCESS</span>
       </nav>
-      <div className="admin-container">
+      <div className="admin-container admin-dashboard-container">
         <header className="admin-header-row">
           <div className="admin-title-wrap">
             <span className="admin-eyebrow">LIVE OPERATIONS</span>
@@ -456,7 +456,7 @@ export default function AdminDashboard() {
         <section className="admin-rooms-section" aria-label="Active rooms">
           <div className="admin-section-heading"><h2 className="admin-section-title">Active rooms</h2><span className="admin-muted">{snapshot.rooms.length} live</span></div>
           {snapshot.rooms.length === 0 ? <p className="admin-empty-state">No active rooms.</p> : (
-            <div className="admin-room-grid">
+            <div className="admin-room-grid admin-panel-scroll">
               {snapshot.rooms.map((room) => (
                 <article className="admin-room-card" id={`admin-room-${room.roomId}`} key={room.roomId}>
                   <div className="admin-room-card-head">
@@ -519,7 +519,7 @@ export default function AdminDashboard() {
             <h2 className="admin-section-title">Banned users</h2>
             <span className="admin-muted">{snapshot.bannedUsers.length} accounts</span>
           </div>
-          <div className="admin-player-list">
+          <div className="admin-player-list admin-panel-scroll">
             {snapshot.bannedUsers.map((player) => (
               <div className="admin-player-row" key={player.uid}>
                 <div><strong>{player.displayName}</strong><small>{player.email || player.uid}</small></div>
@@ -537,7 +537,7 @@ export default function AdminDashboard() {
               <input aria-label="Search players" value={playerQuery} onChange={(event) => setPlayerQuery(event.target.value)} placeholder="Name, email, or player ID" />
               <button className="admin-control-button" type="submit" disabled={loading}>Search</button>
             </form>
-            <div className="admin-player-list">
+            <div className="admin-player-list admin-panel-scroll">
               {snapshot.players.slice(0, 30).map((player) => (
                 <div className="admin-player-row" key={player.uid}>
                   <div><strong>{player.displayName}</strong><small>{player.email || player.uid} · {player.wins} wins / {player.matchesPlayed} games</small></div>
@@ -600,7 +600,7 @@ export default function AdminDashboard() {
 
         <section className="admin-rooms-section">
           <div className="admin-section-heading"><h2 className="admin-section-title">Admin audit log</h2><span className="admin-muted">{snapshot.audit.length} entries</span></div>
-          <div className="admin-audit-list">
+          <div className="admin-audit-list admin-panel-scroll">
             {snapshot.audit.map((entry) => (
               <article key={entry.id}>
                 <time>{formatDate(entry.timestamp)}</time><strong>{entry.action.replaceAll('_', ' ')}</strong>
