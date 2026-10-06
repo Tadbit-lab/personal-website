@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { AdminMark } from '../PlayerIdentityBadge'
-import { adminRequest, type AdminMatch, type AdminPlayer, type AdminRoom } from './adminApi'
+import { publishAnnouncement } from '../../components/announcement'
+import { gameSocket } from '../multiplayer/GameSocket'
+import { adminRequest, AdminRequestError, type AdminMatch, type AdminPlayer, type AdminRoom } from './adminApi'
 import './admin.css'
 
 interface AdminData {
@@ -109,9 +111,12 @@ export default function AdminDashboard() {
   const [snapshot, setSnapshot] = useState(initialSnapshot)
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState(false)
+  const [authFailed, setAuthFailed] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [announcement, setAnnouncement] = useState('')
+  const [announcementPriority, setAnnouncementPriority] = useState<'info' | 'warning' | 'urgent'>('info')
+  const [announcementSticky, setAnnouncementSticky] = useState(false)
   const [playerQuery, setPlayerQuery] = useState('')
 
   const refresh = useCallback(async () => {
@@ -148,22 +153,48 @@ export default function AdminDashboard() {
         matchmakingPaused: flagData.matchmakingPaused,
       })
       setError('')
+      setAuthFailed(false)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Could not load admin data.')
+      if (loadError instanceof AdminRequestError && loadError.status === 401) {
+        setAuthFailed(true)
+        try {
+          const fallback = await gameSocket.requestAdminData()
+          setSnapshot((previous) => ({
+            ...previous,
+            metrics: {
+              ...previous.metrics,
+              activeRooms: ensureArray(fallback.activeRooms).length,
+              queueSize: Number(fallback.queueSize) || 0,
+              totalConnections: Number(fallback.totalConnections) || 0,
+              uptimeSeconds: Number(fallback.uptimeSeconds ?? fallback.uptime) || 0,
+              gamesLast24h: Number(fallback.gamesLast24h) || 0,
+              gamesStarted: Number(fallback.gamesStarted) || 0,
+              gamesCompleted: Number(fallback.gamesCompleted) || 0,
+              actionErrors: Number(fallback.actionErrors) || 0,
+              forfeitRate: Number(fallback.forfeitRate) || 0,
+            },
+          }))
+          setError('Admin REST authentication failed. Live KPIs were recovered through Socket.IO; verify ADMIN_EMAIL and Firebase token configuration to restore all panels.')
+        } catch {
+          setError('Admin authentication failed. Sign in with the configured admin email, then refresh.')
+        }
+      } else {
+        setError(loadError instanceof Error ? loadError.message : 'Could not load admin data.')
+      }
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    if (!isAdmin) return
+    if (!isAdmin || authFailed) return
     const initialLoad = window.setTimeout(() => void refresh(), 0)
     const timer = window.setInterval(() => void refresh(), 20_000)
     return () => {
       window.clearTimeout(initialLoad)
       window.clearInterval(timer)
     }
-  }, [isAdmin, refresh])
+  }, [authFailed, isAdmin, refresh])
 
   const perform = async (operation: () => Promise<unknown>, successMessage: string) => {
     setWorking(true)
@@ -219,10 +250,13 @@ export default function AdminDashboard() {
     event.preventDefault()
     const message = announcement.trim()
     if (!message) return
-    void perform(
-      () => adminRequest('/api/admin/announcement', { method: 'POST', body: JSON.stringify({ message }) }),
-      'Announcement sent to connected players.',
-    ).then((success) => { if (success) setAnnouncement('') })
+    void perform(async () => {
+      const response = await adminRequest<{ announcement: unknown }>('/api/admin/broadcast', {
+        method: 'POST',
+        body: JSON.stringify({ message, priority: announcementPriority, sticky: announcementSticky }),
+      })
+      publishAnnouncement(response.announcement)
+    }, 'Announcement sent to connected players.').then((success) => { if (success) setAnnouncement('') })
   }
 
   const searchPlayers = (event: React.FormEvent<HTMLFormElement>) => {
@@ -269,6 +303,12 @@ export default function AdminDashboard() {
     document.getElementById(`admin-room-${room.roomId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  const handleManualRefresh = () => {
+    setLoading(true)
+    if (authFailed) setAuthFailed(false)
+    else void refresh()
+  }
+
   if (authLoading) return <main className="admin-page"><p className="admin-loading">VERIFYING ACCESS…</p></main>
   if (!isAdmin) {
     return (
@@ -308,7 +348,7 @@ export default function AdminDashboard() {
             <h1 className="admin-title">Command Center</h1>
             <p className="admin-subtitle">Rooms, matchmaking, player access and match records.</p>
           </div>
-          <button className="admin-control-button" type="button" onClick={() => { setLoading(true); void refresh() }} disabled={loading || working}>
+          <button className="admin-control-button" type="button" onClick={handleManualRefresh} disabled={loading || working}>
             {loading ? 'Refreshing…' : 'Refresh now'}
           </button>
         </header>
@@ -515,7 +555,23 @@ export default function AdminDashboard() {
             <form className="admin-broadcast-form" onSubmit={sendAnnouncement}>
               <label htmlFor="admin-announcement">Announcement for connected players</label>
               <textarea id="admin-announcement" maxLength={500} value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Share a short service update…" />
-              <button className="admin-control-button" type="submit" disabled={working || !announcement.trim()}>Send announcement</button>
+              <label htmlFor="admin-announcement-priority">Priority</label>
+              <select
+                id="admin-announcement-priority"
+                value={announcementPriority}
+                onChange={(event) => setAnnouncementPriority(event.target.value as typeof announcementPriority)}
+              >
+                <option value="info">Info</option>
+                <option value="warning">Warning</option>
+                <option value="urgent">Urgent</option>
+              </select>
+              <label className="admin-toggle">
+                <span>Keep visible until dismissed or expired</span>
+                <input type="checkbox" checked={announcementSticky} onChange={(event) => setAnnouncementSticky(event.target.checked)} />
+              </label>
+              <button className="admin-control-button" type="submit" disabled={working || !announcement.trim()}>
+                {working ? 'Sending…' : 'Send Broadcast'}
+              </button>
             </form>
           </article>
         </section>

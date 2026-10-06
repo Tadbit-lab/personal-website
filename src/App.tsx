@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Landing from './pages/Landing'
 import { AuthProvider } from './auth/AuthContext'
 import ProtectedRoute from './auth/ProtectedRoute'
+import AnnouncementBanner from './components/AnnouncementBanner'
 import './index.css'
 
 const Craps = lazy(() => import('./pages/Craps'))
@@ -16,42 +17,6 @@ const ProfilePage = lazy(() => import('./WhotGame/ProfilePage'))
 const LeaderboardPage = lazy(() => import('./WhotGame/leaderboard/LeaderboardPage'))
 const ReplayPage = lazy(() => import('./WhotGame/replay/MatchReplayPage'))
 
-function AdminAnnouncementBanner() {
-  const [announcement, setAnnouncement] = useState('')
-  const navigate = useNavigate()
-  useEffect(() => {
-    const handleAnnouncement = (event: Event) => {
-      const detail = (event as CustomEvent<{ message?: string }>).detail
-      if (detail?.message) setAnnouncement(detail.message)
-    }
-    const handleRoomClosed = (event: Event) => {
-      const detail = (event as CustomEvent<{ message?: string }>).detail
-      setAnnouncement(detail?.message || 'This room is no longer available.')
-      navigate('/whot/menu')
-    }
-    window.addEventListener('whot:admin-announcement', handleAnnouncement)
-    window.addEventListener('whot:room-closed', handleRoomClosed)
-    return () => {
-      window.removeEventListener('whot:admin-announcement', handleAnnouncement)
-      window.removeEventListener('whot:room-closed', handleRoomClosed)
-    }
-  }, [navigate])
-  if (!announcement) return null
-  return (
-    <aside role="status" style={{
-      position: 'fixed', zIndex: 1000, inset: '12px 12px auto', maxWidth: 680, margin: '0 auto',
-      display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-      padding: '12px 14px', border: '1px solid rgba(99,214,173,.42)', borderRadius: 8,
-      background: '#171d1c', color: '#f2f0e9', boxShadow: '0 8px 24px rgba(0,0,0,.3)', fontSize: 13,
-    }}>
-      <span>{announcement}</span>
-      <button type="button" onClick={() => setAnnouncement('')} aria-label="Dismiss announcement" style={{
-        border: 0, background: 'transparent', color: '#8cdbba', cursor: 'pointer',
-      }}>Dismiss</button>
-    </aside>
-  )
-}
-
 function PageFallback() {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#101414', color: '#91a09a', fontFamily: "'DM Mono', monospace", fontSize: 12, letterSpacing: '0.1em' }}>
@@ -64,7 +29,7 @@ function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
-        <AdminAnnouncementBanner />
+        <AnnouncementBanner />
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<Landing />} />

@@ -397,13 +397,14 @@ All environment variables are prefixed with `VITE_` to be exposed to the Vite fr
 | `VITE_FIREBASE_APP_ID` | Firebase Console → Project Settings | Auth |
 | `VITE_ADMIN_EMAIL` | Admin account email address | Admin dashboard & ADMIN flair |
 | `VITE_GAME_SERVER_URL` | Your Socket.io server URL (default: `http://localhost:3001`) | Online multiplayer |
+| `VITE_ADMIN_KEY` | Optional compatibility key sent to the admin API | Only use when intentionally exposing a shared key to browser clients |
 
 ### Whot Multiplayer Auth & Admin Architecture Note
 - **Frontend admin flair**: Configured via `VITE_ADMIN_EMAIL`. Matching accounts receive the `ADMIN` badge and access to `/whot/admin` (Admin Dashboard).
-- **Backend protected room APIs**: Secured using `ADMIN_KEY` on the game server.
+- **Backend admin APIs**: Accept a Firebase ID token for `ADMIN_EMAIL` (or `VITE_ADMIN_EMAIL`), or an explicitly configured `ADMIN_KEY`.
 - **Queue authentication**: The client automatically retrieves and sends a fresh Firebase `idToken` on every `join_queue` event payload (`{ idToken, name, uid, photoURL }`).
 
-> **Note**: Never commit real API keys to source control. Use `.env.local` (gitignored) for local secrets.
+> **Security note**: `VITE_ADMIN_KEY` is embedded in the public frontend bundle and is not a secret. Prefer Firebase ID-token authentication. Configure `FIREBASE_SERVICE_ACCOUNT` and `ADMIN_EMAIL` on the game server; use `ADMIN_KEY` only as a deliberately shared compatibility credential. Never commit real credentials to source control.
 
 ---
 

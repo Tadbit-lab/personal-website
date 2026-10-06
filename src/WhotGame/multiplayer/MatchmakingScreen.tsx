@@ -11,6 +11,7 @@ import {
 import OnlineWhotGame from './OnlineWhotGame'
 import VoiceChatUI from './VoiceChatUI'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import { AnnouncementTicker } from '../../components/AnnouncementBanner'
 import './multiplayer.css'
 
 export default function MatchmakingScreen() {
@@ -26,6 +27,7 @@ export default function MatchmakingScreen() {
   const [matchData, setMatchData] = useState<MatchFoundPayload | null>(null)
   const [dotCount, setDotCount] = useState(1)
   const [hostNotice, setHostNotice] = useState('')
+  const [maintenanceMode, setMaintenanceMode] = useState(false)
 
   // Room code inputs & copy state
   const [codeInputValue, setCodeInputValue] = useState<string>(
@@ -55,6 +57,11 @@ export default function MatchmakingScreen() {
   // Connect socket and listen to room events
   useEffect(() => {
     gameSocket.connect()
+    const onFeatureFlags = (event: Event) => {
+      const flags = (event as CustomEvent<{ maintenanceMode?: boolean }>).detail
+      if (typeof flags?.maintenanceMode === 'boolean') setMaintenanceMode(flags.maintenanceMode)
+    }
+    window.addEventListener('whot:feature-flags', onFeatureFlags)
 
     const offWaiting = gameSocket.onWaiting(() => {
       setStatus('searching')
@@ -134,6 +141,7 @@ export default function MatchmakingScreen() {
       offGameState()
       offActionError()
       offServerShutdown()
+      window.removeEventListener('whot:feature-flags', onFeatureFlags)
     }
   }, [currentUser, playerName])
 
@@ -150,6 +158,10 @@ export default function MatchmakingScreen() {
   // Action: Find Match (Queue)
   const handleFindMatch = async () => {
     if (!currentUser) return
+    if (maintenanceMode && !isAdmin) {
+      setErrorMessage('Online play is temporarily unavailable for maintenance.')
+      return
+    }
     setErrorMessage('')
     setStatus('searching')
 
@@ -179,6 +191,10 @@ export default function MatchmakingScreen() {
   // Action: Create Private Room as Host
   const handleCreateRoom = async () => {
     if (!currentUser) return
+    if (maintenanceMode && !isAdmin) {
+      setErrorMessage('Online play is temporarily unavailable for maintenance.')
+      return
+    }
     setErrorMessage('')
 
     const hostPlayer: RoomPlayer = {
@@ -210,6 +226,10 @@ export default function MatchmakingScreen() {
   const handleJoinWithCode = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     if (!currentUser) return
+    if (maintenanceMode && !isAdmin) {
+      setErrorMessage('Online play is temporarily unavailable for maintenance.')
+      return
+    }
 
     const cleanCode = codeInputValue.trim().toUpperCase()
     if (!cleanCode) {
@@ -357,6 +377,7 @@ export default function MatchmakingScreen() {
         </button>
       </header>
 
+      <AnnouncementTicker />
       <div className="mm-card">
         {/* Current user profile badge */}
         <div className="mm-player-badge">
@@ -403,7 +424,7 @@ export default function MatchmakingScreen() {
                 <button
                   type="submit"
                   className="mm-btn-join"
-                  disabled={!codeInputValue.trim()}
+                  disabled={!codeInputValue.trim() || (maintenanceMode && !isAdmin)}
                 >
                   Join Room
                 </button>
@@ -416,6 +437,7 @@ export default function MatchmakingScreen() {
                 type="button"
                 className="mm-btn-secondary"
                 onClick={handleCreateRoom}
+                disabled={maintenanceMode && !isAdmin}
               >
                 <span>Create New Room with Code</span>
               </button>
@@ -429,6 +451,7 @@ export default function MatchmakingScreen() {
                 type="button"
                 className="mm-btn-primary"
                 onClick={handleFindMatch}
+                disabled={maintenanceMode && !isAdmin}
               >
                 <span>Find Quick Match (Random Queue)</span>
               </button>

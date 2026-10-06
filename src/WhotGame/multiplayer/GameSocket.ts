@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client'
 import { auth } from '../../firebase'
+import { clearAnnouncement, publishAnnouncement } from '../../components/announcement'
 
 const SERVER_URL = import.meta.env.VITE_GAME_SERVER_URL ?? 'http://localhost:3001'
 
@@ -161,10 +162,27 @@ class GameSocket {
         transports: ['websocket', 'polling'],
         autoConnect: false,
       })
-      this.socket.on('admin_announcement', (payload: { message?: string }) => {
-        if (typeof window !== 'undefined' && typeof payload?.message === 'string') {
-          window.dispatchEvent(new CustomEvent('whot:admin-announcement', { detail: payload }))
+      const handleAnnouncement = (payload: unknown) => {
+        if (typeof window !== 'undefined') publishAnnouncement(payload)
+      }
+      this.socket.on('admin_broadcast', handleAnnouncement)
+      this.socket.on('server_announcement', handleAnnouncement)
+      this.socket.on('admin_announcement', handleAnnouncement)
+      this.socket.on('feature_flags_updated', (flags: { maintenanceMode?: boolean }) => {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('whot:feature-flags', { detail: flags }))
         }
+      })
+      this.socket.on('maintenance_status', (status: { maintenanceMode?: boolean }) => {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('whot:feature-flags', { detail: status }))
+        }
+      })
+      this.socket.on('announcement_cleared', (payload: { id?: string }) => {
+        if (typeof window !== 'undefined') clearAnnouncement(payload?.id)
+      })
+      this.socket.on('server_shutdown', (payload: unknown) => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('whot:server-shutdown', { detail: payload }))
       })
       this.socket.on('room_closed', (payload: { message?: string }) => {
         if (typeof window !== 'undefined') {

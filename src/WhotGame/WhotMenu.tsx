@@ -1,6 +1,7 @@
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
+import { AnnouncementTicker } from '../components/AnnouncementBanner'
 import './whotMenu.css'
 
 export default function WhotMenu() {
@@ -62,6 +63,7 @@ export default function WhotMenu() {
 
       {/* Main Container */}
       <main className="whot-menu-container">
+        <AnnouncementTicker />
         {/* Header Block */}
         <div className="menu-header-block">
           <span className="menu-eyebrow">CHOOSE YOUR ARENA</span>

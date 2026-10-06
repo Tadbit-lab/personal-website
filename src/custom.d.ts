@@ -32,10 +32,10 @@ interface ImportMetaEnv {
   // Multiplayer & Admin
   readonly VITE_GAME_SERVER_URL?: string
   readonly VITE_ADMIN_EMAIL?: string
+  readonly VITE_ADMIN_KEY?: string
 }
 
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
-
 
