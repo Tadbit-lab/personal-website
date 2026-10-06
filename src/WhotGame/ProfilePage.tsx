@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { User } from 'firebase/auth'
+import { collection, getDocs, query, where } from 'firebase/firestore'
 import { useAuth, type UserProfile } from '../auth/AuthContext'
+import { db } from '../firebase'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
 import BadgeMark from './badges/BadgeMark'
 import { BADGES, isBadgeUnlocked, type BadgeId } from './badges/badgeCatalog'
@@ -200,8 +202,68 @@ function ProfileForm({
           </button>
         </form>
 
+        {currentUser && <RecentMatches uid={currentUser.uid} />}
         <button type="button" className="whot-profile-signout" onClick={() => void handleLogout()}>Sign out</button>
       </section>
     </main>
+  )
+}
+
+interface RecentMatch {
+  id: string
+  roomId?: string
+  winnerUid?: string | null
+  players?: Array<{ uid: string; name: string }>
+  playedAt?: { toDate?: () => Date }
+  createdAt?: { toDate?: () => Date }
+}
+
+function RecentMatches({ uid }: { uid: string }) {
+  const [matches, setMatches] = useState<RecentMatch[]>([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    void getDocs(query(
+      collection(db, 'matches'),
+      where('participantUids', 'array-contains', uid),
+    )).then((snapshot) => {
+      const recent = snapshot.docs
+        .map((match) => ({ id: match.id, ...match.data() }) as RecentMatch)
+        .sort((first, second) => {
+          const firstDate = first.playedAt?.toDate?.() || first.createdAt?.toDate?.()
+          const secondDate = second.playedAt?.toDate?.() || second.createdAt?.toDate?.()
+          return (secondDate?.getTime() || 0) - (firstDate?.getTime() || 0)
+        })
+      if (!cancelled) setMatches(recent.slice(0, 10))
+    }).catch((loadError: unknown) => {
+      if (!cancelled) setError(loadError instanceof Error ? loadError.message : 'Could not load recent matches.')
+    })
+    return () => { cancelled = true }
+  }, [uid])
+
+  return (
+    <section className="whot-recent-matches" aria-labelledby="recent-matches-title">
+      <div className="whot-recent-matches-heading">
+        <div><span className="whot-profile-kicker">MATCH HISTORY</span><h2 id="recent-matches-title">Recent matches</h2></div>
+        <Link to="/whot/leaderboard">Standings</Link>
+      </div>
+      {error && <p className="whot-profile-feedback is-error" role="alert">{error}</p>}
+      {!error && matches.length === 0 && <p className="whot-badge-intro">Completed online matches will appear here.</p>}
+      <div className="whot-recent-match-list">
+        {matches.map((match) => {
+          const won = match.winnerUid === uid
+          const opponents = match.players?.filter((player) => player.uid !== uid).map((player) => player.name).join(', ') || 'Opponent'
+          const date = match.playedAt?.toDate?.() || match.createdAt?.toDate?.()
+          return (
+            <article className="whot-recent-match" key={match.id}>
+              <div><strong>{won ? 'Win' : 'Match'}</strong><span>vs {opponents}</span></div>
+              <time>{date?.toLocaleDateString() || 'Recent'}</time>
+              <Link to={`/whot/replay/${encodeURIComponent(match.id)}`}>Replay</Link>
+            </article>
+          )
+        })}
+      </div>
+    </section>
   )
 }

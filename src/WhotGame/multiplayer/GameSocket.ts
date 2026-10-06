@@ -123,6 +123,7 @@ export interface GameOverData {
 }
 
 export interface AdminDataResponse {
+  error?: string
   activeRooms?: Array<{
     roomId: string
     playerCount: number
@@ -147,6 +148,16 @@ class GameSocket {
       this.socket = io(SERVER_URL, {
         transports: ['websocket', 'polling'],
         autoConnect: false,
+      })
+      this.socket.on('admin_announcement', (payload: { message?: string }) => {
+        if (typeof window !== 'undefined' && typeof payload?.message === 'string') {
+          window.dispatchEvent(new CustomEvent('whot:admin-announcement', { detail: payload }))
+        }
+      })
+      this.socket.on('room_closed', (payload: { message?: string }) => {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('whot:room-closed', { detail: payload }))
+        }
       })
     }
     if (!this.socket.connected) {
@@ -338,7 +349,10 @@ class GameSocket {
     return () => socket.off('disconnect', cb)
   }
 
-  requestAdminData(adminKey?: string): Promise<AdminDataResponse> {
+  async requestAdminData(): Promise<AdminDataResponse> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken()
     const socket = this.connect()
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -353,11 +367,12 @@ class GameSocket {
 
       socket.on('admin_data_response', handleResponse)
 
-      socket.emit('get_admin_data', { adminKey }, (ackData: AdminDataResponse) => {
+      socket.emit('get_admin_data', { idToken }, (ackData: AdminDataResponse) => {
         if (ackData) {
           clearTimeout(timeout)
           socket.off('admin_data_response', handleResponse)
-          resolve(ackData)
+          if (ackData.error) reject(new Error(ackData.error))
+          else resolve(ackData)
         }
       })
     })
