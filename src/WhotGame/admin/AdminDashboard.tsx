@@ -35,6 +35,17 @@ interface Flags {
   maxStartingCards: number
 }
 
+interface SecurityEvent {
+  id: string
+  timestamp: string
+  type: string
+  uid: string | null
+  name: string | null
+  roomId: string | null
+  severity: 'INFO' | 'WARNING' | 'CRITICAL'
+  details: string
+}
+
 interface AdminSnapshot {
   metrics: AdminData
   rooms: AdminRoom[]
@@ -42,8 +53,16 @@ interface AdminSnapshot {
   matches: AdminMatch[]
   players: AdminPlayer[]
   audit: AuditEntry[]
+  securityLogs: SecurityEvent[]
+  bannedUsers: AdminPlayer[]
+  alerts24h: number
+  activeBans: number
   flags: Flags
   matchmakingPaused: boolean
+}
+
+function ensureArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value as T[] : []
 }
 
 const defaultFlags: Flags = {
@@ -65,6 +84,10 @@ const initialSnapshot: AdminSnapshot = {
   matches: [],
   players: [],
   audit: [],
+  securityLogs: [],
+  bannedUsers: [],
+  alerts24h: 0,
+  activeBans: 0,
   flags: defaultFlags,
   matchmakingPaused: false,
 }
@@ -75,7 +98,7 @@ function formatUptime(seconds: number): string {
   return hours ? `${hours}h ${minutes}m` : `${minutes}m`
 }
 
-function formatDate(value: AdminMatch['createdAt'] | AuditEntry['timestamp']): string {
+function formatDate(value: AdminMatch['createdAt'] | AuditEntry['timestamp'] | SecurityEvent['timestamp']): string {
   if (typeof value === 'string') return new Date(value).toLocaleString()
   if (value && typeof value === 'object' && value.seconds) return new Date(value.seconds * 1000).toLocaleString()
   return '—'
@@ -93,21 +116,34 @@ export default function AdminDashboard() {
 
   const refresh = useCallback(async () => {
     try {
-      const [metrics, roomData, matchData, playerData, auditData, flagData] = await Promise.all([
+      const [metrics, roomData, matchData, playerData, auditData, flagData, securityData, bannedData] = await Promise.all([
         adminRequest<AdminData>('/api/admin/metrics'),
-        adminRequest<{ rooms: AdminRoom[]; queue: AdminSnapshot['queue'] }>('/api/admin/rooms'),
-        adminRequest<{ matches: AdminMatch[] }>('/api/admin/matches?limit=50'),
-        adminRequest<{ players: AdminPlayer[] }>('/api/admin/players'),
-        adminRequest<{ entries: AuditEntry[] }>('/api/admin/audit'),
+        adminRequest<{ rooms?: unknown; queue?: unknown }>('/api/admin/rooms'),
+        adminRequest<{ matches?: unknown }>('/api/admin/matches?limit=50'),
+        adminRequest<{ players?: unknown }>('/api/admin/players'),
+        adminRequest<{ entries?: unknown }>('/api/admin/audit'),
         adminRequest<{ flags: Flags; matchmakingPaused: boolean }>('/api/admin/flags'),
+        adminRequest<{ securityLogs?: unknown; alerts24h?: number; activeBans?: number }>('/api/admin/security'),
+        adminRequest<{ players?: unknown }>('/api/admin/players?banned=true'),
       ])
+      const rooms = ensureArray<AdminRoom>(roomData.rooms).map((room) => ({
+        ...room,
+        players: ensureArray<AdminRoom['players'][number]>(room.players),
+      }))
       setSnapshot({
         metrics,
-        rooms: roomData.rooms,
-        queue: roomData.queue,
-        matches: matchData.matches,
-        players: playerData.players,
-        audit: auditData.entries,
+        rooms,
+        queue: ensureArray<AdminSnapshot['queue'][number]>(roomData.queue),
+        matches: ensureArray<AdminMatch>(matchData.matches).map((match) => ({
+          ...match,
+          players: ensureArray<NonNullable<AdminMatch['players']>[number]>(match.players),
+        })),
+        players: ensureArray<AdminPlayer>(playerData.players),
+        audit: ensureArray<AuditEntry>(auditData.entries),
+        securityLogs: ensureArray<SecurityEvent>(securityData.securityLogs),
+        bannedUsers: ensureArray<AdminPlayer>(bannedData.players),
+        alerts24h: Number(securityData.alerts24h) || 0,
+        activeBans: Number(securityData.activeBans) || 0,
         flags: { ...defaultFlags, ...flagData.flags },
         matchmakingPaused: flagData.matchmakingPaused,
       })
@@ -193,7 +229,7 @@ export default function AdminDashboard() {
     event.preventDefault()
     setLoading(true)
     void adminRequest<{ players: AdminPlayer[] }>(`/api/admin/players?q=${encodeURIComponent(playerQuery)}`)
-      .then(({ players }) => setSnapshot((previous) => ({ ...previous, players })))
+      .then(({ players }) => setSnapshot((previous) => ({ ...previous, players: ensureArray<AdminPlayer>(players) })))
       .catch((searchError: unknown) => setError(searchError instanceof Error ? searchError.message : 'Player search failed.'))
       .finally(() => setLoading(false))
   }
@@ -208,6 +244,29 @@ export default function AdminDashboard() {
       }),
       banned ? `${player.displayName} restricted from online play.` : `${player.displayName} restored.`,
     )
+  }
+
+  const banFromThreat = (event: SecurityEvent) => {
+    const uid = event.uid
+    if (!uid) return
+    if (!window.confirm(`Restrict online access for ${event.name || uid}?`)) return
+    void perform(
+      () => adminRequest(`/api/admin/players/${encodeURIComponent(uid)}/ban`, {
+        method: 'PATCH',
+        body: JSON.stringify({ banned: true, reason: `Security event: ${event.type}` }),
+      }),
+      `${event.name || uid} restricted from online play.`,
+    )
+  }
+
+  const inspectRoom = (event: SecurityEvent) => {
+    if (!event.roomId) return
+    const room = snapshot.rooms.find((candidate) => candidate.roomId === event.roomId)
+    if (!room) {
+      setNotice(`Room ${event.roomId} is no longer active.`)
+      return
+    }
+    document.getElementById(`admin-room-${room.roomId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
   if (authLoading) return <main className="admin-page"><p className="admin-loading">VERIFYING ACCESS…</p></main>
@@ -234,6 +293,7 @@ export default function AdminDashboard() {
     ['Action errors', snapshot.metrics.actionErrors],
     ['Forfeit rate', `${Math.round(snapshot.metrics.forfeitRate * 100)}%`],
   ]
+  const threatDetected = snapshot.securityLogs.some((event) => event.severity !== 'INFO')
 
   return (
     <main className="admin-page admin-console">
@@ -263,6 +323,23 @@ export default function AdminDashboard() {
               <strong className="admin-stat-value">{value}</strong>
             </article>
           ))}
+        </section>
+
+        <section className="admin-stats-grid admin-integrity-grid" aria-label="Server integrity">
+          <article className="admin-stat-card">
+            <span className="admin-stat-label">System status</span>
+            <strong className={`admin-stat-value ${threatDetected ? 'is-threatened' : 'is-secure'}`}>
+              {threatDetected ? 'Threats Detected' : 'System Secure'}
+            </strong>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-label">Alerts · 24 hours</span>
+            <strong className="admin-stat-value">{snapshot.alerts24h}</strong>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-label">Active bans</span>
+            <strong className="admin-stat-value">{snapshot.activeBans}</strong>
+          </article>
         </section>
 
         <section className="admin-control-grid">
@@ -341,7 +418,7 @@ export default function AdminDashboard() {
           {snapshot.rooms.length === 0 ? <p className="admin-empty-state">No active rooms.</p> : (
             <div className="admin-room-grid">
               {snapshot.rooms.map((room) => (
-                <article className="admin-room-card" key={room.roomId}>
+                <article className="admin-room-card" id={`admin-room-${room.roomId}`} key={room.roomId}>
                   <div className="admin-room-card-head">
                     <div><code className="admin-room-code">{room.roomId}</code><span className="admin-room-state">{room.state}</span></div>
                     <span>{room.playerCount} players</span>
@@ -365,6 +442,52 @@ export default function AdminDashboard() {
               ))}
             </div>
           )}
+        </section>
+
+        <section className="admin-rooms-section" aria-label="Live threat feed">
+          <div className="admin-section-heading">
+            <h2 className="admin-section-title">Live threat feed</h2>
+            <span className="admin-muted">{snapshot.securityLogs.length} recent events</span>
+          </div>
+          <div className="admin-scroll-table">
+            <table className="admin-table admin-security-table">
+              <thead><tr><th>Timestamp</th><th>Event</th><th>User</th><th>Room</th><th>Severity</th><th>Actions</th></tr></thead>
+              <tbody>
+                {snapshot.securityLogs.map((event) => (
+                  <tr key={event.id}>
+                    <td>{formatDate(event.timestamp)}</td>
+                    <td><strong>{event.type.replaceAll('_', ' ')}</strong><small>{event.details}</small></td>
+                    <td>{event.name || 'Unknown'}<small>{event.uid || 'No user ID'}</small></td>
+                    <td>{event.roomId || '—'}</td>
+                    <td><span className={`admin-severity is-${event.severity.toLowerCase()}`}>{event.severity}</span></td>
+                    <td>
+                      <div className="admin-button-row">
+                        {event.uid && <button className="admin-control-button is-danger" type="button" onClick={() => banFromThreat(event)} disabled={working || snapshot.bannedUsers.some((player) => player.uid === event.uid)}>Ban User</button>}
+                        {event.roomId && <button className="admin-control-button" type="button" onClick={() => inspectRoom(event)}>Inspect Room</button>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!snapshot.securityLogs.length && <tr><td colSpan={6} className="admin-empty-state">No security events recorded in this server session.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="admin-rooms-section" aria-label="Banned accounts">
+          <div className="admin-section-heading">
+            <h2 className="admin-section-title">Banned users</h2>
+            <span className="admin-muted">{snapshot.bannedUsers.length} accounts</span>
+          </div>
+          <div className="admin-player-list">
+            {snapshot.bannedUsers.map((player) => (
+              <div className="admin-player-row" key={player.uid}>
+                <div><strong>{player.displayName}</strong><small>{player.email || player.uid}</small></div>
+                <button className="admin-control-button" type="button" onClick={() => toggleBan(player)} disabled={working}>Unban User</button>
+              </div>
+            ))}
+            {!snapshot.bannedUsers.length && <p className="admin-muted">No accounts are currently banned.</p>}
+          </div>
         </section>
 
         <section className="admin-control-grid">

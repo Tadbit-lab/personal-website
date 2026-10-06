@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, limit, orderBy, query } from 'firebase/firestore'
-import { useAuth } from '../auth/AuthContext'
-import { db } from '../firebase'
-import Card from './Card'
-import type { Card as WhotCard, Suit } from './whotDeck'
-import { adminRequest } from './admin/adminApi'
-import './whot.css'
+import { useAuth } from '../../auth/AuthContext'
+import { db } from '../../firebase'
+import Card from '../Card'
+import type { Card as WhotCard, Suit } from '../whotDeck'
+import { adminRequest } from '../admin/adminApi'
+import { analyzeMatch, type AnalysisCard, type AnalyzableTurn, type EvaluatedTurn, type MoveGrade, type PlayerAnalysis } from '../analysis/GameAnalysisEngine'
+import '../whot.css'
 import './replay.css'
 
 interface ReplayPlayer {
@@ -25,6 +26,7 @@ interface ReplayMatch {
   totalMoves?: number
   status?: string
   resultType?: string
+  analysisReports?: PlayerAnalysis[]
   startedAt?: unknown
   createdAt?: unknown
 }
@@ -32,7 +34,7 @@ interface ReplayMatch {
 interface ReplayCard {
   id?: string
   shape?: string
-  number?: number
+  number?: number | string
 }
 
 interface ReplayTurn {
@@ -48,6 +50,16 @@ interface ReplayTurn {
   discardTopAfter?: ReplayCard | null
   activeShapeAfter?: string | null
   handsCountAfter?: Record<string, number>
+  handsCountBefore?: Record<string, number>
+  actorHandBefore?: ReplayCard[]
+  discardPileBefore?: ReplayCard[]
+  discardPileAfter?: ReplayCard[]
+  activeShapeBefore?: string | null
+  marketCountBefore?: number
+  turnSerialBefore?: number
+  turnSerialAfter?: number
+  grade?: MoveGrade
+  insight?: string
   timestamp?: string
 }
 
@@ -88,6 +100,7 @@ function actionDescription(turn: ReplayTurn, match: ReplayMatch): string {
     case 'whot': return turn.card
       ? `${actor} played Whot and called ${turn.requestedShape || 'a shape'}.`
       : `${actor} called ${turn.requestedShape || 'a shape'}.`
+    case 'call_whot': return `${actor} called ${turn.requestedShape || 'a shape'}.`
     case 'draw': return `${actor} drew from the market.`
     case 'penalty_draw': return `${actor} drew ${turn.penaltyAmount || 'penalty'} cards.`
     case 'pass': return `${actor} passed the turn.`
@@ -99,7 +112,22 @@ function actionDescription(turn: ReplayTurn, match: ReplayMatch): string {
   }
 }
 
-export default function ReplayPage() {
+function safeArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value as T[] : []
+}
+
+const gradeLabels: Record<MoveGrade, string> = {
+  great: 'Great Move',
+  best: 'Best Move',
+  inaccuracy: 'Inaccuracy',
+  blunder: 'Blunder',
+}
+
+function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
+  return card ? { id: card.id, shape: card.shape, number: card.number } : null
+}
+
+export default function MatchReplayPage() {
   const { matchId = '' } = useParams()
   const { currentUser, isAdmin } = useAuth()
   const [match, setMatch] = useState<ReplayMatch | null>(null)
@@ -122,7 +150,7 @@ export default function ReplayPage() {
           )
           if (!cancelled) {
             setMatch(response.match)
-            setTurns(response.turns)
+            setTurns(safeArray<ReplayTurn>(response.turns))
           }
           return
         }
@@ -168,11 +196,28 @@ export default function ReplayPage() {
   }, [index, playing, speed, turns.length])
 
   const currentTurn = turns[index]
+  const analyzed = useMemo(() => analyzeMatch(
+    turns.map((turn) => ({
+      ...turn,
+      card: analysisCard(turn.card),
+      actorHandBefore: safeArray<ReplayCard>(turn.actorHandBefore).map((card) => analysisCard(card)!).filter(Boolean),
+      discardPileBefore: safeArray<ReplayCard>(turn.discardPileBefore).map((card) => analysisCard(card)!).filter(Boolean),
+      discardPileAfter: safeArray<ReplayCard>(turn.discardPileAfter).map((card) => analysisCard(card)!).filter(Boolean),
+    } as AnalyzableTurn)),
+    safeArray<ReplayPlayer>(match?.players).map((player) => ({ uid: player.uid, name: player.name })),
+  ), [turns, match?.players])
+  const evaluatedTurns = analyzed.turns
+  const reports = safeArray<PlayerAnalysis>(match?.analysisReports).length
+    ? safeArray<PlayerAnalysis>(match?.analysisReports)
+    : analyzed.players
+  const currentTurnEvaluation: EvaluatedTurn | undefined = evaluatedTurns[index]
   const currentCard = useMemo(
     () => toCard(currentTurn?.card || currentTurn?.discardTopAfter),
     [currentTurn],
   )
   const countPairs = Object.entries(currentTurn?.handsCountAfter || {})
+  const visiblePlayers = safeArray<ReplayPlayer>(match?.players)
+  const discardCount = currentTurn?.discardPileAfter?.length ?? (currentTurn?.turnNumber ? currentTurn.turnNumber : 1)
   const winnerName = match?.players.find((player) => player.uid === match.winnerUid)?.name
 
   if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…</section></main>
@@ -198,7 +243,7 @@ export default function ReplayPage() {
         </header>
 
         <div className="whot-replay-scoreboard">
-          {match.players.map((player) => (
+          {visiblePlayers.map((player) => (
             <article key={player.uid} className={player.uid === match.winnerUid ? 'is-winner' : ''}>
               <span>SEAT {(player.seatIndex ?? match.players.indexOf(player)) + 1}</span>
               <strong>{player.name}</strong>
@@ -211,30 +256,43 @@ export default function ReplayPage() {
           <div className="whot-replay-table-meta">
             <span>TURN {String(currentTurn?.turnNumber ?? 0).padStart(2, '0')}</span>
             <span>{currentTurn?.activeShapeAfter ? `ACTIVE SHAPE · ${currentTurn.activeShapeAfter.toUpperCase()}` : 'STANDARD PLAY'}</span>
+            <span>DISCARD · {discardCount} CARDS</span>
           </div>
           <div className="whot-replay-card-slot">
-            {currentCard ? <Card card={currentCard} isPlayable={false} className="whot-replay-card" /> : <div className="whot-replay-card-placeholder">No public card on this action</div>}
+            <div className="whot-replay-market-count"><span>MARKET</span><strong>{currentTurn?.marketCountAfter ?? '—'}</strong></div>
+            {currentCard ? <Card card={currentCard} isPlayable={false} className="whot-replay-card is-last-played" /> : <div className="whot-replay-card-placeholder">No card played on this action</div>}
+            <div className="whot-replay-seat-counts">
+              {visiblePlayers.map((player) => (
+                <div key={player.uid} className={player.uid === currentTurn?.actorUid ? 'is-active' : ''}>
+                  <span>{player.name}</span>
+                  <strong>{currentTurn?.handsCountAfter?.[player.uid] ?? currentTurn?.handsCountBefore?.[player.uid] ?? '—'}</strong>
+                </div>
+              ))}
+            </div>
           </div>
           <p className="whot-replay-action">{currentTurn ? actionDescription(currentTurn, match) : 'No recorded turns are available.'}</p>
+          {currentTurnEvaluation?.grade && (
+            <div className={`whot-replay-grade is-${currentTurnEvaluation.grade}`} title={currentTurnEvaluation.insight}>
+              {gradeLabels[currentTurnEvaluation.grade]}
+            </div>
+          )}
           <div className="whot-replay-public-state">
-            <span>Market {currentTurn?.marketCountAfter ?? '—'}</span>
-            {countPairs.map(([uid, count]) => (
-              <span key={uid}>{match.players.find((player) => player.uid === uid)?.name || 'Player'} · {count} cards</span>
-            ))}
+            {countPairs.map(([uid, count]) => <span key={uid}>{visiblePlayers.find((player) => player.uid === uid)?.name || 'Player'} · {count} cards</span>)}
             {winnerName && <strong>Winner · {winnerName}</strong>}
           </div>
         </section>
 
         <div className="whot-replay-controls">
-          <button type="button" onClick={() => { setPlaying(false); setIndex(0) }} aria-label="Restart replay">Start</button>
+          <button type="button" onClick={() => { setPlaying(false); setIndex(0) }} aria-label="First turn">First</button>
           <button type="button" onClick={() => step(-1)} disabled={index === 0} aria-label="Previous turn">Previous</button>
           <button type="button" className="is-primary" onClick={() => setPlaying((value) => !value)} disabled={turns.length < 2}>
             {playing ? 'Pause' : 'Play'}
           </button>
           <button type="button" onClick={() => step(1)} disabled={index >= turns.length - 1} aria-label="Next turn">Next</button>
+          <button type="button" onClick={() => { setPlaying(false); setIndex(Math.max(0, turns.length - 1)) }} aria-label="Last turn">Last</button>
           <label>Speed
             <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
-              <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
+              <option value={0.5}>0.5x</option><option value={1}>1x</option><option value={2}>2x</option>
             </select>
           </label>
         </div>
@@ -248,6 +306,48 @@ export default function ReplayPage() {
           onChange={(event) => { setPlaying(false); setIndex(Number(event.target.value)) }}
         />
         <div className="whot-replay-timeline-label"><span>Turn {index + 1} / {turns.length}</span><span>{match.totalMoves ?? Math.max(0, turns.length - 1)} actions recorded</span></div>
+        <div className="whot-replay-analysis-layout">
+          <section className="whot-replay-move-list" aria-label="Match move list">
+            <header><h2>Move list</h2><span>{turns.length} events</span></header>
+            <div className="whot-replay-moves">
+              {evaluatedTurns.map((turn, moveIndex) => (
+                <button
+                  type="button"
+                  key={`${turn.turnNumber}-${moveIndex}`}
+                  className={`${moveIndex === index ? 'is-current' : ''}${turn.grade ? ` has-${turn.grade}` : ''}`}
+                  onClick={() => { setPlaying(false); setIndex(moveIndex) }}
+                  aria-current={moveIndex === index ? 'step' : undefined}
+                >
+                  <span className="whot-replay-move-number">{String(turn.turnNumber).padStart(2, '0')}</span>
+                  <span className="whot-replay-move-copy">
+                    <strong>{match.players.find((player) => player.uid === turn.actorUid)?.name || turn.actorName || 'Match'}</strong>
+                    <small>{actionDescription(turn, match)}</small>
+                  </span>
+                  {turn.grade && <span className={`whot-replay-move-grade is-${turn.grade}`}>{gradeLabels[turn.grade]}</span>}
+                </button>
+              ))}
+              {!turns.length && <p className="whot-replay-empty">No turns have been recorded yet.</p>}
+            </div>
+          </section>
+          <section className="whot-replay-analysis" aria-label="Player analysis">
+            <header><h2>Hindsight analysis</h2><span>Only information available at each move</span></header>
+            <div className="whot-replay-reports">
+              {reports.map((report: PlayerAnalysis) => (
+                <article key={report.uid}>
+                  <div className="whot-replay-report-heading"><strong>{report.name}</strong><b>{report.accuracy}% <small>optimal</small></b></div>
+                  <div className="whot-replay-breakdown">
+                    <span className="is-great">{report.breakdown.great} Great</span>
+                    <span className="is-best">{report.breakdown.best} Best</span>
+                    <span className="is-inaccuracy">{report.breakdown.inaccuracy} Inaccurate</span>
+                    <span className="is-blunder">{report.breakdown.blunder} Blunders</span>
+                  </div>
+                  {report.insights.map((insight) => <p key={insight}>{insight}</p>)}
+                  {!report.insights.length && <p>No major deductions or missed threats detected.</p>}
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
       </section>
     </main>
   )

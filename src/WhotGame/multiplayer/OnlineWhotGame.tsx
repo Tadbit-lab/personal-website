@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { collection, doc, getDocs, orderBy, query } from 'firebase/firestore'
+import { db } from '../../firebase'
 import {
   applyLastCardPenalty,
   createDeck,
@@ -20,6 +23,7 @@ import SuitPicker from '../SuitPicker'
 import TableCenter from '../TableCenter'
 import { isMuted, playCardDrop, playDrawCard, playPenalty, playWhot, playWin } from '../soundEngine'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import { analyzeMatch, type AnalyzableTurn, type PlayerAnalysis } from '../analysis/GameAnalysisEngine'
 import { gameSocket, type GameStatePayload, type MatchFoundPayload, type NetworkCard, type RoomPlayer } from './GameSocket'
 import '../whot.css'
 import './onlineWhot.css'
@@ -174,6 +178,8 @@ export default function OnlineWhotGame({
   const [notice, setNotice] = useState('')
   const [playedCount, setPlayedCount] = useState(matchData.gameState?.playedCount ?? 0)
   const [winnerUid, setWinnerUid] = useState<string | null>(matchData.gameState?.winnerUid ?? null)
+  const [postMatchAnalysis, setPostMatchAnalysis] = useState<PlayerAnalysis[]>([])
+  const [analysisLoading, setAnalysisLoading] = useState(false)
   const confirmedState = useRef(gameState)
   const pendingMoveRef = useRef<PendingOnlineMove | null>(null)
   const moveLockRef = useRef(false)
@@ -213,6 +219,27 @@ export default function OnlineWhotGame({
   const topDiscard = gameState.discardPile[gameState.discardPile.length - 1] ?? null
   const winner = gameState.players.find((player) => player.id === winnerUid)
   const currentTurnPlayer = gameState.players[gameState.currentTurnIndex]
+
+  useEffect(() => {
+    if (gameState.status !== 'game-over' || !matchData.matchId) return
+    let active = true
+    void getDocs(query(
+      collection(doc(db, 'matches', matchData.matchId), 'turns'),
+      orderBy('turnNumber', 'asc'),
+    )).then((snapshot) => {
+      if (!active) return
+      const analysis = analyzeMatch(
+        snapshot.docs.map((turn) => turn.data() as AnalyzableTurn),
+        gameState.players.map((player) => ({ uid: player.id, name: player.name })),
+      )
+      setPostMatchAnalysis(analysis.players)
+    }).catch((error: unknown) => {
+      console.error('Could not load post-match analysis:', error)
+    }).finally(() => {
+      if (active) setAnalysisLoading(false)
+    })
+    return () => { active = false }
+  }, [gameState.players, gameState.status, matchData.matchId])
 
   useEffect(() => {
     return () => {
@@ -552,6 +579,21 @@ export default function OnlineWhotGame({
                   <span className="whot-stat-label">Players</span>
                 </div>
               </div>
+              <section className="online-postgame-analysis" aria-label="Match analysis">
+                <h3>Hindsight analysis</h3>
+                {analysisLoading && <p role="status">Evaluating moves…</p>}
+                {!analysisLoading && postMatchAnalysis.map((report) => (
+                  <article key={report.uid}>
+                    <strong>{report.name} · {report.accuracy}% optimal</strong>
+                    <span>{report.breakdown.great} Great · {report.breakdown.best} Best · {report.breakdown.inaccuracy} Inaccuracies · {report.breakdown.blunder} Blunders</span>
+                    {report.insights.slice(0, 2).map((insight) => <small key={insight}>{insight}</small>)}
+                  </article>
+                ))}
+                {!analysisLoading && !postMatchAnalysis.length && (
+                  <p>{matchData.matchId ? 'Match analysis is not available yet.' : 'Replay analysis was not recorded for this match.'}</p>
+                )}
+              </section>
+              {matchData.matchId && <Link className="online-replay-link" to={`/whot/replay/${encodeURIComponent(matchData.matchId)}`}>Replay Match</Link>}
               <button type="button" className="whot-btn primary" onClick={onLeave}>Return to Lobby</button>
             </div>
           </div>

@@ -62,6 +62,7 @@ export interface RoomSettings {
 
 export interface MatchFoundPayload {
   roomId: string
+  matchId?: string | null
   players: RoomPlayer[]
   startsFirst: boolean
   startingPlayerUid?: string
@@ -135,6 +136,17 @@ export interface AdminDataResponse {
   totalConnections?: number
   uptime?: number
   [key: string]: unknown
+}
+
+export interface SecurityLogPayload {
+  id: string
+  timestamp: string
+  type: string
+  uid: string | null
+  name: string | null
+  roomId: string | null
+  severity: 'INFO' | 'WARNING' | 'CRITICAL'
+  details: string
 }
 
 class GameSocket {
@@ -358,22 +370,40 @@ class GameSocket {
       const timeout = setTimeout(() => {
         reject(new Error('Timeout waiting for admin data'))
       }, 7000)
-
-      const handleResponse = (data: AdminDataResponse) => {
+      socket.emit('get_admin_data', { idToken }, (response: AdminDataResponse) => {
         clearTimeout(timeout)
-        socket.off('admin_data_response', handleResponse)
-        resolve(data)
-      }
+        if (response?.error) reject(new Error(response.error))
+        else resolve(response)
+      })
+    })
+  }
 
-      socket.on('admin_data_response', handleResponse)
+  async requestSecurityLogs(): Promise<SecurityLogPayload[]> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken()
+    const socket = this.connect()
+    return new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Timeout waiting for security telemetry.')), 7000)
+      socket.emit('get_security_logs', { idToken }, (response: { error?: string; logs?: SecurityLogPayload[] }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve(Array.isArray(response?.logs) ? response.logs : [])
+      })
+    })
+  }
 
-      socket.emit('get_admin_data', { idToken }, (ackData: AdminDataResponse) => {
-        if (ackData) {
-          clearTimeout(timeout)
-          socket.off('admin_data_response', handleResponse)
-          if (ackData.error) reject(new Error(ackData.error))
-          else resolve(ackData)
-        }
+  async setAdminBan(uid: string, banned: boolean, reason?: string): Promise<void> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken()
+    const socket = this.connect()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Timeout waiting for moderation confirmation.')), 7000)
+      socket.emit(banned ? 'admin_ban_user' : 'admin_unban_user', { idToken, targetUid: uid, reason }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve()
       })
     })
   }

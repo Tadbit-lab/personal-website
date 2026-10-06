@@ -45,6 +45,41 @@
 .whot-replay-controls label { display: flex; align-items: center; gap: 7px; color: #9eaaa4; font-size: 11px; }
 .whot-replay-timeline { width: 100%; accent-color: #69c59e; }
 .whot-replay-timeline-label { display: flex; justify-content: space-between; gap: 12px; color: #819087; font: 10px 'DM Mono', monospace; }
+.whot-replay-market-count { display: grid; gap: 4px; justify-items: center; padding: 8px 11px; border: 1px solid rgba(148,163,184,.16); border-radius: 7px; background: #171d1c; color: #94a39b; font: 9px 'DM Mono', monospace; }
+.whot-replay-market-count strong { color: #e7eee9; font-size: 17px; }
+.whot-replay-seat-counts { display: grid; gap: 5px; width: min(250px, 100%); }
+.whot-replay-seat-counts > div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 5px; background: #171d1c; color: #9aa8a1; font-size: 10px; }
+.whot-replay-seat-counts > div.is-active { box-shadow: inset 2px 0 #d4af37; color: #e8c872; }
+.whot-replay-seat-counts strong { color: #f4f5f2; font-family: 'DM Mono', monospace; }
+.whot-replay-card.is-last-played { outline: 2px solid rgba(212,175,55,.65); outline-offset: 3px; }
+.whot-replay-grade, .whot-replay-move-grade { display: inline-flex; width: max-content; align-items: center; padding: 4px 7px; border: 1px solid currentColor; border-radius: 4px; font: 700 9px 'DM Mono', monospace; }
+.is-great { color: #72c9a1; }
+.is-best { color: #84b6dc; }
+.is-inaccuracy { color: #d4b35f; }
+.is-blunder { color: #e88787; }
+.whot-replay-analysis-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 12px; margin-top: 22px; }
+.whot-replay-move-list, .whot-replay-analysis { min-width: 0; overflow: hidden; border: 1px solid rgba(148,163,184,.14); border-radius: 10px; background: #151b19; }
+.whot-replay-move-list > header, .whot-replay-analysis > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 13px; border-bottom: 1px solid rgba(148,163,184,.12); }
+.whot-replay-move-list h2, .whot-replay-analysis h2 { margin: 0; color: #e7eee9; font-size: 14px; }
+.whot-replay-move-list header > span, .whot-replay-analysis header > span { color: #819087; font: 9px 'DM Mono', monospace; }
+.whot-replay-moves { max-height: 430px; overflow: auto; }
+.whot-replay-moves > button { width: 100%; display: grid; grid-template-columns: 30px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 9px 10px; border: 0; border-bottom: 1px solid rgba(148,163,184,.08); background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.whot-replay-moves > button:hover, .whot-replay-moves > button.is-current { background: #202825; }
+.whot-replay-moves > button.is-current { box-shadow: inset 2px 0 #d4af37; }
+.whot-replay-move-number { color: #74827b; font: 10px 'DM Mono', monospace; }
+.whot-replay-move-copy { display: grid; gap: 3px; min-width: 0; }
+.whot-replay-move-copy strong { color: #cad5cf; font-size: 10px; }
+.whot-replay-move-copy small { overflow: hidden; color: #8c9a93; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.whot-replay-move-grade { padding: 3px 5px; font-size: 8px; white-space: nowrap; }
+.whot-replay-reports { display: grid; gap: 8px; max-height: 430px; padding: 10px; overflow: auto; }
+.whot-replay-reports article { padding: 10px; border: 1px solid rgba(148,163,184,.12); border-radius: 7px; background: #171d1c; }
+.whot-replay-report-heading { display: flex; justify-content: space-between; gap: 8px; color: #e3ebe6; font-size: 11px; }
+.whot-replay-report-heading b { color: #8cdbba; font: 700 11px 'DM Mono', monospace; }
+.whot-replay-report-heading b small { color: #7f8c85; font-size: 8px; }
+.whot-replay-breakdown { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.whot-replay-breakdown span { padding: 4px 5px; border: 1px solid currentColor; border-radius: 4px; font: 8px 'DM Mono', monospace; }
+.whot-replay-reports article > p { margin: 6px 0 0; color: #9aa8a1; font-size: 9px; line-height: 1.45; }
+.whot-replay-empty { padding: 16px; color: #819087; font-size: 11px; }
 
 @media (max-width: 540px) {
   .whot-replay-page { padding: 16px 10px; }
@@ -54,4 +89,6 @@
   .whot-replay-card-slot { min-height: 175px; }
   .whot-replay-controls { gap: 6px; }
   .whot-replay-controls button { padding: 0 9px; }
+  .whot-replay-analysis-layout { grid-template-columns: 1fr; }
+  .whot-replay-moves, .whot-replay-reports { max-height: 320px; }
 }

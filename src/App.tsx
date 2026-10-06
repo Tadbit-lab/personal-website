@@ -14,7 +14,7 @@ const MatchmakingScreen = lazy(() => import('./WhotGame/multiplayer/MatchmakingS
 const AdminDashboard = lazy(() => import('./WhotGame/admin/AdminDashboard'))
 const ProfilePage = lazy(() => import('./WhotGame/ProfilePage'))
 const LeaderboardPage = lazy(() => import('./WhotGame/leaderboard/LeaderboardPage'))
-const ReplayPage = lazy(() => import('./WhotGame/ReplayPage'))
+const ReplayPage = lazy(() => import('./WhotGame/replay/MatchReplayPage'))
 
 function AdminAnnouncementBanner() {
   const [announcement, setAnnouncement] = useState('')

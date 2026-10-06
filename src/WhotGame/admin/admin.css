@@ -238,6 +238,9 @@
 .admin-console .admin-stat-card { padding: 15px; border-color: rgba(148,163,184,.13); background: #171d1c; backdrop-filter: none; box-shadow: 5px 5px 11px #0b0e0d, -5px -5px 11px #1f2624; }
 .admin-console .admin-stat-label { color: #8b9992; font-size: 9px; }
 .admin-console .admin-stat-value { font-size: 22px; }
+.admin-console .admin-integrity-grid .admin-stat-value { font-size: 16px; }
+.admin-console .admin-integrity-grid .admin-stat-value.is-secure { color: #8cdbba; }
+.admin-console .admin-integrity-grid .admin-stat-value.is-threatened { color: #e8c872; }
 .admin-state { color: #8cdbba; font: 600 10px 'DM Mono', monospace; }
 .admin-state.is-paused { color: #e8c872; }
 .admin-button-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
@@ -272,6 +275,14 @@
 .admin-broadcast-form textarea { min-height: 95px; resize: vertical; font-family: inherit; }
 .admin-scroll-table { overflow: auto; }
 .admin-scroll-table .admin-table { min-width: 720px; }
+.admin-security-table { min-width: 880px; }
+.admin-security-table td strong, .admin-security-table td small { display: block; }
+.admin-security-table td strong { color: #dce5df; font-size: 10px; text-transform: uppercase; }
+.admin-security-table td small { max-width: 240px; margin-top: 4px; overflow: hidden; color: #85938c; font-size: 9px; text-overflow: ellipsis; }
+.admin-severity { display: inline-flex; align-items: center; min-height: 22px; padding: 0 7px; border: 1px solid rgba(148,163,184,.2); border-radius: 5px; color: #b9c4bf; background: #202825; font: 700 9px 'DM Mono', monospace; }
+.admin-severity.is-warning { border-color: rgba(232,200,114,.3); color: #e8c872; }
+.admin-severity.is-critical { border-color: rgba(240,120,120,.35); color: #f0a0a0; }
+.admin-severity.is-info { border-color: rgba(99,214,173,.24); color: #8cdbba; }
 .admin-scroll-table a, .admin-section-heading > a { color: #75d1ad; font-size: 11px; }
 .admin-audit-list { display: grid; gap: 6px; max-height: 340px; overflow: auto; }
 .admin-audit-list article { display: grid; grid-template-columns: minmax(130px, .8fr) minmax(130px, 1fr) minmax(150px, 2fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(148,163,184,.1); color: #b9c4bf; font-size: 10px; }
@@ -285,4 +296,5 @@
   .admin-console .admin-rooms-section { padding: 14px 12px; }
   .admin-audit-list article { grid-template-columns: 1fr auto; }
   .admin-audit-list article span { grid-column: 1 / -1; }
+  .admin-console .admin-integrity-grid .admin-stat-value { font-size: 14px; }
 }

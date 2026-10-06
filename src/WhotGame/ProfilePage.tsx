@@ -259,7 +259,7 @@ function RecentMatches({ uid }: { uid: string }) {
             <article className="whot-recent-match" key={match.id}>
               <div><strong>{won ? 'Win' : 'Match'}</strong><span>vs {opponents}</span></div>
               <time>{date?.toLocaleDateString() || 'Recent'}</time>
-              <Link to={`/whot/replay/${encodeURIComponent(match.id)}`}>Replay</Link>
+              <Link to={`/whot/replay/${encodeURIComponent(match.id)}`}>Replay Match</Link>
             </article>
           )
         })}
