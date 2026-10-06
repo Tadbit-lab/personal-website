@@ -95,3 +95,60 @@
   .leaderboard-mobile-card.is-top-three .leaderboard-mobile-rank { color: #E8C872; }
   .leaderboard-mobile-stats { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 8px 14px; color: #91a09a; font: 10px 'DM Mono', monospace; }
 }
+
+.whot-leaderboard-panel { width: min(100%, 1080px); }
+.leaderboard-self-summary {
+  position: sticky;
+  top: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 17px;
+  padding: 13px 16px;
+  border: 1px solid rgba(99,214,173,.24);
+  border-radius: 13px;
+  background: linear-gradient(110deg, rgba(18,39,34,.97), rgba(15,23,42,.97));
+  box-shadow: 0 12px 26px rgba(0,0,0,.2);
+  backdrop-filter: blur(14px);
+}
+.leaderboard-self-heading { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
+.leaderboard-self-heading > strong { color: #a1e0c5; font: 700 14px 'DM Mono', monospace; }
+.leaderboard-self-stats { display: flex; align-items: center; justify-content: flex-end; gap: clamp(16px, 4vw, 42px); }
+.leaderboard-self-stats > span { display: flex; flex-direction: column; gap: 3px; }
+.leaderboard-self-stats strong { color: #f1f5f2; font: 700 14px 'DM Mono', monospace; }
+.leaderboard-self-stats small { color: #82948a; font: 600 9px 'DM Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+.leaderboard-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding: 3px 1px 8px; scrollbar-width: thin; }
+.leaderboard-tabs button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; min-height: 37px; padding: 0 12px; border: 1px solid rgba(148,163,184,.14); border-radius: 8px; background: rgba(255,255,255,.025); color: #9aa8a0; font: 600 10px 'DM Mono', monospace; cursor: pointer; transition: color 150ms ease, border-color 150ms ease, background 150ms ease; }
+.leaderboard-tabs button:hover { border-color: rgba(99,214,173,.35); color: #e2e8e4; }
+.leaderboard-tabs button.is-active { border-color: rgba(99,214,173,.42); background: rgba(24,111,82,.2); color: #b5ebd1; }
+.leaderboard-tabs button span { color: #738b7f; font-size: 8px; }
+.whot-leaderboard-content { border-color: rgba(148,163,184,.13); }
+.whot-leaderboard-table th { padding-top: 13px; padding-bottom: 13px; }
+.whot-leaderboard-table td { padding-top: 14px; padding-bottom: 14px; }
+.whot-leaderboard-table tr.is-self td { background: rgba(55,125,99,.12); }
+.whot-leaderboard-table tr.is-self td:first-child { box-shadow: inset 3px 0 #63d6ad; }
+.whot-leaderboard-table tr.is-top-three:not(.is-self) td { background: rgba(212,175,55,.025); }
+.whot-leaderboard-table tr.is-top-three td:first-child { color: #d9be74; }
+.leaderboard-player-identity { max-width: 100%; }
+.leaderboard-player-identity .player-identity-details { min-width: 0; }
+.leaderboard-player-identity .player-identity-name-row { flex-wrap: wrap; }
+.leaderboard-player-identity .player-identity-name { max-width: 170px; }
+.leaderboard-player-identity .player-identity-suffix { color: #8cdbba; font-size: 8px; letter-spacing: .08em; }
+.leaderboard-player-identity.is-admin .player-identity-name { text-shadow: 0 0 12px rgba(212,175,55,.13); }
+.leaderboard-mobile-card.is-self { border-color: rgba(99,214,173,.43); background: rgba(31,93,69,.16); }
+.leaderboard-mobile-card.is-self .leaderboard-mobile-rank { color: #8cdbba; }
+.leaderboard-mobile-stats strong { color: #cbd7d0; font-weight: 700; }
+
+@media (max-width: 640px) {
+  .leaderboard-self-summary { position: sticky; top: 8px; align-items: flex-start; flex-direction: column; gap: 11px; padding: 12px; }
+  .leaderboard-self-stats { justify-content: space-between; width: 100%; gap: 9px; }
+  .leaderboard-self-stats strong { font-size: 12px; }
+  .leaderboard-self-stats small { font-size: 8px; letter-spacing: 0; }
+  .leaderboard-tabs { margin-right: -4px; }
+  .leaderboard-tabs button { min-height: 36px; padding: 0 10px; font-size: 9px; }
+  .leaderboard-player-identity .player-identity-name { max-width: 135px; }
+  .leaderboard-mobile-card { grid-template-columns: 30px minmax(0,1fr); }
+  .leaderboard-mobile-stats { grid-column: 2; gap: 8px 12px; }
+}
