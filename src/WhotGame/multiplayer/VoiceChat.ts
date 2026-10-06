@@ -35,7 +35,13 @@ export class VoiceChat {
   }
 
   async start(roomId: string, initiator: boolean, onStatus: (status: VoiceChatStatus, message?: string) => void): Promise<void> {
-    this.destroy()
+    if (this.roomId === roomId && this.pc && this.localStream) {
+      this.statusListener = onStatus
+      this.setStatus(this.isMuted ? 'muted' : 'connected')
+      return
+    }
+
+    this.cleanupConnection()
     const generation = this.generation
     this.roomId = roomId
     this.statusListener = onStatus

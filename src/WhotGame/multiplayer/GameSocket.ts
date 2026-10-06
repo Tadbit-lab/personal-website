@@ -41,8 +41,16 @@ export interface RoomUpdatePayload {
   players: RoomPlayer[]
   maxPlayers?: number
   hostUid?: string
+  hostName?: string
   state?: 'waiting' | 'playing' | 'ended'
   settings?: RoomSettings
+}
+
+export interface HostChangedPayload {
+  roomId: string
+  newHostUid?: string
+  newHostName?: string
+  hostUid?: string
 }
 
 export interface RoomSettings {
@@ -438,6 +446,12 @@ class GameSocket {
     socket.on('room_updated', cb)
     socket.on('room_update', cb)
     return () => { socket.off('room_updated', cb); socket.off('room_update', cb) }
+  }
+
+  onHostChanged(cb: (payload: HostChangedPayload) => void): () => void {
+    const socket = this.connect()
+    socket.on('host_changed', cb)
+    return () => socket.off('host_changed', cb)
   }
 
   onGameStarted(cb: (payload: MatchFoundPayload) => void): () => void {

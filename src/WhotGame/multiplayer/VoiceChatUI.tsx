@@ -39,9 +39,11 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
     const startupTimer = window.setTimeout(() => { void start() }, 0)
     return () => {
       window.clearTimeout(startupTimer)
-      voiceChat.destroy()
+      if (roomId) {
+        voiceChat.destroy()
+      }
     }
-  }, [start])
+  }, [roomId, start])
 
   const toggleMute = () => {
     if (muted) voiceChat.unmute()

@@ -66,9 +66,29 @@ export default function LeaderboardPage() {
             <Link className="whot-profile-back" to="/whot/menu">Back to menu</Link>
             <span className="whot-profile-kicker" style={{ display: 'block', marginTop: 20 }}>SEASON STANDINGS</span>
             <h1>Leaderboard</h1>
-            <p>Top 50 players, ranked by wins.</p>
+            <p>Top 50 players, ranked by wins and staying power.</p>
+          </div>
+
+          <div className="leaderboard-summary" aria-label="Leaderboard summary">
+            <span className="leaderboard-summary-label">Players ranked</span>
+            <strong>{players.length || 0}</strong>
           </div>
         </header>
+
+        <div className="leaderboard-topbar">
+          <div className="leaderboard-topbar-item">
+            <span>Top form</span>
+            <strong>{players[0]?.wins ? `${players[0].wins} wins` : '—'}</strong>
+          </div>
+          <div className="leaderboard-topbar-item">
+            <span>Best streak</span>
+            <strong>{players.reduce((best, player) => Math.max(best, player.winStreak), 0) || '—'}</strong>
+          </div>
+          <div className="leaderboard-topbar-item">
+            <span>Season</span>
+            <strong>2026</strong>
+          </div>
+        </div>
 
         <div className="whot-leaderboard-content">
           {loading ? (

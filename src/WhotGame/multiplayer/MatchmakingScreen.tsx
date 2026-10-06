@@ -21,9 +21,11 @@ export default function MatchmakingScreen() {
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [roomId, setRoomId] = useState<string>('')
   const [players, setPlayers] = useState<RoomPlayer[]>([])
+  const [roomHostUid, setRoomHostUid] = useState<string>('')
   const [roomSettings, setRoomSettings] = useState<RoomSettings>({ minPlayers: 2, maxPlayers: 6, startingHandSize: 6, decks: 1 })
   const [matchData, setMatchData] = useState<MatchFoundPayload | null>(null)
   const [dotCount, setDotCount] = useState(1)
+  const [hostNotice, setHostNotice] = useState('')
 
   // Room code inputs & copy state
   const [codeInputValue, setCodeInputValue] = useState<string>(
@@ -62,8 +64,21 @@ export default function MatchmakingScreen() {
       if (payload.state === 'playing' || payload.state === 'ended') return
       setRoomId(payload.roomId)
       setPlayers(payload.players)
+      setRoomHostUid(payload.hostUid || payload.players.find((player) => player.isHost)?.uid || '')
       if (payload.settings) setRoomSettings(payload.settings)
       setStatus('lobby')
+    })
+
+    const offHostChanged = gameSocket.onHostChanged((payload) => {
+      const nextHostUid = payload.newHostUid || payload.hostUid || ''
+      setRoomHostUid(nextHostUid)
+      if (nextHostUid === currentUser?.uid) {
+        setHostNotice('Host left. You are now the host.')
+      } else if (payload.newHostName) {
+        setHostNotice(`${payload.newHostName} is now the host.`)
+      } else {
+        setHostNotice('Host updated.')
+      }
     })
 
     const offMatchFound = gameSocket.onMatchFound((payload: MatchFoundPayload) => {
@@ -112,6 +127,7 @@ export default function MatchmakingScreen() {
     return () => {
       offWaiting()
       offRoomUpdate()
+      offHostChanged()
       offMatchFound()
       offGameStarted()
       offInitialHand()
@@ -125,10 +141,11 @@ export default function MatchmakingScreen() {
 
   // Check if current user is the host in the room
   const isHost = useMemo(() => {
-    if (!currentUser || players.length === 0) return false
+    if (!currentUser) return false
+    if (roomHostUid) return roomHostUid === currentUser.uid
     const self = players.find((p) => p.uid === currentUser.uid)
     return self?.isHost ?? false
-  }, [currentUser, players])
+  }, [currentUser, players, roomHostUid])
 
   // Action: Find Match (Queue)
   const handleFindMatch = async () => {
@@ -142,6 +159,8 @@ export default function MatchmakingScreen() {
       isHost: true,
     }
     setPlayers([selfPlayer])
+    setRoomHostUid(currentUser.uid)
+    setHostNotice('')
 
     try {
       await gameSocket.joinQueue({
@@ -177,6 +196,8 @@ export default function MatchmakingScreen() {
       })
       setRoomId(generatedCode)
       setPlayers([hostPlayer])
+      setRoomHostUid(currentUser.uid)
+      setHostNotice('')
       setRoomSettings({ minPlayers: 2, maxPlayers: 6, startingHandSize: 6, decks: 1 })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to create room'
@@ -211,6 +232,8 @@ export default function MatchmakingScreen() {
     }
 
     setPlayers([joiningPlayer])
+    setRoomHostUid('')
+    setHostNotice('')
     setStatus('searching')
 
     try {
@@ -555,6 +578,10 @@ export default function MatchmakingScreen() {
             </div>
 
             {/* Host Controls vs Non-Host Waiting View */}
+            {hostNotice && (
+              <div className="mm-host-note" style={{ marginBottom: 12 }}>{hostNotice}</div>
+            )}
+
             {isHost ? (
               <div className="mm-host-controls">
                 <section className="mm-settings-panel" aria-label="Starting card settings">

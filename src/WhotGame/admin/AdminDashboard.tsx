@@ -1,11 +1,18 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Navigate, Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { AdminMark } from '../PlayerIdentityBadge'
 import { gameSocket, type AdminDataResponse } from '../multiplayer/GameSocket'
 import './admin.css'
 
+function ensureArray<T = any>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[]
+  if (value && typeof value === 'object') return Object.values(value as Record<string, T>)
+  return []
+}
+
 interface ActiveRoom {
+  id?: string
   roomId: string
   playerCount: number
   players?: string[]
@@ -24,6 +31,7 @@ function formatUptime(seconds?: number): string {
 }
 
 export default function AdminDashboard() {
+  const navigate = useNavigate()
   const { isAdmin, loading: authLoading } = useAuth()
   const [data, setData] = useState<AdminDataResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -116,13 +124,37 @@ export default function AdminDashboard() {
   }
 
   if (!isAdmin) {
-    return <Navigate to="/whot/menu" replace />
+    return (
+      <div className="admin-page" style={{ display: 'grid', placeItems: 'center' }}>
+        <main className="admin-container" style={{ maxWidth: 540, width: '100%' }}>
+          <div className="admin-header-row" style={{ display: 'grid', gap: 16 }}>
+            <div className="admin-title-wrap">
+              <span className="admin-eyebrow">ACCESS DENIED</span>
+              <h1 className="admin-title">Admin dashboard unavailable</h1>
+            </div>
+            <p style={{ color: '#cbd5e1', margin: 0 }}>
+              Your account does not have admin access for this server.
+            </p>
+            <button type="button" className="admin-refresh-btn" onClick={() => navigate('/whot/menu')}>
+              Back to Menu
+            </button>
+          </div>
+        </main>
+      </div>
+    )
   }
 
-  const activeRooms: ActiveRoom[] = (data?.activeRooms as ActiveRoom[]) || []
-  const queueSize = typeof data?.queueSize === 'number' ? data.queueSize : 0
-  const uptime = typeof data?.uptime === 'number' ? data.uptime : undefined
-  const totalConnections = typeof data?.totalConnections === 'number' ? data.totalConnections : activeRooms.reduce((acc, r) => acc + (r.playerCount || 0), 0)
+  const rawRooms = ensureArray<ActiveRoom>(data?.activeRooms ?? data?.rooms ?? data)
+  const activeRooms: ActiveRoom[] = rawRooms.map((room) => ({
+    roomId: String(room?.roomId || room?.id || 'unknown'),
+    playerCount: Number(room?.playerCount ?? room?.players?.length ?? 0),
+    players: Array.isArray(room?.players) ? room.players as string[] : [],
+    status: typeof room?.status === 'string' ? room.status : 'Active',
+    createdAt: room?.createdAt,
+  }))
+  const queueSize = Number(data?.queueSize ?? data?.queueCount ?? 0)
+  const uptime = Number(data?.uptime ?? data?.uptimeSeconds ?? 0)
+  const totalConnections = Number(data?.totalConnections ?? activeRooms.reduce((acc, room) => acc + (Number.isFinite(room.playerCount) ? room.playerCount : 0), 0))
 
   return (
     <div className="admin-page">

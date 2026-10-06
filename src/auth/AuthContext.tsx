@@ -257,12 +257,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await updateUserProfile({ displayName: name })
   }
 
-  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL
-  const isAdmin = Boolean(
-    currentUser?.email &&
-    adminEmail &&
-    currentUser.email.toLowerCase() === String(adminEmail).toLowerCase()
-  )
+  const adminEmail = String(import.meta.env.VITE_ADMIN_EMAIL || '').trim().toLowerCase()
+  const userEmail = String(currentUser?.email || '').trim().toLowerCase()
+  const isAdmin = Boolean(adminEmail && userEmail && adminEmail === userEmail)
 
   return (
     <AuthContext.Provider
