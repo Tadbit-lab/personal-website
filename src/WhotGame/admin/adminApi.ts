@@ -7,10 +7,12 @@ export interface AdminRoom {
   state: string
   playerCount: number
   hostUid: string
-  players: Array<{ uid: string; name: string; isHost: boolean }>
+  players: Array<{ uid: string; name: string; isHost: boolean; isBot?: boolean }>
   settings?: Record<string, unknown>
   matchId?: string | null
   adminPaused?: boolean
+  turnIndex?: number
+  createdAt?: string | number
 }
 
 export interface AdminMatch {

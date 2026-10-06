@@ -13,6 +13,7 @@ const WhotGame = lazy(() => import('./WhotGame/WhotGame'))
 const LoginScreen = lazy(() => import('./auth/LoginScreen'))
 const MatchmakingScreen = lazy(() => import('./WhotGame/multiplayer/MatchmakingScreen'))
 const AdminDashboard = lazy(() => import('./WhotGame/admin/AdminDashboard'))
+const AdminDirectWarning = lazy(() => import('./WhotGame/admin/AdminDirectWarning'))
 const ProfilePage = lazy(() => import('./WhotGame/ProfilePage'))
 const LeaderboardPage = lazy(() => import('./WhotGame/leaderboard/LeaderboardPage'))
 const ReplayPage = lazy(() => import('./WhotGame/replay/MatchReplayPage'))
@@ -31,6 +32,7 @@ function App() {
       <AuthProvider>
         <AnnouncementBanner />
         <Suspense fallback={<PageFallback />}>
+          <AdminDirectWarning />
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/craps" element={<Craps />} />

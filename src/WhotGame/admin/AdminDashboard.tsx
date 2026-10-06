@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { AdminMark } from '../PlayerIdentityBadge'
 import { publishAnnouncement } from '../../components/announcement'
-import { gameSocket, type AdminGhostSnapshot } from '../multiplayer/GameSocket'
+import { gameSocket, type AdminGhostSnapshot, type AdminPacket, type NetworkCard } from '../multiplayer/GameSocket'
 import { adminRequest, AdminRequestError, type AdminMatch, type AdminPlayer, type AdminRoom } from './adminApi'
+import CommandPalette from './CommandPalette'
+import LiveTelemetryChart from './LiveTelemetryChart'
+import RoomPodMatrix from './RoomPodMatrix'
 import './admin.css'
 
 interface AdminData {
@@ -35,6 +38,7 @@ interface Flags {
   maxPlayers: number
   minStartingCards: number
   maxStartingCards: number
+  autoFillQueueWithBots: boolean
 }
 
 interface SecurityEvent {
@@ -96,6 +100,7 @@ const defaultFlags: Flags = {
   maxPlayers: 6,
   minStartingCards: 4,
   maxStartingCards: 8,
+  autoFillQueueWithBots: false,
 }
 
 const initialSnapshot: AdminSnapshot = {
@@ -114,12 +119,6 @@ const initialSnapshot: AdminSnapshot = {
   activeBans: 0,
   flags: defaultFlags,
   matchmakingPaused: false,
-}
-
-function formatUptime(seconds: number): string {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m`
 }
 
 function formatDate(value: AdminMatch['createdAt'] | AuditEntry['timestamp'] | SecurityEvent['timestamp']): string {
@@ -148,6 +147,11 @@ export default function AdminDashboard() {
   const [commandOutput, setCommandOutput] = useState('Type help to view admin commands.')
   const [happyMultiplierInput, setHappyMultiplierInput] = useState('2')
   const [happyDurationInput, setHappyDurationInput] = useState('60')
+  const [packetPaused, setPacketPaused] = useState(false)
+  const [packetRoomFilter, setPacketRoomFilter] = useState('')
+  const [packets, setPackets] = useState<AdminPacket[]>([])
+  const packetListRef = useRef<HTMLDivElement>(null)
+  const packetPausedRef = useRef(packetPaused)
 
   const refresh = useCallback(async () => {
     try {
@@ -237,6 +241,31 @@ export default function AdminDashboard() {
       window.removeEventListener('whot:admin-ghost-error', handleError)
     }
   }, [])
+
+  useEffect(() => {
+    packetPausedRef.current = packetPaused
+  }, [packetPaused])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    let active = true
+    const stopListening = gameSocket.onAdminPacket((packet) => {
+      if (active && !packetPausedRef.current) {
+        setPackets((current) => [...current.slice(-249), packet])
+      }
+    })
+    void gameSocket.authenticateAdminSocket().catch((socketError: unknown) => {
+      if (active) setError(socketError instanceof Error ? socketError.message : 'Admin packet stream authentication failed.')
+    })
+    return () => {
+      active = false
+      stopListening()
+    }
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (!packetPaused && packetListRef.current) packetListRef.current.scrollTop = packetListRef.current.scrollHeight
+  }, [packets, packetPaused])
 
   useEffect(() => {
     if (!isAdmin || authFailed) return
@@ -355,6 +384,101 @@ export default function AdminDashboard() {
     document.getElementById(`admin-room-${room.roomId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  const executePaletteCommand = async (rawCommand: string) => {
+    const input = rawCommand.trim()
+    const [verb, ...rest] = input.split(/\s+/)
+    const args = rest.join(' ')
+    try {
+      if (verb === 'inspect' && args) {
+        await gameSocket.spectateAdminRoom(args.toUpperCase())
+        setNotice(`Private inspection opened for room ${args.toUpperCase()}.`)
+      } else if (verb === 'warn' && args) {
+        const separator = args.indexOf(' ')
+        if (separator < 1) throw new Error('Use warn <player UID> <message>.')
+        await gameSocket.sendAdminWarning(args.slice(0, separator), args.slice(separator + 1))
+        setNotice('Direct warning delivered.')
+      } else if (verb === 'ban' && args) {
+        const result = await adminRequest<{ players?: AdminPlayer[] }>(`/api/admin/players?q=${encodeURIComponent(args)}`)
+        const matches = ensureArray<AdminPlayer>(result.players)
+        const target = matches.find((player) => player.displayName.toLowerCase() === args.toLowerCase())
+          || (matches.length === 1 ? matches[0] : null)
+        if (!target) throw new Error(matches.length ? 'More than one player matches; use the player moderation search.' : 'No matching player found.')
+        if (!window.confirm(`Restrict online access for ${target.displayName}?`)) return
+        await adminRequest(`/api/admin/players/${encodeURIComponent(target.uid)}/ban`, {
+          method: 'PATCH',
+          body: JSON.stringify({ banned: true, reason: 'Command palette moderation' }),
+        })
+        setNotice(`${target.displayName} restricted from online play.`)
+        await refresh()
+      } else if (verb === 'kick' && args) {
+        const player = snapshot.rooms.flatMap((room) => room.players.map((entry) => ({ ...entry, room })))
+          .find((entry) => entry.name.toLowerCase() === args.toLowerCase())
+        if (!player) throw new Error('No active room player matches that name.')
+        if (!window.confirm(`Kick ${player.name} from room ${player.room.roomId}?`)) return
+        await adminRequest(`/api/admin/rooms/${encodeURIComponent(player.room.roomId)}/action`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'kick', uid: player.uid }),
+        })
+        setNotice(`${player.name} removed from ${player.room.roomId}.`)
+        await refresh()
+      } else if (verb === 'broadcast' && args) {
+        const result = await adminRequest<{ announcement: Notice }>('/api/admin/broadcast', {
+          method: 'POST',
+          body: JSON.stringify({ message: args, priority: 'info', sticky: false }),
+        })
+        setNotices((current) => [...current.filter((item) => item.id !== result.announcement.id), result.announcement])
+        setNotice('Announcement sent to connected players.')
+      } else if (verb === 'happyhour' && rest[0] === 'on') {
+        await updateHappyHour(true, 2, 60)
+        setNotice('Happy Hour started at 2× ranking points for 60 minutes.')
+      } else if (input === 'clear queue') {
+        if (window.confirm(`Remove all ${snapshot.queue.length} queued players?`)) {
+          await adminRequest('/api/admin/queue', { method: 'DELETE' })
+          setNotice('Matchmaking queue cleared.')
+          await refresh()
+        }
+      } else {
+        throw new Error('Unknown command or missing command arguments.')
+      }
+    } catch (commandError) {
+      setError(commandError instanceof Error ? commandError.message : 'Command failed.')
+    }
+  }
+
+  const runTrafficSimulation = async (players: 10 | 50) => {
+    try {
+      const result = await gameSocket.simulateAdminTraffic(players)
+      setNotice(`Traffic simulation active: ${players} virtual players for 30 seconds (until ${new Date(result.expiresAt).toLocaleTimeString()}).`)
+    } catch (simulationError) {
+      setError(simulationError instanceof Error ? simulationError.message : 'Traffic simulation failed.')
+    }
+  }
+
+  const exportSystemData = async () => {
+    try {
+      const exportData = await adminRequest<Record<string, unknown>>('/api/admin/export')
+      const file = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'whot-system-backup.json'
+      link.click()
+      URL.revokeObjectURL(url)
+      setNotice('System backup downloaded.')
+    } catch (exportError) {
+      setError(exportError instanceof Error ? exportError.message : 'System export failed.')
+    }
+  }
+
+  const copyRoomId = async (roomId: string) => {
+    try {
+      await navigator.clipboard.writeText(roomId)
+      setNotice(`Copied room ID ${roomId}.`)
+    } catch {
+      setError('Clipboard access is unavailable in this browser.')
+    }
+  }
+
   const updateHappyHour = async (enabled: boolean, multiplier = happyHour.multiplier, durationMinutes = 60) => {
     const response = await adminRequest<{ happyHour: HappyHour }>('/api/admin/happy-hour', {
       method: 'PUT',
@@ -449,17 +573,9 @@ export default function AdminDashboard() {
     )
   }
 
-  const statCards = [
-    ['Live connections', snapshot.metrics.totalConnections],
-    ['Open rooms', snapshot.rooms.length],
-    ['Queued players', snapshot.queue.length],
-    ['Games · 24 hours', snapshot.metrics.gamesLast24h],
-    ['Games completed', snapshot.metrics.gamesCompleted],
-    ['Server uptime', formatUptime(snapshot.metrics.uptimeSeconds)],
-    ['Action errors', snapshot.metrics.actionErrors],
-    ['Forfeit rate', `${Math.round(snapshot.metrics.forfeitRate * 100)}%`],
-  ]
   const threatDetected = snapshot.securityLogs.some((event) => event.severity !== 'INFO')
+  const filteredPackets = packets.filter((packet) => !packetRoomFilter.trim()
+    || packet.roomId.toLowerCase().includes(packetRoomFilter.trim().toLowerCase()))
 
   return (
     <main className="admin-page admin-console">
@@ -468,28 +584,25 @@ export default function AdminDashboard() {
         <span className="admin-access-badge"><AdminMark /> ADMIN ACCESS</span>
       </nav>
       <div className="admin-container admin-dashboard-container">
+        <CommandPalette onExecute={executePaletteCommand} />
         <header className="admin-header-row">
           <div className="admin-title-wrap">
             <span className="admin-eyebrow">LIVE OPERATIONS</span>
-            <h1 className="admin-title">Command Center</h1>
-            <p className="admin-subtitle">Rooms, matchmaking, player access and match records.</p>
+            <h1 className="admin-title">Command Center 2.0</h1>
+            <p className="admin-subtitle">Live telemetry, room operations, traffic controls and match records.</p>
           </div>
-          <button className="admin-control-button" type="button" onClick={handleManualRefresh} disabled={loading || working}>
-            {loading ? 'Refreshing…' : 'Refresh now'}
-          </button>
+          <div className="admin-header-actions">
+            <button className="admin-control-button" type="button" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}>Command palette <kbd>Ctrl K</kbd></button>
+            <button className="admin-control-button" type="button" onClick={handleManualRefresh} disabled={loading || working}>
+              {loading ? 'Refreshing…' : 'Refresh now'}
+            </button>
+          </div>
         </header>
 
         {error && <p className="admin-feedback is-error" role="alert">{error}</p>}
         {notice && <p className="admin-feedback" role="status">{notice}</p>}
 
-        <section className="admin-stats-grid" aria-label="Live server telemetry">
-          {statCards.map(([label, value]) => (
-            <article className="admin-stat-card" key={label}>
-              <span className="admin-stat-label">{label}</span>
-              <strong className="admin-stat-value">{value}</strong>
-            </article>
-          ))}
-        </section>
+        <LiveTelemetryChart />
 
         <section className="admin-stats-grid admin-integrity-grid" aria-label="Server integrity">
           <article className="admin-stat-card">
@@ -568,6 +681,15 @@ export default function AdminDashboard() {
                 </label>
               ))}
               <label className="admin-toggle">
+                <span>Auto-Fill Queue with Bots (30s Timeout)</span>
+                <input
+                  type="checkbox"
+                  checked={snapshot.flags.autoFillQueueWithBots}
+                  onChange={(event) => updateFlags({ autoFillQueueWithBots: event.target.checked })}
+                  disabled={working}
+                />
+              </label>
+              <label className="admin-toggle">
                 <span>Maximum room size</span>
                 <select value={snapshot.flags.maxPlayers} onChange={(event) => updateFlags({ maxPlayers: Number(event.target.value) })} disabled={working}>
                   {[2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} players</option>)}
@@ -591,41 +713,33 @@ export default function AdminDashboard() {
 
         <section className="admin-rooms-section" aria-label="Active rooms">
           <div className="admin-section-heading"><h2 className="admin-section-title">Active rooms</h2><span className="admin-muted">{snapshot.rooms.length} live</span></div>
-          {snapshot.rooms.length === 0 ? <p className="admin-empty-state">No active rooms.</p> : (
-            <div className="admin-room-grid admin-panel-scroll">
-              {snapshot.rooms.map((room) => (
-                <article className="admin-room-card" id={`admin-room-${room.roomId}`} key={room.roomId}>
-                  <div className="admin-room-card-head">
-                    <div><code className="admin-room-code">{room.roomId}</code><span className="admin-room-state">{room.state}</span></div>
-                    <span>{room.playerCount} players</span>
-                  </div>
-                  <ul className="admin-room-players">
-                    {room.players.map((player) => (
-                      <li key={player.uid}>
-                        <span>{player.name}{player.isHost ? <small>HOST</small> : null}</span>
-                        <div>
-                          <button type="button" onClick={() => roomAction(room, 'promote_host', player.uid)} disabled={working || player.isHost}>Host</button>
-                          <button type="button" onClick={() => roomAction(room, 'kick', player.uid)} disabled={working}>Remove</button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="admin-button-row">
-                    <button className="admin-control-button" type="button" onClick={() => {
-                      void gameSocket.spectateAdminRoom(room.roomId).then(() => setNotice(`Inspecting private game state for ${room.roomId}.`)).catch((spectateError: unknown) => setError(spectateError instanceof Error ? spectateError.message : 'Spectator connection failed.'))
-                    }} disabled={working}>Ghost spectate</button>
-                    {room.state === 'playing' && <button className="admin-control-button" type="button" onClick={() => roomAction(room, 'skip_turn')} disabled={working}>Skip turn</button>}
-                    {room.state === 'playing' && <button className="admin-control-button" type="button" onClick={() => roomAction(room, room.adminPaused ? 'resume' : 'pause')} disabled={working}>{room.adminPaused ? 'Resume' : 'Pause'}</button>}
-                    {room.state === 'playing' && <button className="admin-control-button is-danger" type="button" onClick={() => roomAction(room, 'force_end')} disabled={working}>End match</button>}
-                    <button className="admin-control-button is-danger" type="button" onClick={() => roomAction(room, 'close')} disabled={working}>Close room</button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+          <RoomPodMatrix
+            rooms={ensureArray<AdminRoom>(snapshot.rooms)}
+            working={working}
+            onInspect={(room) => {
+              void gameSocket.spectateAdminRoom(room.roomId)
+                .then(() => setNotice(`Inspecting private game state for ${room.roomId}.`))
+                .catch((spectateError: unknown) => setError(spectateError instanceof Error ? spectateError.message : 'Spectator connection failed.'))
+            }}
+            onAction={roomAction}
+            onCopy={(roomId) => { void copyRoomId(roomId) }}
+          />
         </section>
 
         <section className="admin-control-grid admin-godmode-grid">
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading"><h2 className="admin-section-title">Traffic simulator</h2><span className="admin-muted">30-second virtual load</span></div>
+            <p className="admin-muted">Virtual sessions exercise telemetry without joining the live matchmaking queue or affecting player accounts.</p>
+            <div className="admin-button-row">
+              <button className="admin-control-button" type="button" onClick={() => void runTrafficSimulation(10)} disabled={working}>Simulate 10 Players</button>
+              <button className="admin-control-button" type="button" onClick={() => void runTrafficSimulation(50)} disabled={working}>Simulate 50 Players</button>
+            </div>
+          </article>
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading"><h2 className="admin-section-title">System backup &amp; data export</h2></div>
+            <p className="admin-muted">Download current rooms, queue, audit history, server stats, and live telemetry as a JSON backup.</p>
+            <button className="admin-control-button" type="button" onClick={() => void exportSystemData()} disabled={working}>Export system backup</button>
+          </article>
           <article className="admin-rooms-section">
             <div className="admin-section-heading">
               <h2 className="admin-section-title">Geographic telemetry</h2>
@@ -682,6 +796,23 @@ export default function AdminDashboard() {
                 return <div className="admin-ghost-hand" key={player.uid}><span>{player.name} · {hand.length} cards</span><strong>{hand.map((card) => card.label || `${card.value} ${card.suit || card.shape || ''}`).join(' · ') || 'Empty hand'}</strong></div>
               })}
             </div>
+            <div className="admin-deck-inspector">
+              <div className="admin-section-heading">
+                <h3 className="admin-section-title">Unplayed market order</h3>
+                <button className="admin-control-button" type="button" onClick={() => {
+                  const room = snapshot.rooms.find((candidate) => candidate.roomId === ghostSnapshot.roomId)
+                  if (room) roomAction(room, 'reshuffle_market')
+                }} disabled={working || ghostSnapshot.status !== 'playing'}>Reshuffle market</button>
+              </div>
+              <div className="admin-market-carousel admin-panel-scroll" aria-label={`${ghostSnapshot.market.length} cards remaining in market`}>
+                {ensureArray<NetworkCard>(ghostSnapshot.market).map((card, index) => (
+                  <span className="admin-market-card" key={`${card.id}-${index}`} title={`${card.label || card.value} ${card.suit || card.shape || ''}`}>
+                    <strong>{card.label || card.value}</strong><small>{card.suit || card.shape || 'WHOT'}</small>
+                  </span>
+                ))}
+                {!ghostSnapshot.market.length && <span className="admin-muted">Market is empty.</span>}
+              </div>
+            </div>
           </section>
         )}
 
@@ -705,6 +836,34 @@ export default function AdminDashboard() {
               }, 'Announcement removed.')} disabled={working}>Remove</button>
             </article>)}
             {!notices.length && <p className="admin-muted">No active notices.</p>}
+          </div>
+        </section>
+
+        <section className="admin-rooms-section admin-packet-panel" aria-label="Live packet stream">
+          <div className="admin-section-heading">
+            <div><h2 className="admin-section-title">Real-time packet stream</h2><span className="admin-muted">Authenticated admin feed · {filteredPackets.length} events</span></div>
+            <div className="admin-packet-controls">
+              <input
+                aria-label="Filter packet stream by room"
+                placeholder="Filter by room"
+                value={packetRoomFilter}
+                onChange={(event) => setPacketRoomFilter(event.target.value)}
+              />
+              <button className="admin-control-button" type="button" onClick={() => setPacketPaused((paused) => !paused)}>{packetPaused ? 'Resume log' : 'Pause log'}</button>
+              <button className="admin-control-button" type="button" onClick={() => setPackets([])}>Clear log</button>
+            </div>
+          </div>
+          <div className="admin-packet-terminal admin-panel-scroll" ref={packetListRef} aria-live="off">
+            {filteredPackets.map((packet) => {
+              const time = new Date(packet.timestamp).toLocaleTimeString()
+              const card = packet.card ? ` [${packet.card.label || packet.card.value} ${packet.card.suit || ''}]` : ''
+              const actor = packet.actorName ? ` (${packet.actorName})` : ''
+              const latency = packet.latencyMs === null ? '' : ` ${packet.latencyMs}ms`
+              return <p key={packet.id}>
+                <time>[{time}]</time> <strong>{packet.actionType}</strong> - Room {packet.roomId}{actor}{card}{latency}
+              </p>
+            })}
+            {!filteredPackets.length && <p className="admin-packet-empty">{packetPaused ? 'Packet log paused.' : 'Waiting for gameplay packets…'}</p>}
           </div>
         </section>
 

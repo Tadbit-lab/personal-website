@@ -74,12 +74,12 @@ function stateFromSnapshot(
     return {
       id: roomPlayer.uid,
       name: roomPlayer.name,
-      isHuman: true,
+      isHuman: !roomPlayer.isBot,
       hand: roomPlayer.uid === localPlayerUid
         ? localHand
         : Array.from({ length: count }, (_, index) => placeholderCard(`hidden-${roomPlayer.uid}-${index}`, index)),
       calledLastCard: Boolean(roomPlayer.calledLastCard),
-      botTier: 'chill',
+      botTier: roomPlayer.isBot ? 'sharp' : 'chill',
     }
   })
   const discard = snapshot?.discardPile?.map(fromNetworkCard)

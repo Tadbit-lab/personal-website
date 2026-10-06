@@ -24,6 +24,7 @@ export interface RoomPlayer {
   calledLastCard?: boolean
   photoURL?: string | null
   isAdmin?: boolean
+  isBot?: boolean
 }
 
 export interface NetworkCard {
@@ -86,12 +87,14 @@ export interface CardPlayData {
   requestedShape?: string | null
   nextTurnIndex?: number
   senderUid?: string
+  clientSentAt?: number
 }
 
 export interface DrawCardData {
   roomId: string
   playerId?: string
   count: number
+  clientSentAt?: number
 }
 
 export interface WhotCallData {
@@ -155,6 +158,19 @@ export interface AdminGhostSnapshot extends GameStatePayload {
   market: NetworkCard[]
 }
 
+export interface AdminPacket {
+  id: string
+  timestamp: string
+  actionType: string
+  roomId: string
+  actorUid: string | null
+  actorName: string
+  latencyMs: number | null
+  card?: { label?: string; value?: number; suit?: string }
+  count?: number
+  requestedShape?: string
+}
+
 class GameSocket {
   private socket: Socket | null = null
   private readonly latestGameStates = new Map<string, GameStatePayload>()
@@ -194,6 +210,9 @@ class GameSocket {
       })
       this.socket.on('admin_ghost_error', (payload: { error?: string }) => {
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('whot:admin-ghost-error', { detail: payload }))
+      })
+      this.socket.on('admin_direct_warning', (payload: { message: string; sentAt?: string }) => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('whot:admin-direct-warning', { detail: payload }))
       })
       this.socket.on('server_shutdown', (payload: unknown) => {
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('whot:server-shutdown', { detail: payload }))
@@ -335,23 +354,23 @@ class GameSocket {
   }
 
   playCard(data: CardPlayData): void {
-    this.socket?.emit('play_card', data)
+    this.socket?.emit('play_card', { ...data, clientSentAt: Date.now() })
   }
 
   drawCard(data: DrawCardData): void {
-    this.socket?.emit('draw_card', data)
+    this.socket?.emit('draw_card', { ...data, clientSentAt: Date.now() })
   }
 
   passTurn(data: { roomId: string }): void {
-    this.socket?.emit('pass_turn', data)
+    this.socket?.emit('pass_turn', { ...data, clientSentAt: Date.now() })
   }
 
   callLastCard(data: { roomId: string }): void {
-    this.socket?.emit('call_last_card', data)
+    this.socket?.emit('call_last_card', { ...data, clientSentAt: Date.now() })
   }
 
   callWhot(data: WhotCallData): void {
-    this.socket?.emit('call_whot', data)
+    this.socket?.emit('call_whot', { ...data, clientSentAt: Date.now() })
   }
 
   gameOver(data: GameOverData): void {
@@ -468,6 +487,88 @@ class GameSocket {
         else resolve()
       })
     })
+  }
+
+  async authenticateAdminSocket(): Promise<void> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken(true)
+    const socket = this.connect()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Admin socket authentication timed out.')), 7000)
+      socket.emit('admin_authenticate', { idToken }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve()
+      })
+    })
+  }
+
+  async measureAdminLatency(): Promise<number> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken()
+    const socket = this.connect()
+    const startedAt = performance.now()
+    return new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Admin ping timed out.')), 7000)
+      socket.emit('admin_ping', { idToken }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve(Math.round(performance.now() - startedAt))
+      })
+    })
+  }
+
+  async simulateAdminTraffic(players: 10 | 50): Promise<{ expiresAt: string }> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken(true)
+    const socket = this.connect()
+    return new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Traffic simulation request timed out.')), 7000)
+      socket.emit('admin_simulate_traffic', { idToken, players }, (response: { error?: string; expiresAt?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve({ expiresAt: response.expiresAt || '' })
+      })
+    })
+  }
+
+  async sendAdminWarning(targetUid: string, message: string): Promise<void> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken(true)
+    const socket = this.connect()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Direct warning request timed out.')), 7000)
+      socket.emit('admin_send_direct_warning', { idToken, targetUid, message }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve()
+      })
+    })
+  }
+
+  async registerPlayerPresence(): Promise<void> {
+    const user = auth.currentUser
+    if (!user) return
+    const idToken = await user.getIdToken()
+    const socket = this.connect()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Player presence registration timed out.')), 7000)
+      socket.emit('register_player_presence', { idToken }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve()
+      })
+    })
+  }
+
+  onAdminPacket(cb: (packet: AdminPacket) => void): () => void {
+    const socket = this.connect()
+    socket.on('admin_packet_stream', cb)
+    return () => socket.off('admin_packet_stream', cb)
   }
 
   // ── Listeners ───────────────────────────────────────────────
