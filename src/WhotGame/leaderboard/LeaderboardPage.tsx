@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { collection, getDocs } from 'firebase/firestore'
+import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore'
 import { db } from '../../firebase'
 import { useAuth } from '../../auth/AuthContext'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
@@ -58,27 +58,13 @@ function avatarColor(avatarId: string): string {
 
 function performanceTitle(
   player: RankedPlayer,
-  defaultRank: number,
-  rankedPlayers: RankedPlayer[],
+  rank: number,
 ): PlayerTitle | undefined {
-  if (defaultRank === 1) return { label: 'CHAIRMAN', tone: 'gold' }
-  if (defaultRank === 2) return { label: 'SENIOR MAN', tone: 'silver' }
-  if (defaultRank === 3) return { label: 'TABLE KINGPIN', tone: 'bronze' }
-
-  const highestStreak = Math.max(0, ...rankedPlayers.map((entry) => entry.winStreak))
-  if (player.winStreak >= 5 || (highestStreak > 0 && player.winStreak === highestStreak)) {
-    return { label: 'ON FIRE', tone: 'amber' }
-  }
-
-  const mostPlayed = rankedPlayers.reduce((leader, entry) =>
-    entry.matchesPlayed > leader.matchesPlayed ? entry : leader, rankedPlayers[0])
-  if (mostPlayed?.uid === player.uid) return { label: 'TABLE REGULAR', tone: 'teal' }
-
-  const eligibleForRate = rankedPlayers.filter((entry) => entry.matchesPlayed >= 10)
-  const sharpShooter = [...eligibleForRate].sort((a, b) =>
-    getWinRate(b) - getWinRate(a) || compareDefault(a, b),
-  )[0]
-  if (sharpShooter?.uid === player.uid) return { label: 'SHARP SHOOTER', tone: 'cyan' }
+  if (rank === 1) return { label: 'CHAIRMAN', tone: 'gold' }
+  if (rank === 2) return { label: 'SENIOR MAN', tone: 'silver' }
+  if (rank === 3) return { label: 'TABLE KINGPIN', tone: 'bronze' }
+  if (player.winStreak >= 3) return { label: 'ON FIRE', tone: 'amber' }
+  if (player.matchesPlayed >= 15) return { label: 'TABLE REGULAR', tone: 'teal' }
   return undefined
 }
 
@@ -118,7 +104,7 @@ function PlayerRow({
 
   if (mobile) {
     return (
-      <article className={`leaderboard-mobile-card${rank <= 3 ? ' is-top-three' : ''}${isViewer ? ' is-self' : ''}`}>
+      <article className={`leaderboard-mobile-card${rank <= 3 ? ' is-top-three' : ''}${isViewer ? ' is-self' : ''}${title?.label === 'ON FIRE' ? ' is-on-fire' : ''}`}>
         <span className="leaderboard-mobile-rank">{String(rank).padStart(2, '0')}</span>
         {identity}
         <span className="leaderboard-mobile-stats">
@@ -133,7 +119,7 @@ function PlayerRow({
   }
 
   return (
-    <tr className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}`}>
+    <tr className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${title?.label === 'ON FIRE' ? ' is-on-fire' : ''}`}>
       <td className="rank-cell">{String(rank).padStart(2, '0')}</td>
       <td>{identity}</td>
       <td className="number-cell">{player.wins}</td>
@@ -154,7 +140,7 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     let active = true
-    void getDocs(collection(db, 'users'))
+    void getDocs(query(collection(db, 'users'), orderBy('wins', 'desc'), limit(100)))
       .then((snapshot) => {
         if (!active) return
         const entries = snapshot.docs.map((playerDoc) => {
@@ -189,7 +175,7 @@ export default function LeaderboardPage() {
     return () => { active = false }
   }, [])
 
-  const defaultRanked = [...players].filter((player) => player.matchesPlayed > 0).sort(compareDefault)
+  const defaultRanked = [...players].sort(compareDefault)
   const viewer = currentUser ? players.find((player) => player.uid === currentUser.uid) : undefined
   const viewerRank = viewer ? defaultRanked.findIndex((player) => player.uid === viewer.uid) + 1 : 0
   const visiblePlayers = sortForTab(
@@ -273,34 +259,28 @@ export default function LeaderboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visiblePlayers.map((player, index) => {
-                    const defaultRank = defaultRanked.findIndex((entry) => entry.uid === player.uid) + 1
-                    return (
-                      <PlayerRow
-                        key={player.uid}
-                        player={player}
-                        rank={index + 1}
-                        title={performanceTitle(player, defaultRank, defaultRanked)}
-                        isViewer={player.uid === currentUser?.uid}
-                      />
-                    )
-                  })}
-                </tbody>
-              </table>
-              <div className="leaderboard-mobile-list">
-                {visiblePlayers.map((player, index) => {
-                  const defaultRank = defaultRanked.findIndex((entry) => entry.uid === player.uid) + 1
-                  return (
+                  {visiblePlayers.map((player, index) => (
                     <PlayerRow
                       key={player.uid}
                       player={player}
                       rank={index + 1}
-                      title={performanceTitle(player, defaultRank, defaultRanked)}
+                      title={performanceTitle(player, index + 1)}
                       isViewer={player.uid === currentUser?.uid}
-                      mobile
                     />
-                  )
-                })}
+                  ))}
+                </tbody>
+              </table>
+              <div className="leaderboard-mobile-list">
+                {visiblePlayers.map((player, index) => (
+                  <PlayerRow
+                  key={player.uid}
+                  player={player}
+                  rank={index + 1}
+                  title={performanceTitle(player, index + 1)}
+                  isViewer={player.uid === currentUser?.uid}
+                  mobile
+                  />
+                ))}
               </div>
             </>
           )}

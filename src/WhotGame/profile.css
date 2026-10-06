@@ -152,3 +152,33 @@
   .leaderboard-mobile-card { grid-template-columns: 30px minmax(0,1fr); }
   .leaderboard-mobile-stats { grid-column: 2; gap: 8px 12px; }
 }
+
+.whot-leaderboard-page {
+  display: block;
+  padding: 88px 20px 40px;
+  color: #ffffff;
+  background: radial-gradient(circle at 50% 20%, rgba(15, 23, 42, 0.78) 0%, rgba(10, 15, 29, 0.95) 75%, rgba(5, 8, 16, 0.98) 100%), url('/images/whot-bg.jpg') center/cover no-repeat fixed;
+}
+.whot-leaderboard-panel {
+  margin: 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.whot-leaderboard-header h1,
+.whot-leaderboard-header p,
+.whot-leaderboard-table td,
+.leaderboard-mobile-stats,
+.whot-leaderboard-message { color: #ffffff; }
+.whot-leaderboard-header h1 { color: #ffffff; }
+.whot-leaderboard-table th { color: #d2d8e2; }
+.whot-leaderboard-table tr.is-top-three .rank-cell,
+.leaderboard-mobile-card.is-top-three .leaderboard-mobile-rank { color: #D4AF37; }
+.whot-leaderboard-table tr.is-on-fire td { box-shadow: inset 0 1px rgba(245,158,11,.13), inset 0 -1px rgba(245,158,11,.13); }
+.whot-leaderboard-table tr.is-on-fire td:first-child { box-shadow: inset 3px 0 #d99a38, inset 0 1px rgba(245,158,11,.13), inset 0 -1px rgba(245,158,11,.13); }
+.leaderboard-mobile-card.is-on-fire { border-color: rgba(245,158,11,.27); box-shadow: 0 0 16px rgba(245,158,11,.045); }
+
+@media (max-width: 640px) {
+  .whot-leaderboard-page { padding: 68px 12px 24px; background-attachment: scroll; }
+}
