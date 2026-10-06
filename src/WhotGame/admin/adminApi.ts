@@ -10,6 +10,7 @@ export interface AdminRoom {
   players: Array<{ uid: string; name: string; isHost: boolean }>
   settings?: Record<string, unknown>
   matchId?: string | null
+  adminPaused?: boolean
 }
 
 export interface AdminMatch {

@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client'
 import { auth } from '../../firebase'
-import { clearAnnouncement, publishAnnouncement } from '../../components/announcement'
+import { clearAnnouncement, publishAnnouncement, publishAnnouncements } from '../../components/announcement'
 
 const SERVER_URL = import.meta.env.VITE_GAME_SERVER_URL ?? 'http://localhost:3001'
 
@@ -150,6 +150,11 @@ export interface SecurityLogPayload {
   details: string
 }
 
+export interface AdminGhostSnapshot extends GameStatePayload {
+  handsByUid: Record<string, NetworkCard[]>
+  market: NetworkCard[]
+}
+
 class GameSocket {
   private socket: Socket | null = null
   private readonly latestGameStates = new Map<string, GameStatePayload>()
@@ -168,6 +173,9 @@ class GameSocket {
       this.socket.on('admin_broadcast', handleAnnouncement)
       this.socket.on('server_announcement', handleAnnouncement)
       this.socket.on('admin_announcement', handleAnnouncement)
+      this.socket.on('server_announcements', (payload: unknown) => {
+        if (Array.isArray(payload)) publishAnnouncements(payload)
+      })
       this.socket.on('feature_flags_updated', (flags: { maintenanceMode?: boolean }) => {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('whot:feature-flags', { detail: flags }))
@@ -180,6 +188,12 @@ class GameSocket {
       })
       this.socket.on('announcement_cleared', (payload: { id?: string }) => {
         if (typeof window !== 'undefined') clearAnnouncement(payload?.id)
+      })
+      this.socket.on('admin_ghost_snapshot', (snapshot: AdminGhostSnapshot | null) => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('whot:admin-ghost-snapshot', { detail: snapshot }))
+      })
+      this.socket.on('admin_ghost_error', (payload: { error?: string }) => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('whot:admin-ghost-error', { detail: payload }))
       })
       this.socket.on('server_shutdown', (payload: unknown) => {
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('whot:server-shutdown', { detail: payload }))
@@ -419,6 +433,36 @@ class GameSocket {
     await new Promise<void>((resolve, reject) => {
       const timeout = window.setTimeout(() => reject(new Error('Timeout waiting for moderation confirmation.')), 7000)
       socket.emit(banned ? 'admin_ban_user' : 'admin_unban_user', { idToken, targetUid: uid, reason }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve()
+      })
+    })
+  }
+
+  async spectateAdminRoom(roomId: string): Promise<void> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken(true)
+    const socket = this.connect()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Timeout waiting for the private room snapshot.')), 7000)
+      socket.emit('admin_spectate_room', { idToken, roomId }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve()
+      })
+    })
+  }
+
+  async stopAdminSpectating(roomId?: string): Promise<void> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken(true)
+    const socket = this.connect()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Timeout stopping the private room feed.')), 7000)
+      socket.emit('admin_stop_spectating', { idToken, roomId }, (response: { error?: string }) => {
         window.clearTimeout(timeout)
         if (response?.error) reject(new Error(response.error))
         else resolve()

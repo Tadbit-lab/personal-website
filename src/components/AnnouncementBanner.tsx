@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import {
   ANNOUNCEMENT_EVENT,
   dismissAnnouncement,
-  getUndismissedAnnouncement,
-  getLatestAnnouncement,
+  getUndismissedAnnouncements,
+  getAnnouncements,
   normalizeAnnouncement,
   publishAnnouncement,
+  publishAnnouncements,
   setMaintenanceNotice,
   type Announcement,
 } from './announcement'
@@ -14,23 +15,40 @@ import './announcement.css'
 
 const SERVER_URL = (import.meta.env.VITE_GAME_SERVER_URL || 'http://localhost:3001').replace(/\/$/, '')
 
-function nextAnnouncement(event: Event, setAnnouncement: Dispatch<SetStateAction<Announcement | null>>) {
+function nextAnnouncement(event: Event, setAnnouncements: Dispatch<SetStateAction<Announcement[]>>) {
   const detail = (event as CustomEvent<unknown>).detail
+  if (detail && typeof detail === 'object' && 'dismissId' in detail) {
+    const dismissId = (detail as { dismissId?: string }).dismissId
+    setAnnouncements((current) => current.filter((item) => item.id !== dismissId))
+    return
+  }
   if (detail && typeof detail === 'object' && 'clearId' in detail) {
     const clearId = (detail as { clearId?: string }).clearId
-    setAnnouncement((current) => !clearId || current?.id === clearId ? null : current)
+    setAnnouncements((current) => !clearId ? [] : current.filter((item) => item.id !== clearId))
+    return
+  }
+  if (detail && typeof detail === 'object' && 'clearAll' in detail) {
+    setAnnouncements([])
+    return
+  }
+  if (Array.isArray(detail)) {
+    setAnnouncements(getUndismissedAnnouncements())
+    return
+  }
+  if (detail && typeof detail === 'object' && 'announcements' in detail) {
+    setAnnouncements(getUndismissedAnnouncements())
     return
   }
   const announcement = normalizeAnnouncement(detail)
-  if (announcement) setAnnouncement(announcement)
+  if (announcement) setAnnouncements((current) => [...current.filter((item) => item.id !== announcement.id), announcement].slice(-20))
 }
 
 export default function AnnouncementBanner() {
-  const [announcement, setAnnouncement] = useState<Announcement | null>(() => getUndismissedAnnouncement())
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() => getUndismissedAnnouncements())
   const navigate = useNavigate()
 
   useEffect(() => {
-    const handleAnnouncement = (event: Event) => nextAnnouncement(event, setAnnouncement)
+    const handleAnnouncement = (event: Event) => nextAnnouncement(event, setAnnouncements)
     const handleFeatureFlags = (event: Event) => {
       const flags = (event as CustomEvent<{ maintenanceMode?: boolean }>).detail
       if (typeof flags?.maintenanceMode === 'boolean') setMaintenanceNotice(flags.maintenanceMode)
@@ -62,18 +80,17 @@ export default function AnnouncementBanner() {
       try {
         const response = await fetch(`${SERVER_URL}/api/announcement`)
         if (!response.ok) return
-        const status = await response.json() as { announcement?: unknown; maintenanceMode?: boolean }
+        const status = await response.json() as { announcement?: unknown; announcements?: unknown; maintenanceMode?: boolean }
         if (typeof status.maintenanceMode === 'boolean') {
           window.dispatchEvent(new CustomEvent('whot:feature-flags', {
             detail: { maintenanceMode: status.maintenanceMode },
           }))
         }
-        const incoming = normalizeAnnouncement(status.announcement)
-        const current = getLatestAnnouncement()
-        if (incoming && (incoming.id !== current?.id || incoming.message !== current.message
-          || incoming.priority !== current.priority || incoming.sticky !== current.sticky)) {
-          publishAnnouncement(incoming)
-        }
+        const incoming = Array.isArray(status.announcements)
+          ? status.announcements
+          : status.announcement ? [status.announcement] : []
+        publishAnnouncements(incoming)
+        setAnnouncements(getUndismissedAnnouncements())
         if (typeof status.maintenanceMode === 'boolean') setMaintenanceNotice(status.maintenanceMode)
       } catch {
         // Socket-delivered announcements and session storage remain available when the server is offline.
@@ -91,32 +108,33 @@ export default function AnnouncementBanner() {
   }, [navigate])
 
   useEffect(() => {
-    if (!announcement || announcement.sticky || announcement.priority === 'urgent') return
-    const timeout = window.setTimeout(() => setAnnouncement(null), 8000)
-    return () => window.clearTimeout(timeout)
-  }, [announcement])
-
-  useEffect(() => {
-    if (!announcement?.expiresAt) return
-    const timeout = window.setTimeout(() => setAnnouncement(null), Math.max(0, Date.parse(announcement.expiresAt) - Date.now()))
-    return () => window.clearTimeout(timeout)
-  }, [announcement])
-
-  useEffect(() => {
-    if (!announcement) return
+    if (!announcements.length) return
+    const timeoutIds = announcements.map((announcement) => {
+      if (announcement.expiresAt) {
+        return window.setTimeout(() => setAnnouncements((current) => current.filter((item) => item.id !== announcement.id)), Math.max(0, Date.parse(announcement.expiresAt) - Date.now()))
+      }
+      if (!announcement.sticky && announcement.priority !== 'urgent') {
+        return window.setTimeout(() => setAnnouncements((current) => current.filter((item) => item.id !== announcement.id)), 8000)
+      }
+      return 0
+    }).filter(Boolean)
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        dismissAnnouncement(announcement.id)
-        setAnnouncement(null)
+      if (event.key === 'Escape' && announcements[0]) {
+        dismissAnnouncement(announcements[0].id)
+        setAnnouncements((current) => current.slice(1))
       }
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [announcement])
+    return () => {
+      timeoutIds.forEach(window.clearTimeout)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [announcements])
 
-  if (!announcement) return null
-  return (
-    <aside
+  if (!announcements.length) return null
+  return <div className="whot-announcement-stack">
+    {announcements.map((announcement) => <aside
+      key={announcement.id}
       className={`whot-announcement whot-announcement--${announcement.priority}`}
       role={announcement.priority === 'urgent' ? 'alert' : 'status'}
       aria-live={announcement.priority === 'urgent' ? 'assertive' : 'polite'}
@@ -127,34 +145,28 @@ export default function AnnouncementBanner() {
       <p>{announcement.message}</p>
       <button type="button" onClick={() => {
         dismissAnnouncement(announcement.id)
-        setAnnouncement(null)
-      }} aria-label="Dismiss announcement">
+        setAnnouncements((current) => current.filter((item) => item.id !== announcement.id))
+      }} aria-label={`Dismiss announcement: ${announcement.message}`}>
         Dismiss
       </button>
-    </aside>
-  )
+    </aside>)}
+  </div>
 }
 
 export function AnnouncementTicker() {
-  const [announcement, setAnnouncement] = useState<Announcement | null>(() => getLatestAnnouncement())
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() => getAnnouncements())
 
   useEffect(() => {
-    const handleAnnouncement = (event: Event) => nextAnnouncement(event, setAnnouncement)
+    const handleAnnouncement = (event: Event) => nextAnnouncement(event, setAnnouncements)
     window.addEventListener(ANNOUNCEMENT_EVENT, handleAnnouncement)
     return () => window.removeEventListener(ANNOUNCEMENT_EVENT, handleAnnouncement)
   }, [])
 
-  useEffect(() => {
-    if (!announcement?.expiresAt) return
-    const timeout = window.setTimeout(() => setAnnouncement(null), Math.max(0, Date.parse(announcement.expiresAt) - Date.now()))
-    return () => window.clearTimeout(timeout)
-  }, [announcement])
-
-  if (!announcement) return null
-  return (
-    <aside className={`whot-announcement-ticker whot-announcement-ticker--${announcement.priority}`} role="status">
+  if (!announcements.length) return null
+  return <div className="whot-announcement-ticker-stack">
+    {announcements.map((announcement) => <aside key={announcement.id} className={`whot-announcement-ticker whot-announcement-ticker--${announcement.priority}`} role="status">
       <strong>{announcement.id === 'maintenance' ? 'Maintenance' : 'System Notice'}:</strong>
       <span>{announcement.message}</span>
-    </aside>
-  )
+    </aside>)}
+  </div>
 }

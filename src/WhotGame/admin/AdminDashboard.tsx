@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { AdminMark } from '../PlayerIdentityBadge'
 import { publishAnnouncement } from '../../components/announcement'
-import { gameSocket } from '../multiplayer/GameSocket'
+import { gameSocket, type AdminGhostSnapshot } from '../multiplayer/GameSocket'
 import { adminRequest, AdminRequestError, type AdminMatch, type AdminPlayer, type AdminRoom } from './adminApi'
 import './admin.css'
 
@@ -63,6 +63,28 @@ interface AdminSnapshot {
   matchmakingPaused: boolean
 }
 
+interface GeographySnapshot {
+  connectionsByCountry: Array<{ country: string; count: number }>
+  activePoints: Array<{ city: string; count: number }>
+  unknownCount: number
+  recentConnections: Array<{ socketId: string; uid?: string | null; name?: string | null; region: string }>
+}
+
+interface HappyHour {
+  enabled: boolean
+  multiplier: number
+  startsAt: string | null
+  endsAt: string | null
+  label: string
+}
+
+interface Notice {
+  id: string
+  message: string
+  priority: string
+  expiresAt: string | null
+}
+
 function ensureArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? value as T[] : []
 }
@@ -118,10 +140,18 @@ export default function AdminDashboard() {
   const [announcementPriority, setAnnouncementPriority] = useState<'info' | 'warning' | 'urgent'>('info')
   const [announcementSticky, setAnnouncementSticky] = useState(false)
   const [playerQuery, setPlayerQuery] = useState('')
+  const [geography, setGeography] = useState<GeographySnapshot>({ connectionsByCountry: [], activePoints: [], unknownCount: 0, recentConnections: [] })
+  const [happyHour, setHappyHour] = useState<HappyHour>({ enabled: false, multiplier: 2, startsAt: null, endsAt: null, label: 'Happy Hour' })
+  const [notices, setNotices] = useState<Notice[]>([])
+  const [ghostSnapshot, setGhostSnapshot] = useState<AdminGhostSnapshot | null>(null)
+  const [command, setCommand] = useState('')
+  const [commandOutput, setCommandOutput] = useState('Type help to view admin commands.')
+  const [happyMultiplierInput, setHappyMultiplierInput] = useState('2')
+  const [happyDurationInput, setHappyDurationInput] = useState('60')
 
   const refresh = useCallback(async () => {
     try {
-      const [metrics, roomData, matchData, playerData, auditData, flagData, securityData, bannedData] = await Promise.all([
+      const [metrics, roomData, matchData, playerData, auditData, flagData, securityData, bannedData, geoData, happyHourData, noticeData] = await Promise.all([
         adminRequest<AdminData>('/api/admin/metrics'),
         adminRequest<{ rooms?: unknown; queue?: unknown }>('/api/admin/rooms'),
         adminRequest<{ matches?: unknown }>('/api/admin/matches?limit=50'),
@@ -130,6 +160,9 @@ export default function AdminDashboard() {
         adminRequest<{ flags: Flags; matchmakingPaused: boolean }>('/api/admin/flags'),
         adminRequest<{ securityLogs?: unknown; alerts24h?: number; activeBans?: number }>('/api/admin/security'),
         adminRequest<{ players?: unknown }>('/api/admin/players?banned=true'),
+        adminRequest<GeographySnapshot>('/api/admin/geography'),
+        adminRequest<{ happyHour?: HappyHour }>('/api/admin/happy-hour'),
+        adminRequest<{ announcements?: Notice[] }>('/api/admin/announcements'),
       ])
       const rooms = ensureArray<AdminRoom>(roomData.rooms).map((room) => ({
         ...room,
@@ -152,6 +185,14 @@ export default function AdminDashboard() {
         flags: { ...defaultFlags, ...flagData.flags },
         matchmakingPaused: flagData.matchmakingPaused,
       })
+      setGeography({
+        connectionsByCountry: ensureArray(geoData.connectionsByCountry),
+        activePoints: ensureArray(geoData.activePoints),
+        unknownCount: Number(geoData.unknownCount) || 0,
+        recentConnections: ensureArray(geoData.recentConnections),
+      })
+      setHappyHour(happyHourData.happyHour || { enabled: false, multiplier: 2, startsAt: null, endsAt: null, label: 'Happy Hour' })
+      setNotices(ensureArray<Notice>(noticeData.announcements))
       setError('')
       setAuthFailed(false)
     } catch (loadError) {
@@ -183,6 +224,17 @@ export default function AdminDashboard() {
       }
     } finally {
       setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleSnapshot = (event: Event) => setGhostSnapshot((event as CustomEvent<AdminGhostSnapshot | null>).detail)
+    const handleError = (event: Event) => setError((event as CustomEvent<{ error?: string }>).detail?.error || 'Private room inspection failed.')
+    window.addEventListener('whot:admin-ghost-snapshot', handleSnapshot)
+    window.addEventListener('whot:admin-ghost-error', handleError)
+    return () => {
+      window.removeEventListener('whot:admin-ghost-snapshot', handleSnapshot)
+      window.removeEventListener('whot:admin-ghost-error', handleError)
     }
   }, [])
 
@@ -303,6 +355,80 @@ export default function AdminDashboard() {
     document.getElementById(`admin-room-${room.roomId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  const updateHappyHour = async (enabled: boolean, multiplier = happyHour.multiplier, durationMinutes = 60) => {
+    const response = await adminRequest<{ happyHour: HappyHour }>('/api/admin/happy-hour', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled, multiplier, durationMinutes, label: 'Happy Hour' }),
+    })
+    setHappyHour(response.happyHour)
+    await refresh()
+  }
+
+  const runCommand = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const input = command.trim()
+    if (!input) return
+    const [root, ...args] = input.split(/\s+/)
+    const say = (message: string) => setCommandOutput(`whot> ${input}\n${message}`)
+    setWorking(true)
+    setError('')
+    try {
+      if (root === 'help') {
+        say('status | rooms | geo | room <id> spectate|pause|resume|skip|close|end|kick <uid>|draw <uid> [count] | broadcast <message> | happyhour on [multiplier] [minutes] | happyhour off | notices | notices clear | notice remove <id>')
+      } else if (root === 'status') {
+        say(`System ${threatDetected ? 'has active threats' : 'secure'} · ${snapshot.metrics.totalConnections} connections · ${snapshot.rooms.length} rooms · ${snapshot.queue.length} queued.`)
+      } else if (root === 'rooms') {
+        say(snapshot.rooms.length ? snapshot.rooms.map((room) => `${room.roomId} · ${room.state} · ${room.playerCount} players`).join('\n') : 'No active rooms.')
+      } else if (root === 'geo') {
+        say(geography.activePoints.length ? geography.activePoints.map((point) => `${point.city}: ${point.count}`).join('\n') : 'No coarse location data is available.')
+      } else if (root === 'room' && args.length >= 2) {
+        const [roomId, action, uid, count] = args
+        if (action === 'spectate') {
+          await gameSocket.spectateAdminRoom(roomId.toUpperCase())
+          say(`Private spectator feed opened for ${roomId.toUpperCase()}.`)
+        } else {
+          const actionMap: Record<string, string> = { skip: 'skip_turn', end: 'force_end', draw: 'force_draw' }
+          const resolvedAction = actionMap[action] || action
+          await adminRequest(`/api/admin/rooms/${encodeURIComponent(roomId.toUpperCase())}/action`, {
+            method: 'POST',
+            body: JSON.stringify({ action: resolvedAction, uid, count: Number(count) || 1 }),
+          })
+          say(`Room action "${action}" completed for ${roomId.toUpperCase()}.`)
+          await refresh()
+        }
+      } else if (root === 'broadcast' && args.length) {
+        const response = await adminRequest<{ announcement: Notice }>('/api/admin/broadcast', {
+          method: 'POST',
+          body: JSON.stringify({ message: args.join(' '), priority: 'info', sticky: false }),
+        })
+        setNotices((current) => [...current.filter((item) => item.id !== response.announcement.id), response.announcement])
+        say('Announcement broadcast to connected players.')
+      } else if (root === 'happyhour' && (args[0] === 'on' || args[0] === 'off')) {
+        await updateHappyHour(args[0] === 'on', Number(args[1]) || happyHour.multiplier, Number(args[2]) || 60)
+        say(args[0] === 'on' ? 'Happy Hour enabled.' : 'Happy Hour disabled.')
+      } else if (root === 'notices' && args[0] === 'clear') {
+        const response = await adminRequest<{ removed: number }>('/api/admin/announcements', { method: 'DELETE' })
+        setNotices([])
+        say(`Removed ${response.removed} active announcement(s).`)
+      } else if (root === 'notices' && !args.length) {
+        say(notices.length ? notices.map((item) => `${item.id} · ${item.priority} · ${item.message}`).join('\n') : 'No active announcements.')
+      } else if (root === 'notice' && args[0] === 'remove' && args[1]) {
+        await adminRequest(`/api/admin/announcements/${encodeURIComponent(args[1])}`, { method: 'DELETE' })
+        setNotices((current) => current.filter((item) => item.id !== args[1]))
+        say(`Removed announcement ${args[1]}.`)
+      } else {
+        say('Unknown command. Type help to see available operations.')
+      }
+    } catch (commandError) {
+      const message = commandError instanceof Error ? commandError.message : 'Command failed.'
+      setError(message)
+      say(`Error: ${message}`)
+    } finally {
+      setCommand('')
+      setWorking(false)
+    }
+  }
+
   const handleManualRefresh = () => {
     setLoading(true)
     if (authFailed) setAuthFailed(false)
@@ -380,6 +506,16 @@ export default function AdminDashboard() {
             <span className="admin-stat-label">Active bans</span>
             <strong className="admin-stat-value">{snapshot.activeBans}</strong>
           </article>
+        </section>
+
+        <section className="admin-rooms-section admin-cli" aria-label="Admin command line">
+          <div className="admin-section-heading"><h2 className="admin-section-title">whot&gt; operations terminal</h2><span className="admin-muted">Admin-authenticated · audited</span></div>
+          <pre className="admin-cli-output" aria-live="polite">{commandOutput}</pre>
+          <form className="admin-cli-form" onSubmit={(event) => void runCommand(event)}>
+            <label htmlFor="admin-command">whot&gt;</label>
+            <input id="admin-command" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="help" autoComplete="off" />
+            <button className="admin-control-button" type="submit" disabled={working || !command.trim()}>Run</button>
+          </form>
         </section>
 
         <section className="admin-control-grid">
@@ -475,6 +611,11 @@ export default function AdminDashboard() {
                     ))}
                   </ul>
                   <div className="admin-button-row">
+                    <button className="admin-control-button" type="button" onClick={() => {
+                      void gameSocket.spectateAdminRoom(room.roomId).then(() => setNotice(`Inspecting private game state for ${room.roomId}.`)).catch((spectateError: unknown) => setError(spectateError instanceof Error ? spectateError.message : 'Spectator connection failed.'))
+                    }} disabled={working}>Ghost spectate</button>
+                    {room.state === 'playing' && <button className="admin-control-button" type="button" onClick={() => roomAction(room, 'skip_turn')} disabled={working}>Skip turn</button>}
+                    {room.state === 'playing' && <button className="admin-control-button" type="button" onClick={() => roomAction(room, room.adminPaused ? 'resume' : 'pause')} disabled={working}>{room.adminPaused ? 'Resume' : 'Pause'}</button>}
                     {room.state === 'playing' && <button className="admin-control-button is-danger" type="button" onClick={() => roomAction(room, 'force_end')} disabled={working}>End match</button>}
                     <button className="admin-control-button is-danger" type="button" onClick={() => roomAction(room, 'close')} disabled={working}>Close room</button>
                   </div>
@@ -482,6 +623,89 @@ export default function AdminDashboard() {
               ))}
             </div>
           )}
+        </section>
+
+        <section className="admin-control-grid admin-godmode-grid">
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading">
+              <h2 className="admin-section-title">Geographic telemetry</h2>
+              <span className="admin-muted">{snapshot.metrics.totalConnections} live connections</span>
+            </div>
+            <p className="admin-muted">Coarse location uses deployment proxy headers when <code>TRUST_PROXY_GEO_HEADERS=true</code>. No IP addresses are displayed or sent to external geolocation services.</p>
+            <div className="admin-geo-list admin-panel-scroll">
+              {geography.connectionsByCountry.map((entry) => (
+                <div className="admin-geo-row" key={entry.country}>
+                  <span>{entry.country}</span><strong>{entry.count}</strong>
+                </div>
+              ))}
+              {geography.activePoints.map((entry) => (
+                <div className="admin-geo-row admin-geo-city" key={entry.city}>
+                  <span>{entry.city}</span><strong>{entry.count}</strong>
+                </div>
+              ))}
+              {!geography.activePoints.length && <p className="admin-muted">Location is unknown until the hosting proxy provides coarse headers ({geography.unknownCount} unknown).</p>}
+            </div>
+          </article>
+
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading">
+              <h2 className="admin-section-title">Happy Hour</h2>
+              <span className={`admin-state ${happyHour.enabled ? '' : 'is-paused'}`}>{happyHour.enabled ? 'Active' : 'Inactive'}</span>
+            </div>
+            <p className="admin-muted">Bonus ranking points are stored separately from wins, win rate, and leaderboard match counts.</p>
+            {happyHour.enabled && happyHour.endsAt && <p className="admin-happy-countdown">Ends {new Date(happyHour.endsAt).toLocaleString()} · {happyHour.multiplier}× points</p>}
+            <div className="admin-happy-controls">
+              <label>Points multiplier<input type="number" min="1" max="10" value={happyMultiplierInput} onChange={(event) => setHappyMultiplierInput(event.target.value)} /></label>
+              <label>Duration · minutes<input type="number" min="1" max="1440" value={happyDurationInput} onChange={(event) => setHappyDurationInput(event.target.value)} /></label>
+            </div>
+            <div className="admin-button-row">
+              <button className="admin-control-button" type="button" onClick={() => void perform(() => updateHappyHour(true, Number(happyMultiplierInput), Number(happyDurationInput)), 'Happy Hour started.')} disabled={working}>Start Happy Hour</button>
+              <button className="admin-control-button is-danger" type="button" onClick={() => void perform(() => updateHappyHour(false), 'Happy Hour stopped.')} disabled={working || !happyHour.enabled}>Stop</button>
+            </div>
+          </article>
+        </section>
+
+        {ghostSnapshot && (
+          <section className="admin-rooms-section admin-ghost-panel" aria-label="Private ghost spectator">
+            <div className="admin-section-heading">
+              <h2 className="admin-section-title">Private room inspection · {ghostSnapshot.roomId}</h2>
+              <button className="admin-control-button" type="button" onClick={() => {
+                void gameSocket.stopAdminSpectating(ghostSnapshot.roomId).catch((stopError: unknown) => setError(stopError instanceof Error ? stopError.message : 'Could not stop spectating.'))
+              }}>Stop spectating</button>
+            </div>
+            <div className="admin-ghost-board">
+              <div><span>Discard top</span><strong>{ghostSnapshot.discardTop?.label || ghostSnapshot.discardTop?.value || '—'} · {ghostSnapshot.discardTop?.suit || 'unknown'}</strong></div>
+              <div><span>Active shape</span><strong>{ghostSnapshot.activeSuit || 'None'}</strong></div>
+              <div><span>Market</span><strong>{ghostSnapshot.market.length} cards</strong></div>
+              {ghostSnapshot.players.map((player) => {
+                const hand = ghostSnapshot.handsByUid[player.uid] || []
+                return <div className="admin-ghost-hand" key={player.uid}><span>{player.name} · {hand.length} cards</span><strong>{hand.map((card) => card.label || `${card.value} ${card.suit || card.shape || ''}`).join(' · ') || 'Empty hand'}</strong></div>
+              })}
+            </div>
+          </section>
+        )}
+
+        <section className="admin-rooms-section">
+          <div className="admin-section-heading">
+            <h2 className="admin-section-title">Active announcements</h2>
+            <div className="admin-button-row">
+              <span className="admin-muted">{notices.length} active</span>
+              <button className="admin-control-button is-danger" type="button" onClick={() => void perform(async () => {
+                await adminRequest('/api/admin/announcements', { method: 'DELETE' })
+                setNotices([])
+              }, 'All announcements removed.')} disabled={working || !notices.length}>Clear all</button>
+            </div>
+          </div>
+          <div className="admin-notice-list admin-panel-scroll">
+            {notices.map((item) => <article className="admin-notice-row" key={item.id}>
+              <div><strong>{item.message}</strong><small>{item.id} · {item.priority}{item.expiresAt ? ` · expires ${new Date(item.expiresAt).toLocaleString()}` : ''}</small></div>
+              <button className="admin-control-button is-danger" type="button" onClick={() => void perform(async () => {
+                await adminRequest(`/api/admin/announcements/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+                setNotices((current) => current.filter((notice) => notice.id !== item.id))
+              }, 'Announcement removed.')} disabled={working}>Remove</button>
+            </article>)}
+            {!notices.length && <p className="admin-muted">No active notices.</p>}
+          </div>
         </section>
 
         <section className="admin-rooms-section" aria-label="Live threat feed">

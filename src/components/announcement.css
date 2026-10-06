@@ -1,8 +1,16 @@
-.whot-announcement {
+.whot-announcement-stack {
   position: sticky;
   z-index: 1200;
   top: max(10px, env(safe-area-inset-top));
+  display: grid;
+  gap: 8px;
   width: min(680px, calc(100vw - 24px));
+  margin: 0 auto 12px;
+}
+
+.whot-announcement {
+  position: relative;
+  width: 100%;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -15,7 +23,7 @@
   background: #171d1c;
   color: #e8efeb;
   box-shadow: 7px 7px 15px rgba(5, 8, 8, .75), -5px -5px 12px rgba(42, 53, 49, .42);
-  margin: 0 auto 12px;
+  margin: 0;
   animation: whot-announcement-enter .22s ease-out both;
 }
 
@@ -78,6 +86,12 @@
   line-height: 1.45;
 }
 
+.whot-announcement-ticker-stack {
+  display: grid;
+  gap: 6px;
+}
+.whot-announcement-ticker-stack .whot-announcement-ticker { margin-bottom: 0; }
+
 .whot-announcement-ticker strong {
   flex: 0 0 auto;
   color: #8cdbba;
@@ -97,12 +111,11 @@
 
 @media (max-width: 560px) {
   .whot-announcement {
-    top: max(6px, env(safe-area-inset-top));
-    margin-bottom: 10px;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 8px;
     padding: 9px 10px;
   }
+  .whot-announcement-stack { top: max(6px, env(safe-area-inset-top)); margin-bottom: 10px; }
   .whot-announcement__label { grid-column: 1; }
   .whot-announcement p { grid-column: 1; font-size: 11px; }
   .whot-announcement button { grid-column: 2; grid-row: 1 / span 2; }
