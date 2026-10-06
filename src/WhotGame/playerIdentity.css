@@ -59,9 +59,25 @@
 
 .player-admin-mark {
   width: 12px;
-  height: 14px;
+  height: 12px;
   flex: 0 0 auto;
   color: var(--admin-gold);
+}
+
+.whot-badge-mark {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
+.player-badge-tooltip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
 }
 
 .player-admin-badge {
@@ -125,6 +141,8 @@
 .player-identity--compact .player-identity-name { max-width: 180px; font: 600 12px/1.2 'DM Mono', monospace; }
 .player-identity--compact .player-identity-name-row { gap: 5px; }
 .player-identity--compact .player-admin-mark { width: 10px; height: 12px; }
+.player-identity--compact .whot-badge-mark { width: 13px; height: 13px; }
+.player-identity--compact .player-badge-tooltip { width: 14px; height: 14px; }
 .player-identity--compact .player-admin-badge { min-height: 16px; padding: 1px 5px; font-size: 8px; }
 
 .menu-user-identity-wrap { display: inline-flex; min-width: 0; }

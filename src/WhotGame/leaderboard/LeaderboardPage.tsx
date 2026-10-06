@@ -4,6 +4,7 @@ import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore'
 import { db } from '../../firebase'
 import { useAuth } from '../../auth/AuthContext'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import { isBadgeUnlocked, isPickableBadgeId, type BadgeId } from '../badges/badgeCatalog'
 import '../profile.css'
 
 interface RankedPlayer {
@@ -16,6 +17,7 @@ interface RankedPlayer {
   matchesPlayed: number
   winStreak: number
   isAdmin: boolean
+  badgeId: BadgeId | null
 }
 
 type LeaderboardTab = 'wins' | 'winRate' | 'streak' | 'matches'
@@ -53,7 +55,7 @@ function avatarColor(avatarId: string): string {
   const match = avatarId.match(/(\d+)$/)
   const index = match ? Number(match[1]) - 1 : 0
   const hue = (index * 31 + 152) % 360
-  return `linear-gradient(145deg, hsl(${hue} 43% 42%), hsl(${hue} 48% 23%))`
+  return `hsl(${hue} 34% 34%)`
 }
 
 function performanceTitle(
@@ -83,12 +85,14 @@ function PlayerRow({
   title,
   isViewer,
   mobile = false,
+  systemBadgeId,
 }: {
   player: RankedPlayer
   rank: number
   title?: PlayerTitle
   isViewer: boolean
   mobile?: boolean
+  systemBadgeId?: BadgeId
 }) {
   const identity = (
     <PlayerIdentityBadge
@@ -98,13 +102,15 @@ function PlayerRow({
       suffix={isViewer ? 'YOU' : undefined}
       title={title?.label}
       titleTone={title?.tone}
+      badgeId={player.badgeId}
+      systemBadgeId={systemBadgeId}
       avatarStyle={{ background: avatarColor(player.avatarId) }}
     />
   )
 
   if (mobile) {
     return (
-      <article className={`leaderboard-mobile-card${rank <= 3 ? ' is-top-three' : ''}${isViewer ? ' is-self' : ''}${title?.label === 'ON FIRE' ? ' is-on-fire' : ''}`}>
+      <article className={`leaderboard-mobile-card${rank <= 3 ? ' is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}>
         <span className="leaderboard-mobile-rank">{String(rank).padStart(2, '0')}</span>
         {identity}
         <span className="leaderboard-mobile-stats">
@@ -119,7 +125,7 @@ function PlayerRow({
   }
 
   return (
-    <tr className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${title?.label === 'ON FIRE' ? ' is-on-fire' : ''}`}>
+    <tr className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}>
       <td className="rank-cell">{String(rank).padStart(2, '0')}</td>
       <td>{identity}</td>
       <td className="number-cell">{player.wins}</td>
@@ -150,7 +156,9 @@ export default function LeaderboardPage() {
           const matchesPlayed = typeof data.matchesPlayed === 'number'
             ? data.matchesPlayed
             : wins + losses
+          const winStreak = typeof data.winStreak === 'number' ? data.winStreak : 0
           const email = typeof data.email === 'string' ? data.email : ''
+          const selectedBadge = isPickableBadgeId(data.badgeId) ? data.badgeId : null
           return {
             uid: playerDoc.id,
             email,
@@ -159,8 +167,11 @@ export default function LeaderboardPage() {
             wins,
             losses,
             matchesPlayed,
-            winStreak: typeof data.winStreak === 'number' ? data.winStreak : 0,
+            winStreak,
             isAdmin: data.isAdmin === true || data.admin === true || isAdminEmail(email),
+            badgeId: selectedBadge && isBadgeUnlocked(selectedBadge, { winStreak, matchesPlayed })
+              ? selectedBadge
+              : null,
           }
         })
         setPlayers(entries)
@@ -265,6 +276,7 @@ export default function LeaderboardPage() {
                       player={player}
                       rank={index + 1}
                       title={performanceTitle(player, index + 1)}
+                      systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
                       isViewer={player.uid === currentUser?.uid}
                     />
                   ))}
@@ -277,6 +289,7 @@ export default function LeaderboardPage() {
                   player={player}
                   rank={index + 1}
                   title={performanceTitle(player, index + 1)}
+                  systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
                   isViewer={player.uid === currentUser?.uid}
                   mobile
                   />

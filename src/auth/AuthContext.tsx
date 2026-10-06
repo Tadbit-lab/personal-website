@@ -18,6 +18,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase'
+import { isBadgeUnlocked, isPickableBadgeId, PICKABLE_BADGE_IDS, type BadgeId } from '../WhotGame/badges/badgeCatalog'
 
 interface AuthContextValue {
   currentUser: User | null
@@ -28,7 +29,7 @@ interface AuthContextValue {
   loginWithGoogle: () => Promise<User>
   logout: () => Promise<void>
   updateGamertag: (name: string) => Promise<void>
-  updateUserProfile: (profile: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL'>>) => Promise<void>
+  updateUserProfile: (profile: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL' | 'badgeId'>>) => Promise<void>
   isAdmin: boolean
 }
 
@@ -43,6 +44,7 @@ export interface UserProfile {
   winStreak: number
   bestWinStreak: number
   matchesPlayed: number
+  badgeId: BadgeId | null
   createdAt?: unknown
   updatedAt?: unknown
 }
@@ -64,21 +66,41 @@ async function ensureUserProfile(user: User): Promise<UserProfile> {
     winStreak: 0,
     bestWinStreak: 0,
     matchesPlayed: 0,
+    badgeId: null,
   }
 
   if (!snapshot.exists()) {
-    await setDoc(userRef, { ...defaults, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    await setDoc(userRef, {
+      uid: defaults.uid,
+      email: defaults.email,
+      displayName: defaults.displayName,
+      avatarId: defaults.avatarId,
+      photoURL: defaults.photoURL,
+      badgeId: defaults.badgeId,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
     return defaults
   }
 
   const missingFields: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(defaults)) {
+  const profileDefaults = ['displayName', 'avatarId', 'photoURL', 'badgeId'] as const
+  for (const key of profileDefaults) {
+    const value = defaults[key]
     if (existing[key] === undefined || existing[key] === null) missingFields[key] = value
   }
   if (Object.keys(missingFields).length > 0) {
     await setDoc(userRef, { ...missingFields, updatedAt: serverTimestamp() }, { merge: true })
   }
-  return { ...defaults, ...existing, ...missingFields } as UserProfile
+  const mergedProfile = { ...defaults, ...existing, ...missingFields } as UserProfile
+  const badgeId = isPickableBadgeId(mergedProfile.badgeId)
+    && isBadgeUnlocked(mergedProfile.badgeId, {
+      winStreak: typeof mergedProfile.winStreak === 'number' ? mergedProfile.winStreak : 0,
+      matchesPlayed: typeof mergedProfile.matchesPlayed === 'number' ? mergedProfile.matchesPlayed : 0,
+    })
+    ? mergedProfile.badgeId
+    : null
+  return { ...mergedProfile, badgeId }
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -211,7 +233,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signOut(auth)
   }
 
-  const updateUserProfile = async (updates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL'>>) => {
+  const updateUserProfile = async (updates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL' | 'badgeId'>>) => {
     const user = auth.currentUser
     if (!user) return
     const cleanName = updates.displayName?.trim()
@@ -219,13 +241,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Gamertag must be between 3 and 16 characters.')
     }
 
-    const safeUpdates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL'>> = {}
+    const safeUpdates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL' | 'badgeId'>> = {}
     if (cleanName) safeUpdates.displayName = cleanName
     if (updates.avatarId !== undefined) {
       if (!/^avatar_(0[1-9]|1[0-2])$/.test(updates.avatarId)) throw new Error('Choose a valid avatar.')
       safeUpdates.avatarId = updates.avatarId
     }
     if (updates.photoURL !== undefined) safeUpdates.photoURL = updates.photoURL
+    if (updates.badgeId !== undefined) {
+      if (updates.badgeId !== null) {
+        if (!PICKABLE_BADGE_IDS.includes(updates.badgeId)) {
+          throw new Error('Choose a badge that can be equipped.')
+        }
+        if (!isBadgeUnlocked(updates.badgeId, {
+          winStreak: profile?.winStreak ?? 0,
+          matchesPlayed: profile?.matchesPlayed ?? 0,
+        })) {
+          throw new Error('You have not unlocked that badge yet.')
+        }
+      }
+      safeUpdates.badgeId = updates.badgeId
+    }
 
     const previousName = user.displayName?.trim() ?? ''
     const previousTag = previousName.toLowerCase()

@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../auth/AuthContext'
+import type { User } from 'firebase/auth'
+import { useAuth, type UserProfile } from '../auth/AuthContext'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
+import BadgeMark from './badges/BadgeMark'
+import { BADGES, isBadgeUnlocked, type BadgeId } from './badges/badgeCatalog'
 import './profile.css'
 
 const avatarIds = Array.from({ length: 12 }, (_, index) => `avatar_${String(index + 1).padStart(2, '0')}`)
@@ -14,18 +17,46 @@ function avatarColor(avatarId: string): string {
 
 export default function ProfilePage() {
   const { currentUser, profile, isAdmin, updateUserProfile, logout } = useAuth()
+  if (!profile) {
+    return (
+      <main className="whot-profile-page">
+        <section className="whot-profile-panel" role="status">Loading profile…</section>
+      </main>
+    )
+  }
+
+  return (
+    <ProfileForm
+      key={profile.uid}
+      currentUser={currentUser}
+      profile={profile}
+      isAdmin={isAdmin}
+      updateUserProfile={updateUserProfile}
+      logout={logout}
+    />
+  )
+}
+
+function ProfileForm({
+  currentUser,
+  profile,
+  isAdmin,
+  updateUserProfile,
+  logout,
+}: {
+  currentUser: User | null
+  profile: UserProfile
+  isAdmin: boolean
+  updateUserProfile: (updates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL' | 'badgeId'>>) => Promise<void>
+  logout: () => Promise<void>
+}) {
   const navigate = useNavigate()
-  const [displayName, setDisplayName] = useState('')
-  const [avatarId, setAvatarId] = useState('avatar_01')
+  const [displayName, setDisplayName] = useState(profile.displayName)
+  const [avatarId, setAvatarId] = useState(profile.avatarId)
+  const [badgeId, setBadgeId] = useState<BadgeId | null>(profile.badgeId ?? null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    if (!profile) return
-    setDisplayName(profile.displayName)
-    setAvatarId(profile.avatarId)
-  }, [profile])
 
   const handleSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -42,6 +73,7 @@ export default function ProfilePage() {
         displayName: cleanName,
         avatarId,
         photoURL: `/images/avatars/${avatarId}.png`,
+        badgeId,
       })
       setMessage('Profile saved.')
     } catch (saveError: unknown) {
@@ -57,6 +89,17 @@ export default function ProfilePage() {
   }
 
   const name = displayName || profile?.displayName || 'Player'
+  const badgeLockReason = (candidate: BadgeId): string | null => {
+    const badge = BADGES.find((entry) => entry.id === candidate)
+    if (!badge) return 'Unavailable'
+    if (badge.rarity === 'admin-only') return 'Admin only'
+    if (badge.rarity === 'system') return badge.id === 'chairman' ? 'Reach Rank 1' : 'Reach Rank 3'
+    if (!isBadgeUnlocked(candidate, {
+      winStreak: profile?.winStreak ?? 0,
+      matchesPlayed: profile?.matchesPlayed ?? 0,
+    })) return badge.lockedReason ?? 'Locked'
+    return null
+  }
 
   return (
     <main className="whot-profile-page">
@@ -69,6 +112,7 @@ export default function ProfilePage() {
             isAdmin={isAdmin}
             className="whot-profile-identity"
             avatarStyle={{ background: avatarColor(avatarId) }}
+            badgeId={badgeId}
           />
           <h1>Player Profile</h1>
           <p>Set the name and look other players see at the table.</p>
@@ -109,6 +153,42 @@ export default function ProfilePage() {
                   <small>{id.slice(-2)}</small>
                 </button>
               ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="whot-badge-fieldset">
+            <legend className="whot-profile-label">Table Badge</legend>
+            <p className="whot-badge-intro">Choose one mark to carry beside your name.</p>
+            <div className="whot-badge-grid">
+              <button
+                type="button"
+                className={`whot-badge-option whot-badge-none${badgeId === null ? ' is-selected' : ''}`}
+                onClick={() => setBadgeId(null)}
+                aria-pressed={badgeId === null}
+              >
+                <span className="whot-badge-option-icon" aria-hidden="true">None</span>
+                <strong>No badge</strong>
+                <small>Keep it clean</small>
+              </button>
+              {BADGES.map((badge) => {
+                const lockReason = badgeLockReason(badge.id)
+                const locked = Boolean(lockReason)
+                return (
+                  <button
+                    key={badge.id}
+                    type="button"
+                    className={`whot-badge-option${badgeId === badge.id ? ' is-selected' : ''}${locked ? ' is-locked' : ''}`}
+                    onClick={() => setBadgeId(badge.id)}
+                    disabled={locked}
+                    aria-pressed={badgeId === badge.id}
+                    title={locked ? lockReason ?? badge.description : badge.description}
+                  >
+                    <span className="whot-badge-option-icon"><BadgeMark badgeId={badge.id} /></span>
+                    <strong>{badge.label}</strong>
+                    <small>{locked ? lockReason : badge.description}</small>
+                  </button>
+                )
+              })}
             </div>
           </fieldset>
 

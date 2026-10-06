@@ -1,4 +1,7 @@
 import type { CSSProperties } from 'react'
+import type { BadgeId } from './badges/badgeCatalog'
+import { getBadge } from './badges/badgeCatalog'
+import BadgeMark from './badges/BadgeMark'
 import './playerIdentity.css'
 
 interface PlayerIdentityBadgeProps {
@@ -11,15 +14,12 @@ interface PlayerIdentityBadgeProps {
   suffix?: string
   title?: string
   titleTone?: 'gold' | 'silver' | 'bronze' | 'amber' | 'teal' | 'cyan'
+  badgeId?: BadgeId | null
+  systemBadgeId?: BadgeId | null
 }
 
 export function AdminMark() {
-  return (
-    <svg className="player-admin-mark" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
-      <path d="M1.5 4 4.7 7 7 2l2.3 5 3.2-3-.9 7H2.4l-.9-7Z" fill="currentColor" />
-      <path d="M3 13h8" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  )
+  return <BadgeMark badgeId="crown_admin" className="player-admin-mark" />
 }
 
 export default function PlayerIdentityBadge({
@@ -32,7 +32,12 @@ export default function PlayerIdentityBadge({
   suffix,
   title,
   titleTone = 'teal',
+  badgeId,
+  systemBadgeId,
 }: PlayerIdentityBadgeProps) {
+  const systemBadge = systemBadgeId ? getBadge(systemBadgeId) : undefined
+  const selectedBadge = badgeId ? getBadge(badgeId) : undefined
+
   return (
     <div className={`player-identity ${isAdmin ? 'is-admin' : ''} ${className}`.trim()}>
       <span className="player-identity-avatar" style={avatarStyle} aria-hidden="true">
@@ -45,6 +50,16 @@ export default function PlayerIdentityBadge({
           {suffix && <span className="player-identity-suffix">{suffix}</span>}
           {isAdmin && <span className="player-admin-badge">ADMIN</span>}
           {title && <span className={`player-title-badge is-${titleTone}`}>{title}</span>}
+          {systemBadge && (
+            <span className="player-badge-tooltip" title={systemBadge.description} aria-label={systemBadge.label}>
+              <BadgeMark badgeId={systemBadge.id} />
+            </span>
+          )}
+          {selectedBadge && (
+            <span className="player-badge-tooltip" title={selectedBadge.description} aria-label={`${selectedBadge.label} badge`}>
+              <BadgeMark badgeId={selectedBadge.id} />
+            </span>
+          )}
         </span>
         {status && (
           <span className="player-identity-status">
