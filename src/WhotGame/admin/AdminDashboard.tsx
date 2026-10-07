@@ -128,6 +128,50 @@ function formatDate(value: AdminMatch['createdAt'] | AuditEntry['timestamp'] | S
 }
 
 export default function AdminDashboard() {
+// Admin CLI Help Guide
+  // @ts-ignore
+  const FULL_ADMIN_CLI_HELP = `WHOT ADMIN OPERATIONS TERMINAL
+Authenticated · audited
+
+DISCOVER
+  status                         Server health, sockets, rooms, memory
+  rooms                          Active rooms + player uids/names
+  geo                            Connections by country/city
+
+ROOM CONTROL
+  room <id> spectate             Inspect seats, turn, live state
+  room <id> pause | resume       Freeze / unfreeze room
+  room <id> skip                 Skip current actor
+  room <id> close | end          Soft close / hard end match
+  room <id> kick <uid>           Remove player/bot seat
+  room <id> draw <uid> [count]   Force draw (default 1, e.g. 5 = nuke-style)
+
+CHAOS MODE
+  room <id> nuke                 All seats draw 5 (if enabled server-side)
+  room <id> reverse              Reverse turn direction
+  room <id> force_star           Force active shape to star
+  room <id> smite <uid>          Skip + punish target seat
+  room <id> shape <suit>         Force shape: circle|square|triangle|star|cross
+
+COMMS / EVENTS
+  broadcast <message>            Global announcement
+  happyhour on [x] [mins]        Enable multiplier event
+  happyhour off                  Disable happy hour
+  notices                        List notices
+  notice remove <id>             Remove one notice
+  notices clear                  Clear all notices
+
+FLOW
+  1) rooms
+  2) room <id> spectate
+  3) pause → intervene → resume
+  4) broadcast only when needed
+
+TIP
+  Click room IDs in packet stream to auto-fill.
+  Prefer targeted draw/kick before end.
+`;
+
   const { isAdmin, loading: authLoading } = useAuth()
   const [snapshot, setSnapshot] = useState(initialSnapshot)
   const [loading, setLoading] = useState(true)
@@ -144,7 +188,7 @@ export default function AdminDashboard() {
   const [notices, setNotices] = useState<Notice[]>([])
   const [ghostSnapshot, setGhostSnapshot] = useState<AdminGhostSnapshot | null>(null)
   const [command, setCommand] = useState('')
-  const [commandOutput, setCommandOutput] = useState('Type help to view admin commands.')
+  const [commandOutput, setCommandOutput] = useState('Type help for full operator guide (discover, room control, chaos, events).')
   const [happyMultiplierInput, setHappyMultiplierInput] = useState('2')
   const [happyDurationInput, setHappyDurationInput] = useState('60')
   const [packetPaused, setPacketPaused] = useState(false)
