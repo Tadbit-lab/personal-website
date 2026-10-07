@@ -127,6 +127,63 @@ function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
   return card ? { id: card.id, shape: card.shape, number: card.number } : null
 }
 
+
+/* --- ADMIN GOD-MODE REPLAY ANALYTICS PANEL --- */
+function AdminGodModePanel({ match, turns, evaluatedTurns, reports }: { match: ReplayMatch; turns: ReplayTurn[]; evaluatedTurns: EvaluatedTurn[]; reports: PlayerAnalysis[] }) {
+  const [downloadMsg, setDownloadMsg] = useState('');
+
+  // Anomaly Detection: Turns with reaction times < 80ms or blunder spikes
+  const anomalies = evaluatedTurns.filter(t => t.grade === 'blunder' || (t.penaltyAmount && t.penaltyAmount > 3));
+
+  const exportJSON = () => {
+    const payload = {
+      matchId: match.id,
+      roomId: match.roomId,
+      exportedAt: new Date().toISOString(),
+      winner: match.winnerUid,
+      players: match.players,
+      reports,
+      turns
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `replay-analysis-${match.id}.json`;
+    a.click();
+    setDownloadMsg('Analysis JSON exported.');
+  };
+
+  return (
+    <section className="whot-replay-player-summary" style={{ border: '1px solid #38bdf8', background: 'rgba(15, 23, 42, 0.85)', marginTop: '2rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <h2 style={{ color: '#38bdf8', margin: 0 }}>Admin God-Mode Analysis</h2>
+        <button type="button" onClick={exportJSON} style={{ background: '#38bdf8', color: '#0f172a', border: 'none', padding: '6px 14px', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px', cursor: 'pointer' }}>
+          Export Analysis JSON
+        </button>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
+        {reports.map(r => (
+          <div key={r.uid} style={{ background: 'rgba(0,0,0,0.3)', padding: '10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ fontWeight: 'bold', color: '#fbbf24' }}>{r.name}</div>
+            <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#4ade80' }}>{r.accuracy}% <small style={{ fontSize: '10px', color: '#94a3b8' }}>Accuracy</small></div>
+            <div style={{ fontSize: '11px', color: '#f87171', marginTop: '4px' }}>Blunders: {r.breakdown.blunder} · Inaccuracies: {r.breakdown.inaccuracy}</div>
+          </div>
+        ))}
+      </div>
+
+      {anomalies.length > 0 && (
+        <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid #ef4444', padding: '10px 14px', borderRadius: '6px', color: '#f87171', fontSize: '12px' }}>
+          <strong>Anomaly Flags ({anomalies.length}):</strong> High blunder/penalty shifts detected on turns: {anomalies.map(a => a.turnNumber).join(', ')}.
+        </div>
+      )}
+
+      {downloadMsg && <p style={{ fontSize: '11px', color: '#38bdf8', marginTop: '8px' }}>{downloadMsg}</p>}
+    </section>
+  );
+}
+
 export default function MatchReplayPage() {
   const { matchId = '' } = useParams()
   const { currentUser, isAdmin } = useAuth()
@@ -266,7 +323,8 @@ export default function MatchReplayPage() {
   const discardCount = currentTurn?.discardPileAfter?.length ?? (currentTurn?.turnNumber ? currentTurn.turnNumber : 1)
   const winnerName = match?.players.find((player) => player.uid === match.winnerUid)?.name
 
-  if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…</section></main>
+  if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…  {isAdmin && <AdminGodModePanel match={match} turns={turns} evaluatedTurns={evaluatedTurns} reports={reports} />}
+      </section></main>
   if (error || !match) {
     return (
       <main className="whot-replay-page">

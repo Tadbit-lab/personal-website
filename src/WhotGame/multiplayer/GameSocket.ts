@@ -209,6 +209,29 @@ class GameSocket {
         if (typeof window !== 'undefined') publishAnnouncement(payload)
       }
       this.socket.on('admin_broadcast', handleAnnouncement)
+
+      // --- REAL ADMIN VOICE BROADCAST PLAYBACK LISTENER ---
+      const handleVoiceBroadcast = (payload: any) => {
+        if (!payload || !payload.audioUrl) return;
+        try {
+          const audio = new Audio(payload.audioUrl);
+          audio.volume = 1.0;
+          audio.play().catch(err => console.warn('Autoplay prevented voice announcement:', err));
+        } catch (e) {
+          console.warn('Voice playback error:', e);
+        }
+        if (typeof window !== 'undefined') {
+          publishAnnouncement({
+            id: payload.id || `voice-${Date.now()}`,
+            priority: payload.priority || 'urgent',
+            message: '🎙️ Admin Voice Announcement',
+            sticky: true
+          });
+        }
+      };
+
+      this.socket.on('admin_voice_broadcast', handleVoiceBroadcast);
+
       this.socket.on('server_announcement', handleAnnouncement)
       this.socket.on('admin_announcement', handleAnnouncement)
       this.socket.on('server_announcements', (payload: unknown) => {
