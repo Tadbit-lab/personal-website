@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { adminRequest } from './adminApi';
 
 export default function AdminVoiceRecorder() {

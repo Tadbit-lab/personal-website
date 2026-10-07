@@ -1,3 +1,4 @@
+import AdminVoiceRecorder from './AdminVoiceRecorder';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -1012,6 +1013,7 @@ OPERATOR FLOW
 
           <article className="admin-rooms-section">
             <div className="admin-section-heading"><h2 className="admin-section-title">Broadcast</h2></div>
+            <AdminVoiceRecorder />
             <form className="admin-broadcast-form" onSubmit={sendAnnouncement}>
               <label htmlFor="admin-announcement">Announcement for connected players</label>
               <textarea id="admin-announcement" maxLength={500} value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Share a short service update…" />
