@@ -129,7 +129,8 @@ function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
 
 
 /* --- ADMIN GOD-MODE REPLAY ANALYTICS PANEL --- */
-function AdminGodModePanel({ match, turns, evaluatedTurns, reports }: { match: ReplayMatch; turns: ReplayTurn[]; evaluatedTurns: EvaluatedTurn[]; reports: PlayerAnalysis[] }) {
+function AdminGodModePanel({ match, turns, evaluatedTurns, reports }: { match: ReplayMatch | null; turns: ReplayTurn[]; evaluatedTurns: EvaluatedTurn[]; reports: PlayerAnalysis[] }) {
+  if (!match) return null;
   const [downloadMsg, setDownloadMsg] = useState('');
 
   // Anomaly Detection: Turns with reaction times < 80ms or blunder spikes
@@ -324,7 +325,9 @@ export default function MatchReplayPage() {
   const winnerName = match?.players.find((player) => player.uid === match.winnerUid)?.name
 
   if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…  {isAdmin && <AdminGodModePanel match={match} turns={turns} evaluatedTurns={evaluatedTurns} reports={reports} />}
-      </section></main>
+        {isAdmin && match && <AdminGodModePanel match={match} turns={turns} evaluatedTurns={evaluatedTurns} reports={reports} />}
+      </section>
+    </main>
   if (error || !match) {
     return (
       <main className="whot-replay-page">
