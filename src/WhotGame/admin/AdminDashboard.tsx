@@ -1,431 +1,999 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useAuth } from '../../auth/AuthContext';
-import './admin.css';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext'
+import { AdminMark } from '../PlayerIdentityBadge'
+import { publishAnnouncement } from '../../components/announcement'
+import { gameSocket, type AdminGhostSnapshot, type AdminPacket, type NetworkCard } from '../multiplayer/GameSocket'
+import { adminRequest, AdminRequestError, type AdminMatch, type AdminPlayer, type AdminRoom } from './adminApi'
+import CommandPalette from './CommandPalette'
+import LiveTelemetryChart from './LiveTelemetryChart'
+import RoomPodMatrix from './RoomPodMatrix'
+import './admin.css'
 
-interface PacketLog {
-  id: string;
-  time: string;
-  event: string;
-  room: string;
-  actor: string;
-  details?: string;
+interface AdminData {
+  activeRooms: number
+  queueSize: number
+  totalConnections: number
+  uptimeSeconds: number
+  gamesLast24h: number
+  gamesStarted: number
+  gamesCompleted: number
+  actionErrors: number
+  forfeitRate: number
+  memory?: { heapUsed: number; heapTotal: number }
 }
 
-interface PlayerRecord {
-  uid: string;
-  displayName: string;
-  email?: string;
-  photoURL?: string;
-  wins: number;
-  losses: number;
-  banned?: boolean;
+interface AuditEntry {
+  id: string
+  actorEmail: string
+  action: string
+  target: string
+  timestamp?: { seconds?: number }
 }
 
-interface MatchRecord {
-  id: string;
-  winner: string;
-  playedAt: string;
-  turns?: number;
+interface Flags {
+  maintenanceMode: boolean
+  voiceEnabled: boolean
+  rankedEnabled: boolean
+  maxPlayers: number
+  minStartingCards: number
+  maxStartingCards: number
+  autoFillQueueWithBots: boolean
 }
 
-interface SecurityAlert {
-  id: string;
-  time: string;
-  severity: 'high' | 'medium' | 'low';
-  message: string;
-  actor: string;
+interface SecurityEvent {
+  id: string
+  timestamp: string
+  type: string
+  uid: string | null
+  name: string | null
+  roomId: string | null
+  severity: 'INFO' | 'WARNING' | 'CRITICAL'
+  details: string
+}
+
+interface AdminSnapshot {
+  metrics: AdminData
+  rooms: AdminRoom[]
+  queue: Array<{ uid: string; name: string; joinedAt: string }>
+  matches: AdminMatch[]
+  players: AdminPlayer[]
+  audit: AuditEntry[]
+  securityLogs: SecurityEvent[]
+  bannedUsers: AdminPlayer[]
+  alerts24h: number
+  activeBans: number
+  flags: Flags
+  matchmakingPaused: boolean
+}
+
+interface GeographySnapshot {
+  connectionsByCountry: Array<{ country: string; count: number }>
+  activePoints: Array<{ city: string; count: number }>
+  unknownCount: number
+  recentConnections: Array<{ socketId: string; uid?: string | null; name?: string | null; region: string }>
+}
+
+interface HappyHour {
+  enabled: boolean
+  multiplier: number
+  startsAt: string | null
+  endsAt: string | null
+  label: string
+}
+
+interface Notice {
+  id: string
+  message: string
+  priority: string
+  expiresAt: string | null
+}
+
+function ensureArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value as T[] : []
+}
+
+const defaultFlags: Flags = {
+  maintenanceMode: false,
+  voiceEnabled: true,
+  rankedEnabled: true,
+  maxPlayers: 6,
+  minStartingCards: 4,
+  maxStartingCards: 8,
+  autoFillQueueWithBots: false,
+}
+
+const initialSnapshot: AdminSnapshot = {
+  metrics: {
+    activeRooms: 0, queueSize: 0, totalConnections: 0, uptimeSeconds: 0,
+    gamesLast24h: 0, gamesStarted: 0, gamesCompleted: 0, actionErrors: 0, forfeitRate: 0,
+  },
+  rooms: [],
+  queue: [],
+  matches: [],
+  players: [],
+  audit: [],
+  securityLogs: [],
+  bannedUsers: [],
+  alerts24h: 0,
+  activeBans: 0,
+  flags: defaultFlags,
+  matchmakingPaused: false,
+}
+
+function formatDate(value: AdminMatch['createdAt'] | AuditEntry['timestamp'] | SecurityEvent['timestamp']): string {
+  if (typeof value === 'string') return new Date(value).toLocaleString()
+  if (value && typeof value === 'object' && value.seconds) return new Date(value.seconds * 1000).toLocaleString()
+  return '—'
 }
 
 export default function AdminDashboard() {
-  const { currentUser } = useAuth();
-  const isAdmin = currentUser?.email === import.meta.env.VITE_ADMIN_EMAIL;
+  const { isAdmin, loading: authLoading } = useAuth()
+  const [snapshot, setSnapshot] = useState(initialSnapshot)
+  const [loading, setLoading] = useState(true)
+  const [working, setWorking] = useState(false)
+  const [authFailed, setAuthFailed] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [announcement, setAnnouncement] = useState('')
+  const [announcementPriority, setAnnouncementPriority] = useState<'info' | 'warning' | 'urgent'>('info')
+  const [announcementSticky, setAnnouncementSticky] = useState(false)
+  const [playerQuery, setPlayerQuery] = useState('')
+  const [geography, setGeography] = useState<GeographySnapshot>({ connectionsByCountry: [], activePoints: [], unknownCount: 0, recentConnections: [] })
+  const [happyHour, setHappyHour] = useState<HappyHour>({ enabled: false, multiplier: 2, startsAt: null, endsAt: null, label: 'Happy Hour' })
+  const [notices, setNotices] = useState<Notice[]>([])
+  const [ghostSnapshot, setGhostSnapshot] = useState<AdminGhostSnapshot | null>(null)
+  const [command, setCommand] = useState('')
+  const [commandOutput, setCommandOutput] = useState('Type help to view admin commands.')
+  const [happyMultiplierInput, setHappyMultiplierInput] = useState('2')
+  const [happyDurationInput, setHappyDurationInput] = useState('60')
+  const [packetPaused, setPacketPaused] = useState(false)
+  const [packetRoomFilter, setPacketRoomFilter] = useState('')
+  const [packets, setPackets] = useState<AdminPacket[]>([])
+  const packetListRef = useRef<HTMLDivElement>(null)
+  const packetPausedRef = useRef(packetPaused)
 
-  const [activeTab, setActiveTab] = useState<'cli' | 'rooms' | 'players' | 'replays' | 'security' | 'traffic'>('cli');
-  const [commandInput, setCliInput] = useState('');
-  const [history, setHistory] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem('whot-cli-history') || '[]'); } catch { return []; }
-  });
-  const [historyIdx, setHistoryIdx] = useState(-1);
-  const [packets, setPackets] = useState<PacketLog[]>([]);
-  const [paused, setPaused] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState<string>('WHOT-AI-A85FE0');
-  const [degraded, setDegraded] = useState<boolean>(false);
-  const [playerSearch, setPlayerSearch] = useState('');
-
-  // Sample data states with fallback handling
-  const [players, setPlayers] = useState<PlayerRecord[]>([
-    { uid: 'usr_seer_99', displayName: 'Toni_theSeer', wins: 42, losses: 8, banned: false },
-    { uid: 'usr_bot_amaka', displayName: 'Amaka (AI Bot)', wins: 31, losses: 14, banned: false },
-    { uid: 'usr_suspect_1', displayName: 'SpeedRunner_X', wins: 99, losses: 0, banned: true }
-  ]);
-
-  const [matches] = useState<MatchRecord[]>([
-    { id: 'WHOT-AI-A85FE0', winner: 'Toni_theSeer', playedAt: new Date().toISOString(), turns: 42 },
-    { id: 'WHOT-AI-B992C1', winner: 'Amaka', playedAt: new Date(Date.now() - 3600000).toISOString(), turns: 28 }
-  ]);
-
-  const [securityLogs] = useState<SecurityAlert[]>([
-    { id: 'sec_1', time: '19:28:45', severity: 'high', message: 'Reaction time anomaly detected (<75ms for 5 consecutive turns)', actor: 'SpeedRunner_X' },
-    { id: 'sec_2', time: '19:12:10', severity: 'medium', message: 'Firestore Quota Fallback mode engaged automatically', actor: 'SYSTEM' }
-  ]);
-
-  const cliInputRef = useRef<HTMLInputElement>(null);
-
-  // Check backend metric endpoints
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const backendUrl = import.meta.env.VITE_GAME_SERVER_URL || 'https://whot-server-1gaa.onrender.com';
-        const res = await fetch(`${backendUrl}/api/admin/metrics`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.degraded) setDegraded(true);
+  const refresh = useCallback(async () => {
+    try {
+      const [metrics, roomData, matchData, playerData, auditData, flagData, securityData, bannedData, geoData, happyHourData, noticeData] = await Promise.all([
+        adminRequest<AdminData>('/api/admin/metrics'),
+        adminRequest<{ rooms?: unknown; queue?: unknown }>('/api/admin/rooms'),
+        adminRequest<{ matches?: unknown }>('/api/admin/matches?limit=50'),
+        adminRequest<{ players?: unknown }>('/api/admin/players'),
+        adminRequest<{ entries?: unknown }>('/api/admin/audit'),
+        adminRequest<{ flags: Flags; matchmakingPaused: boolean }>('/api/admin/flags'),
+        adminRequest<{ securityLogs?: unknown; alerts24h?: number; activeBans?: number }>('/api/admin/security'),
+        adminRequest<{ players?: unknown }>('/api/admin/players?banned=true'),
+        adminRequest<GeographySnapshot>('/api/admin/geography'),
+        adminRequest<{ happyHour?: HappyHour }>('/api/admin/happy-hour'),
+        adminRequest<{ announcements?: Notice[] }>('/api/admin/announcements'),
+      ])
+      const rooms = ensureArray<AdminRoom>(roomData.rooms).map((room) => ({
+        ...room,
+        players: ensureArray<AdminRoom['players'][number]>(room.players),
+      }))
+      setSnapshot({
+        metrics,
+        rooms,
+        queue: ensureArray<AdminSnapshot['queue'][number]>(roomData.queue),
+        matches: ensureArray<AdminMatch>(matchData.matches).map((match) => ({
+          ...match,
+          players: ensureArray<NonNullable<AdminMatch['players']>[number]>(match.players),
+        })),
+        players: ensureArray<AdminPlayer>(playerData.players),
+        audit: ensureArray<AuditEntry>(auditData.entries),
+        securityLogs: ensureArray<SecurityEvent>(securityData.securityLogs),
+        bannedUsers: ensureArray<AdminPlayer>(bannedData.players),
+        alerts24h: Number(securityData.alerts24h) || 0,
+        activeBans: Number(securityData.activeBans) || 0,
+        flags: { ...defaultFlags, ...flagData.flags },
+        matchmakingPaused: flagData.matchmakingPaused,
+      })
+      setGeography({
+        connectionsByCountry: ensureArray(geoData.connectionsByCountry),
+        activePoints: ensureArray(geoData.activePoints),
+        unknownCount: Number(geoData.unknownCount) || 0,
+        recentConnections: ensureArray(geoData.recentConnections),
+      })
+      setHappyHour(happyHourData.happyHour || { enabled: false, multiplier: 2, startsAt: null, endsAt: null, label: 'Happy Hour' })
+      setNotices(ensureArray<Notice>(noticeData.announcements))
+      setError('')
+      setAuthFailed(false)
+    } catch (loadError) {
+      if (loadError instanceof AdminRequestError && loadError.status === 401) {
+        setAuthFailed(true)
+        try {
+          const fallback = await gameSocket.requestAdminData()
+          setSnapshot((previous) => ({
+            ...previous,
+            metrics: {
+              ...previous.metrics,
+              activeRooms: ensureArray(fallback.activeRooms).length,
+              queueSize: Number(fallback.queueSize) || 0,
+              totalConnections: Number(fallback.totalConnections) || 0,
+              uptimeSeconds: Number(fallback.uptimeSeconds ?? fallback.uptime) || 0,
+              gamesLast24h: Number(fallback.gamesLast24h) || 0,
+              gamesStarted: Number(fallback.gamesStarted) || 0,
+              gamesCompleted: Number(fallback.gamesCompleted) || 0,
+              actionErrors: Number(fallback.actionErrors) || 0,
+              forfeitRate: Number(fallback.forfeitRate) || 0,
+            },
+          }))
+          setError('Admin REST authentication failed. Live KPIs were recovered through Socket.IO; verify ADMIN_EMAIL and Firebase token configuration to restore all panels.')
+        } catch {
+          setError('Admin authentication failed. Sign in with the configured admin email, then refresh.')
         }
-      } catch {
-        setDegraded(true);
+      } else {
+        setError(loadError instanceof Error ? loadError.message : 'Could not load admin data.')
       }
-    };
-    fetchStatus();
-  }, []);
-
-  // CLI Command Execution
-  const handleExecuteCommand = useCallback((cmdToRun?: string) => {
-    const raw = (cmdToRun || commandInput).trim();
-    if (!raw) return;
-
-    const nextHist = [raw, ...history.filter(h => h !== raw)].slice(0, 50);
-    setHistory(nextHist);
-    localStorage.setItem('whot-cli-history', JSON.stringify(nextHist));
-    setHistoryIdx(-1);
-    if (!cmdToRun) setCliInput('');
-
-    const newPacket: PacketLog = {
-      id: Math.random().toString(36).substring(7),
-      time: new Date().toLocaleTimeString(),
-      event: raw.startsWith('room') ? 'ROOM_OP' : 'CLI_EXEC',
-      room: selectedRoom || 'GLOBAL',
-      actor: currentUser?.email?.split('@')[0] || 'ADMIN',
-      details: raw
-    };
-    setPackets(prev => [newPacket, ...prev].slice(0, 100));
-  }, [commandInput, history, selectedRoom, currentUser]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (history.length > 0) {
-        const idx = Math.min(historyIdx + 1, history.length - 1);
-        setHistoryIdx(idx);
-        setCliInput(history[idx]);
-      }
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (historyIdx > 0) {
-        const idx = historyIdx - 1;
-        setHistoryIdx(idx);
-        setCliInput(history[idx]);
-      } else if (historyIdx === 0) {
-        setHistoryIdx(-1);
-        setCliInput('');
-      }
-    } else if (e.key === 'Enter') {
-      handleExecuteCommand();
+    } finally {
+      setLoading(false)
     }
-  };
+  }, [])
 
-  const handleRoomClick = (roomId: string) => {
-    setSelectedRoom(roomId);
-    setCliInput(`room ${roomId} `);
-    cliInputRef.current?.focus();
-  };
+  useEffect(() => {
+    const handleSnapshot = (event: Event) => setGhostSnapshot((event as CustomEvent<AdminGhostSnapshot | null>).detail)
+    const handleError = (event: Event) => setError((event as CustomEvent<{ error?: string }>).detail?.error || 'Private room inspection failed.')
+    window.addEventListener('whot:admin-ghost-snapshot', handleSnapshot)
+    window.addEventListener('whot:admin-ghost-error', handleError)
+    return () => {
+      window.removeEventListener('whot:admin-ghost-snapshot', handleSnapshot)
+      window.removeEventListener('whot:admin-ghost-error', handleError)
+    }
+  }, [])
 
-  const toggleBanPlayer = (uid: string) => {
-    setPlayers(prev => prev.map(p => p.uid === uid ? { ...p, banned: !p.banned } : p));
-  };
+  useEffect(() => {
+    packetPausedRef.current = packetPaused
+  }, [packetPaused])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    let active = true
+    const stopListening = gameSocket.onAdminPacket((packet) => {
+      if (active && !packetPausedRef.current) {
+        setPackets((current) => [...current.slice(-249), packet])
+      }
+    })
+    void gameSocket.authenticateAdminSocket().catch((socketError: unknown) => {
+      if (active) setError(socketError instanceof Error ? socketError.message : 'Admin packet stream authentication failed.')
+    })
+    return () => {
+      active = false
+      stopListening()
+    }
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (!packetPaused && packetListRef.current) packetListRef.current.scrollTop = packetListRef.current.scrollHeight
+  }, [packets, packetPaused])
+
+  useEffect(() => {
+    if (!isAdmin || authFailed) return
+    const initialLoad = window.setTimeout(() => void refresh(), 0)
+    const timer = window.setInterval(() => void refresh(), 20_000)
+    return () => {
+      window.clearTimeout(initialLoad)
+      window.clearInterval(timer)
+    }
+  }, [authFailed, isAdmin, refresh])
+
+  const perform = async (operation: () => Promise<unknown>, successMessage: string) => {
+    setWorking(true)
+    setError('')
+    setNotice('')
+    try {
+      await operation()
+      setNotice(successMessage)
+      await refresh()
+      return true
+    } catch (operationError) {
+      setError(operationError instanceof Error ? operationError.message : 'The requested action failed.')
+      return false
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const roomAction = (room: AdminRoom, action: string, uid?: string) => {
+    const actionLabel = action.replaceAll('_', ' ')
+    if (!window.confirm(`Confirm ${actionLabel} for room ${room.roomId}?`)) return
+    void perform(
+      () => adminRequest(`/api/admin/rooms/${encodeURIComponent(room.roomId)}/action`, {
+        method: 'POST',
+        body: JSON.stringify({ action, uid }),
+      }),
+      `Room action complete: ${actionLabel}.`,
+    )
+  }
+
+  const updateFlags = (patch: Partial<Flags>) => {
+    const flags = { ...snapshot.flags, ...patch }
+    void perform(
+      () => adminRequest('/api/admin/flags', { method: 'PATCH', body: JSON.stringify(flags) }),
+      'Feature flags saved.',
+    )
+  }
+
+  const toggleMatchmaking = () => {
+    const paused = !snapshot.matchmakingPaused
+    void perform(
+      () => adminRequest('/api/admin/matchmaking', { method: 'POST', body: JSON.stringify({ paused }) }),
+      paused ? 'Matchmaking paused.' : 'Matchmaking resumed.',
+    )
+  }
+
+  const clearQueue = () => {
+    if (!snapshot.queue.length || !window.confirm(`Remove all ${snapshot.queue.length} queued players?`)) return
+    void perform(() => adminRequest('/api/admin/queue', { method: 'DELETE' }), 'Queue cleared.')
+  }
+
+  const sendAnnouncement = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const message = announcement.trim()
+    if (!message) return
+    void perform(async () => {
+      const response = await adminRequest<{ announcement: unknown }>('/api/admin/broadcast', {
+        method: 'POST',
+        body: JSON.stringify({ message, priority: announcementPriority, sticky: announcementSticky }),
+      })
+      publishAnnouncement(response.announcement)
+    }, 'Announcement sent to connected players.').then((success) => { if (success) setAnnouncement('') })
+  }
+
+  const searchPlayers = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setLoading(true)
+    void adminRequest<{ players: AdminPlayer[] }>(`/api/admin/players?q=${encodeURIComponent(playerQuery)}`)
+      .then(({ players }) => setSnapshot((previous) => ({ ...previous, players: ensureArray<AdminPlayer>(players) })))
+      .catch((searchError: unknown) => setError(searchError instanceof Error ? searchError.message : 'Player search failed.'))
+      .finally(() => setLoading(false))
+  }
+
+  const toggleBan = (player: AdminPlayer) => {
+    const banned = !player.banned
+    if (!window.confirm(`${banned ? 'Restrict' : 'Restore'} online access for ${player.displayName}?`)) return
+    void perform(
+      () => adminRequest(`/api/admin/players/${encodeURIComponent(player.uid)}/ban`, {
+        method: 'PATCH',
+        body: JSON.stringify({ banned, reason: 'Admin dashboard moderation' }),
+      }),
+      banned ? `${player.displayName} restricted from online play.` : `${player.displayName} restored.`,
+    )
+  }
+
+  const banFromThreat = (event: SecurityEvent) => {
+    const uid = event.uid
+    if (!uid) return
+    if (!window.confirm(`Restrict online access for ${event.name || uid}?`)) return
+    void perform(
+      () => adminRequest(`/api/admin/players/${encodeURIComponent(uid)}/ban`, {
+        method: 'PATCH',
+        body: JSON.stringify({ banned: true, reason: `Security event: ${event.type}` }),
+      }),
+      `${event.name || uid} restricted from online play.`,
+    )
+  }
+
+  const inspectRoom = (event: SecurityEvent) => {
+    if (!event.roomId) return
+    const room = snapshot.rooms.find((candidate) => candidate.roomId === event.roomId)
+    if (!room) {
+      setNotice(`Room ${event.roomId} is no longer active.`)
+      return
+    }
+    document.getElementById(`admin-room-${room.roomId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  const executePaletteCommand = async (rawCommand: string) => {
+    const input = rawCommand.trim()
+    const [verb, ...rest] = input.split(/\s+/)
+    const args = rest.join(' ')
+    try {
+      if (verb === 'inspect' && args) {
+        await gameSocket.spectateAdminRoom(args.toUpperCase())
+        setNotice(`Private inspection opened for room ${args.toUpperCase()}.`)
+      } else if (verb === 'warn' && args) {
+        const separator = args.indexOf(' ')
+        if (separator < 1) throw new Error('Use warn <player UID> <message>.')
+        await gameSocket.sendAdminWarning(args.slice(0, separator), args.slice(separator + 1))
+        setNotice('Direct warning delivered.')
+      } else if (verb === 'ban' && args) {
+        const result = await adminRequest<{ players?: AdminPlayer[] }>(`/api/admin/players?q=${encodeURIComponent(args)}`)
+        const matches = ensureArray<AdminPlayer>(result.players)
+        const target = matches.find((player) => player.displayName.toLowerCase() === args.toLowerCase())
+          || (matches.length === 1 ? matches[0] : null)
+        if (!target) throw new Error(matches.length ? 'More than one player matches; use the player moderation search.' : 'No matching player found.')
+        if (!window.confirm(`Restrict online access for ${target.displayName}?`)) return
+        await adminRequest(`/api/admin/players/${encodeURIComponent(target.uid)}/ban`, {
+          method: 'PATCH',
+          body: JSON.stringify({ banned: true, reason: 'Command palette moderation' }),
+        })
+        setNotice(`${target.displayName} restricted from online play.`)
+        await refresh()
+      } else if (verb === 'kick' && args) {
+        const player = snapshot.rooms.flatMap((room) => room.players.map((entry) => ({ ...entry, room })))
+          .find((entry) => entry.name.toLowerCase() === args.toLowerCase())
+        if (!player) throw new Error('No active room player matches that name.')
+        if (!window.confirm(`Kick ${player.name} from room ${player.room.roomId}?`)) return
+        await adminRequest(`/api/admin/rooms/${encodeURIComponent(player.room.roomId)}/action`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'kick', uid: player.uid }),
+        })
+        setNotice(`${player.name} removed from ${player.room.roomId}.`)
+        await refresh()
+      } else if (verb === 'broadcast' && args) {
+        const result = await adminRequest<{ announcement: Notice }>('/api/admin/broadcast', {
+          method: 'POST',
+          body: JSON.stringify({ message: args, priority: 'info', sticky: false }),
+        })
+        setNotices((current) => [...current.filter((item) => item.id !== result.announcement.id), result.announcement])
+        setNotice('Announcement sent to connected players.')
+      } else if (verb === 'happyhour' && rest[0] === 'on') {
+        await updateHappyHour(true, 2, 60)
+        setNotice('Happy Hour started at 2× ranking points for 60 minutes.')
+      } else if (input === 'clear queue') {
+        if (window.confirm(`Remove all ${snapshot.queue.length} queued players?`)) {
+          await adminRequest('/api/admin/queue', { method: 'DELETE' })
+          setNotice('Matchmaking queue cleared.')
+          await refresh()
+        }
+      } else {
+        throw new Error('Unknown command or missing command arguments.')
+      }
+    } catch (commandError) {
+      setError(commandError instanceof Error ? commandError.message : 'Command failed.')
+    }
+  }
+
+  const runTrafficSimulation = async (players: 10 | 50) => {
+    try {
+      const result = await gameSocket.simulateAdminTraffic(players)
+      setNotice(`Traffic simulation active: ${players} virtual players for 30 seconds (until ${new Date(result.expiresAt).toLocaleTimeString()}).`)
+    } catch (simulationError) {
+      setError(simulationError instanceof Error ? simulationError.message : 'Traffic simulation failed.')
+    }
+  }
+
+  const exportSystemData = async () => {
+    try {
+      const exportData = await adminRequest<Record<string, unknown>>('/api/admin/export')
+      const file = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'whot-system-backup.json'
+      link.click()
+      URL.revokeObjectURL(url)
+      setNotice('System backup downloaded.')
+    } catch (exportError) {
+      setError(exportError instanceof Error ? exportError.message : 'System export failed.')
+    }
+  }
+
+  const copyRoomId = async (roomId: string) => {
+    try {
+      await navigator.clipboard.writeText(roomId)
+      setNotice(`Copied room ID ${roomId}.`)
+    } catch {
+      setError('Clipboard access is unavailable in this browser.')
+    }
+  }
+
+  const updateHappyHour = async (enabled: boolean, multiplier = happyHour.multiplier, durationMinutes = 60) => {
+    const response = await adminRequest<{ happyHour: HappyHour }>('/api/admin/happy-hour', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled, multiplier, durationMinutes, label: 'Happy Hour' }),
+    })
+    setHappyHour(response.happyHour)
+    await refresh()
+  }
+
+  const runCommand = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const input = command.trim()
+    if (!input) return
+    const [root, ...args] = input.split(/\s+/)
+    const say = (message: string) => setCommandOutput(`whot> ${input}\n${message}`)
+    setWorking(true)
+    setError('')
+    try {
+      if (root === 'help') {
+        say('status | rooms | geo | room <id> spectate|pause|resume|skip|close|end|kick <uid>|draw <uid> [count] | broadcast <message> | happyhour on [multiplier] [minutes] | happyhour off | notices | notices clear | notice remove <id>')
+      } else if (root === 'status') {
+        say(`System ${threatDetected ? 'has active threats' : 'secure'} · ${snapshot.metrics.totalConnections} connections · ${snapshot.rooms.length} rooms · ${snapshot.queue.length} queued.`)
+      } else if (root === 'rooms') {
+        say(snapshot.rooms.length ? snapshot.rooms.map((room) => `${room.roomId} · ${room.state} · ${room.playerCount} players`).join('\n') : 'No active rooms.')
+      } else if (root === 'geo') {
+        say(geography.activePoints.length ? geography.activePoints.map((point) => `${point.city}: ${point.count}`).join('\n') : 'No coarse location data is available.')
+      } else if (root === 'room' && args.length >= 2) {
+        const [roomId, action, uid, count] = args
+        if (action === 'spectate') {
+          await gameSocket.spectateAdminRoom(roomId.toUpperCase())
+          say(`Private spectator feed opened for ${roomId.toUpperCase()}.`)
+        } else {
+          const actionMap: Record<string, string> = { skip: 'skip_turn', end: 'force_end', draw: 'force_draw' }
+          const resolvedAction = actionMap[action] || action
+          await adminRequest(`/api/admin/rooms/${encodeURIComponent(roomId.toUpperCase())}/action`, {
+            method: 'POST',
+            body: JSON.stringify({ action: resolvedAction, uid, count: Number(count) || 1 }),
+          })
+          say(`Room action "${action}" completed for ${roomId.toUpperCase()}.`)
+          await refresh()
+        }
+      } else if (root === 'broadcast' && args.length) {
+        const response = await adminRequest<{ announcement: Notice }>('/api/admin/broadcast', {
+          method: 'POST',
+          body: JSON.stringify({ message: args.join(' '), priority: 'info', sticky: false }),
+        })
+        setNotices((current) => [...current.filter((item) => item.id !== response.announcement.id), response.announcement])
+        say('Announcement broadcast to connected players.')
+      } else if (root === 'happyhour' && (args[0] === 'on' || args[0] === 'off')) {
+        await updateHappyHour(args[0] === 'on', Number(args[1]) || happyHour.multiplier, Number(args[2]) || 60)
+        say(args[0] === 'on' ? 'Happy Hour enabled.' : 'Happy Hour disabled.')
+      } else if (root === 'notices' && args[0] === 'clear') {
+        const response = await adminRequest<{ removed: number }>('/api/admin/announcements', { method: 'DELETE' })
+        setNotices([])
+        say(`Removed ${response.removed} active announcement(s).`)
+      } else if (root === 'notices' && !args.length) {
+        say(notices.length ? notices.map((item) => `${item.id} · ${item.priority} · ${item.message}`).join('\n') : 'No active announcements.')
+      } else if (root === 'notice' && args[0] === 'remove' && args[1]) {
+        await adminRequest(`/api/admin/announcements/${encodeURIComponent(args[1])}`, { method: 'DELETE' })
+        setNotices((current) => current.filter((item) => item.id !== args[1]))
+        say(`Removed announcement ${args[1]}.`)
+      } else {
+        say('Unknown command. Type help to see available operations.')
+      }
+    } catch (commandError) {
+      const message = commandError instanceof Error ? commandError.message : 'Command failed.'
+      setError(message)
+      say(`Error: ${message}`)
+    } finally {
+      setCommand('')
+      setWorking(false)
+    }
+  }
+
+  const handleManualRefresh = () => {
+    setLoading(true)
+    if (authFailed) setAuthFailed(false)
+    else void refresh()
+  }
+
+  if (authLoading) return <main className="admin-page"><p className="admin-loading">VERIFYING ACCESS…</p></main>
+  if (!isAdmin) {
+    return (
+      <main className="admin-page">
+        <section className="admin-container admin-denied">
+          <span className="admin-eyebrow">ACCESS DENIED</span>
+          <h1 className="admin-title">Admin dashboard unavailable</h1>
+          <p>Your account does not have administrator access.</p>
+          <Link to="/whot/menu" className="admin-control-button">Back to menu</Link>
+        </section>
+      </main>
+    )
+  }
+
+  const threatDetected = snapshot.securityLogs.some((event) => event.severity !== 'INFO')
+  const filteredPackets = packets.filter((packet) => !packetRoomFilter.trim()
+    || packet.roomId.toLowerCase().includes(packetRoomFilter.trim().toLowerCase()))
 
   return (
-    <div className="liquid-gas-dashboard">
-      
-      {/* DEGRADED STATUS BANNER */}
-      {degraded && (
-        <div style={{ background: 'rgba(251, 191, 36, 0.15)', backdropFilter: 'blur(16px)', border: '1px solid rgba(251, 191, 36, 0.4)', color: '#fbbf24', padding: '12px 20px', borderRadius: '12px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span style={{ fontSize: '13px', fontWeight: '600' }}>
-            SQLite Mirror Mode Active (0ms Latency). Serving real-time telemetry from local backend disk cache.
-          </span>
-        </div>
-      )}
-
-      {/* HEADER BAR */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '20px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <h1 style={{ margin: 0, fontSize: '24px', fontWeight: '800', letterSpacing: '1px', background: 'linear-gradient(135deg, #38bdf8 0%, #a855f7 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              COMMAND CENTER 2.0
-            </h1>
-            {isAdmin && <span style={{ background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.3)', fontSize: '10px', padding: '3px 10px', borderRadius: '20px', fontWeight: 'bold' }}>ADMIN PRIVILEGED</span>}
+    <main className="admin-page admin-console">
+      <nav className="admin-nav">
+        <Link to="/whot/menu" className="menu-back-link">Whot Menu</Link>
+        <span className="admin-access-badge"><AdminMark /> ADMIN ACCESS</span>
+      </nav>
+      <div className="admin-container admin-dashboard-container">
+        <CommandPalette onExecute={executePaletteCommand} />
+        <header className="admin-header-row">
+          <div className="admin-title-wrap">
+            <span className="admin-eyebrow">LIVE OPERATIONS</span>
+            <h1 className="admin-title">Command Center 2.0</h1>
+            <p className="admin-subtitle">Live telemetry, room operations, traffic controls and match records.</p>
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
-            Live Telemetry · Room Operations · Traffic Controls · Player Security
+          <div className="admin-header-actions">
+            <button className="admin-control-button" type="button" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}>Command palette <kbd>Ctrl K</kbd></button>
+            <button className="admin-control-button" type="button" onClick={handleManualRefresh} disabled={loading || working}>
+              {loading ? 'Refreshing…' : 'Refresh now'}
+            </button>
           </div>
-        </div>
+        </header>
 
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <button className="glass-btn" onClick={() => handleExecuteCommand('status')}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            Refresh System
-          </button>
-          <button className="glass-btn" onClick={() => setPaused(!paused)} style={{ color: paused ? '#f43f5e' : '#4ade80' }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
-            {paused ? 'PAUSED' : 'STREAMING'}
-          </button>
-        </div>
-      </div>
+        {error && <p className="admin-feedback is-error" role="alert">{error}</p>}
+        {notice && <p className="admin-feedback" role="status">{notice}</p>}
 
-      {/* MINI LIVE WAVE GRAPHS & METRICS */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '32px' }}>
-        
-        <div className="glass-panel">
-          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 'bold' }}>CONCURRENT PLAYERS</div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#f8fafc', marginTop: '4px' }}>6</div>
-          <svg width="100%" height="30" style={{ marginTop: '10px' }}>
-            <path d="M0 25 Q 30 5, 60 20 T 120 10 T 180 22 T 240 5" fill="none" stroke="#38bdf8" strokeWidth="2"/>
-          </svg>
-        </div>
+        <LiveTelemetryChart />
 
-        <div className="glass-panel">
-          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 'bold' }}>ACTIVE GAME ROOMS</div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#38bdf8', marginTop: '4px' }}>3</div>
-          <svg width="100%" height="30" style={{ marginTop: '10px' }}>
-            <path d="M0 15 Q 40 28, 80 10 T 160 20 T 240 12" fill="none" stroke="#a855f7" strokeWidth="2"/>
-          </svg>
-        </div>
+        <section className="admin-stats-grid admin-integrity-grid" aria-label="Server integrity">
+          <article className="admin-stat-card">
+            <span className="admin-stat-label">System status</span>
+            <strong className={`admin-stat-value ${threatDetected ? 'is-threatened' : 'is-secure'}`}>
+              {threatDetected ? 'Threats Detected' : 'System Secure'}
+            </strong>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-label">Alerts · 24 hours</span>
+            <strong className="admin-stat-value">{snapshot.alerts24h}</strong>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-label">Active bans</span>
+            <strong className="admin-stat-value">{snapshot.activeBans}</strong>
+          </article>
+        </section>
 
-        <div className="glass-panel">
-          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 'bold' }}>SOCKET LATENCY</div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#4ade80', marginTop: '4px' }}>18 ms</div>
-          <svg width="100%" height="30" style={{ marginTop: '10px' }}>
-            <path d="M0 20 Q 50 10, 100 22 T 200 15 T 240 18" fill="none" stroke="#4ade80" strokeWidth="2"/>
-          </svg>
-        </div>
+        <section className="admin-rooms-section admin-cli" aria-label="Admin command line">
+          <div className="admin-section-heading"><h2 className="admin-section-title">whot&gt; operations terminal</h2><span className="admin-muted">Admin-authenticated · audited</span></div>
+          <pre className="admin-cli-output" aria-live="polite">{commandOutput}</pre>
+          <form className="admin-cli-form" onSubmit={(event) => void runCommand(event)}>
+            <label htmlFor="admin-command">whot&gt;</label>
+            <input id="admin-command" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="help" autoComplete="off" />
+            <button className="admin-control-button" type="submit" disabled={working || !command.trim()}>Run</button>
+          </form>
+        </section>
 
-        <div className="glass-panel">
-          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 'bold' }}>CARDS PLAYED / MIN</div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#fbbf24', marginTop: '4px' }}>142</div>
-          <svg width="100%" height="30" style={{ marginTop: '10px' }}>
-            <path d="M0 28 Q 60 5, 120 18 T 240 8" fill="none" stroke="#fbbf24" strokeWidth="2"/>
-          </svg>
-        </div>
-
-      </div>
-
-      {/* FROSTED GLASS TABS */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
-        {[
-          { id: 'cli', label: 'CLI & Terminal', icon: 'M4 17l6-5-6-5M12 19h8' },
-          { id: 'rooms', label: 'Room Operations & Spectate', icon: 'M15 10l5 5-5 5M4 4v7a4 4 0 0 0 4 4h11' },
-          { id: 'replays', label: 'Match Archives & Replays', icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M10 8l6 4-6 4V8z' },
-          { id: 'players', label: 'Player Management & Bans', icon: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
-          { id: 'security', label: 'Security & Abnormal Activity', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
-          { id: 'traffic', label: 'Traffic Simulation & Bots', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' }
-        ].map(tab => (
-          <button
-            key={tab.id}
-            className={`glass-tab ${activeTab === tab.id ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab.id as any)}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d={tab.icon}/></svg>
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* TAB 1: CLI TERMINAL */}
-      {activeTab === 'cli' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: '24px' }}>
-          <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', height: '520px' }}>
-            <div className="glass-inset" style={{ flex: 1, padding: '16px', overflowY: 'auto', marginBottom: '16px', fontSize: '13px' }}>
-              {packets.length === 0 ? (
-                <div style={{ color: '#475569', textAlign: 'center', marginTop: '200px' }}>
-                  Live packet stream connected. Type commands below or click room IDs.
-                </div>
-              ) : (
-                packets.map(p => (
-                  <div key={p.id} className="packet-row" style={{ padding: '8px 12px', borderRadius: '6px', display: 'flex', gap: '14px', alignItems: 'center' }}>
-                    <span style={{ color: '#475569' }}>[{p.time}]</span>
-                    <span style={{ color: '#38bdf8', fontWeight: 'bold', width: '90px' }}>{p.event}</span>
-                    <span onClick={() => handleRoomClick(p.room)} style={{ color: '#fbbf24', cursor: 'pointer', textDecoration: 'underline' }}>
-                      {p.room}
-                    </span>
-                    <span style={{ color: '#e2e8f0', flex: 1 }}>{p.details}</span>
-                  </div>
-                ))
-              )}
+        <section className="admin-control-grid">
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading">
+              <h2 className="admin-section-title">Matchmaking</h2>
+              <span className={`admin-state ${snapshot.matchmakingPaused ? 'is-paused' : ''}`}>
+                {snapshot.matchmakingPaused ? 'Paused' : 'Accepting players'}
+              </span>
             </div>
+            <p className="admin-muted">{snapshot.queue.length} players waiting in queue.</p>
+            <div className="admin-button-row">
+              <button className="admin-control-button" type="button" onClick={toggleMatchmaking} disabled={working}>
+                {snapshot.matchmakingPaused ? 'Resume queue' : 'Pause queue'}
+              </button>
+              <button className="admin-control-button is-danger" type="button" onClick={clearQueue} disabled={working || !snapshot.queue.length}>
+                Clear queue
+              </button>
+            </div>
+            {snapshot.queue.length > 0 && (
+              <ul className="admin-queue-list">
+                {snapshot.queue.map((player) => (
+                  <li key={player.uid}>
+                    <span>{player.name}</span><code>{player.uid}</code>
+                    <button type="button" onClick={() => {
+                      if (window.confirm(`Remove ${player.name} from the queue?`)) {
+                        void perform(
+                          () => adminRequest(`/api/admin/queue/${encodeURIComponent(player.uid)}`, { method: 'DELETE' }),
+                          `${player.name} removed from queue.`,
+                        )
+                      }
+                    }} disabled={working}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
 
-            <div className="glass-inset" style={{ display: 'flex', gap: '12px', padding: '12px' }}>
-              <span style={{ color: '#38bdf8', fontWeight: 'bold', lineHeight: '36px' }}>whot&gt;</span>
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading"><h2 className="admin-section-title">Service flags</h2></div>
+            <div className="admin-toggle-list">
+              {([
+                ['maintenanceMode', 'Maintenance mode'],
+                ['voiceEnabled', 'Voice chat'],
+                ['rankedEnabled', 'Ranked match stats'],
+              ] as const).map(([key, label]) => (
+                <label key={key} className="admin-toggle">
+                  <span>{label}</span>
+                  <input type="checkbox" checked={snapshot.flags[key]} onChange={(event) => updateFlags({ [key]: event.target.checked })} disabled={working} />
+                </label>
+              ))}
+              <label className="admin-toggle">
+                <span>Auto-Fill Queue with Bots (30s Timeout)</span>
+                <input
+                  type="checkbox"
+                  checked={snapshot.flags.autoFillQueueWithBots}
+                  onChange={(event) => updateFlags({ autoFillQueueWithBots: event.target.checked })}
+                  disabled={working}
+                />
+              </label>
+              <label className="admin-toggle">
+                <span>Maximum room size</span>
+                <select value={snapshot.flags.maxPlayers} onChange={(event) => updateFlags({ maxPlayers: Number(event.target.value) })} disabled={working}>
+                  {[2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} players</option>)}
+                </select>
+              </label>
+              <label className="admin-toggle">
+                <span>Starting cards · minimum</span>
+                <select value={snapshot.flags.minStartingCards} onChange={(event) => updateFlags({ minStartingCards: Number(event.target.value) })} disabled={working}>
+                  {[4, 5, 6, 7, 8].map((count) => <option key={count} value={count}>{count} cards</option>)}
+                </select>
+              </label>
+              <label className="admin-toggle">
+                <span>Starting cards · maximum</span>
+                <select value={snapshot.flags.maxStartingCards} onChange={(event) => updateFlags({ maxStartingCards: Number(event.target.value) })} disabled={working}>
+                  {[4, 5, 6, 7, 8].map((count) => <option key={count} value={count}>{count} cards</option>)}
+                </select>
+              </label>
+            </div>
+          </article>
+        </section>
+
+        <section className="admin-rooms-section" aria-label="Active rooms">
+          <div className="admin-section-heading"><h2 className="admin-section-title">Active rooms</h2><span className="admin-muted">{snapshot.rooms.length} live</span></div>
+          <RoomPodMatrix
+            rooms={ensureArray<AdminRoom>(snapshot.rooms)}
+            working={working}
+            onInspect={(room) => {
+              void gameSocket.spectateAdminRoom(room.roomId)
+                .then(() => setNotice(`Inspecting private game state for ${room.roomId}.`))
+                .catch((spectateError: unknown) => setError(spectateError instanceof Error ? spectateError.message : 'Spectator connection failed.'))
+            }}
+            onAction={roomAction}
+            onCopy={(roomId) => { void copyRoomId(roomId) }}
+          />
+        </section>
+
+        <section className="admin-control-grid admin-godmode-grid">
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading"><h2 className="admin-section-title">Traffic simulator</h2><span className="admin-muted">30-second virtual load</span></div>
+            <p className="admin-muted">Virtual sessions exercise telemetry without joining the live matchmaking queue or affecting player accounts.</p>
+            <div className="admin-button-row">
+              <button className="admin-control-button" type="button" onClick={() => void runTrafficSimulation(10)} disabled={working}>Simulate 10 Players</button>
+              <button className="admin-control-button" type="button" onClick={() => void runTrafficSimulation(50)} disabled={working}>Simulate 50 Players</button>
+            </div>
+          </article>
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading"><h2 className="admin-section-title">System backup &amp; data export</h2></div>
+            <p className="admin-muted">Download current rooms, queue, audit history, server stats, and live telemetry as a JSON backup.</p>
+            <button className="admin-control-button" type="button" onClick={() => void exportSystemData()} disabled={working}>Export system backup</button>
+          </article>
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading">
+              <h2 className="admin-section-title">Geographic telemetry</h2>
+              <span className="admin-muted">{snapshot.metrics.totalConnections} live connections</span>
+            </div>
+            <p className="admin-muted">Coarse location uses deployment proxy headers when <code>TRUST_PROXY_GEO_HEADERS=true</code>. No IP addresses are displayed or sent to external geolocation services.</p>
+            <div className="admin-geo-list admin-panel-scroll">
+              {geography.connectionsByCountry.map((entry) => (
+                <div className="admin-geo-row" key={entry.country}>
+                  <span>{entry.country}</span><strong>{entry.count}</strong>
+                </div>
+              ))}
+              {geography.activePoints.map((entry) => (
+                <div className="admin-geo-row admin-geo-city" key={entry.city}>
+                  <span>{entry.city}</span><strong>{entry.count}</strong>
+                </div>
+              ))}
+              {!geography.activePoints.length && <p className="admin-muted">Location is unknown until the hosting proxy provides coarse headers ({geography.unknownCount} unknown).</p>}
+            </div>
+          </article>
+
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading">
+              <h2 className="admin-section-title">Happy Hour</h2>
+              <span className={`admin-state ${happyHour.enabled ? '' : 'is-paused'}`}>{happyHour.enabled ? 'Active' : 'Inactive'}</span>
+            </div>
+            <p className="admin-muted">Bonus ranking points are stored separately from wins, win rate, and leaderboard match counts.</p>
+            {happyHour.enabled && happyHour.endsAt && <p className="admin-happy-countdown">Ends {new Date(happyHour.endsAt).toLocaleString()} · {happyHour.multiplier}× points</p>}
+            <div className="admin-happy-controls">
+              <label>Points multiplier<input type="number" min="1" max="10" value={happyMultiplierInput} onChange={(event) => setHappyMultiplierInput(event.target.value)} /></label>
+              <label>Duration · minutes<input type="number" min="1" max="1440" value={happyDurationInput} onChange={(event) => setHappyDurationInput(event.target.value)} /></label>
+            </div>
+            <div className="admin-button-row">
+              <button className="admin-control-button" type="button" onClick={() => void perform(() => updateHappyHour(true, Number(happyMultiplierInput), Number(happyDurationInput)), 'Happy Hour started.')} disabled={working}>Start Happy Hour</button>
+              <button className="admin-control-button is-danger" type="button" onClick={() => void perform(() => updateHappyHour(false), 'Happy Hour stopped.')} disabled={working || !happyHour.enabled}>Stop</button>
+            </div>
+          </article>
+        </section>
+
+        {ghostSnapshot && (
+          <section className="admin-rooms-section admin-ghost-panel" aria-label="Private ghost spectator">
+            <div className="admin-section-heading">
+              <h2 className="admin-section-title">Private room inspection · {ghostSnapshot.roomId}</h2>
+              <button className="admin-control-button" type="button" onClick={() => {
+                void gameSocket.stopAdminSpectating(ghostSnapshot.roomId).catch((stopError: unknown) => setError(stopError instanceof Error ? stopError.message : 'Could not stop spectating.'))
+              }}>Stop spectating</button>
+            </div>
+            <div className="admin-ghost-board">
+              <div><span>Discard top</span><strong>{ghostSnapshot.discardTop?.label || ghostSnapshot.discardTop?.value || '—'} · {ghostSnapshot.discardTop?.suit || 'unknown'}</strong></div>
+              <div><span>Active shape</span><strong>{ghostSnapshot.activeSuit || 'None'}</strong></div>
+              <div><span>Market</span><strong>{ghostSnapshot.market.length} cards</strong></div>
+              {ghostSnapshot.players.map((player) => {
+                const hand = ghostSnapshot.handsByUid[player.uid] || []
+                return <div className="admin-ghost-hand" key={player.uid}><span>{player.name} · {hand.length} cards</span><strong>{hand.map((card) => card.label || `${card.value} ${card.suit || card.shape || ''}`).join(' · ') || 'Empty hand'}</strong></div>
+              })}
+            </div>
+            <div className="admin-deck-inspector">
+              <div className="admin-section-heading">
+                <h3 className="admin-section-title">Unplayed market order</h3>
+                <button className="admin-control-button" type="button" onClick={() => {
+                  const room = snapshot.rooms.find((candidate) => candidate.roomId === ghostSnapshot.roomId)
+                  if (room) roomAction(room, 'reshuffle_market')
+                }} disabled={working || ghostSnapshot.status !== 'playing'}>Reshuffle market</button>
+              </div>
+              <div className="admin-market-carousel admin-panel-scroll" aria-label={`${ghostSnapshot.market.length} cards remaining in market`}>
+                {ensureArray<NetworkCard>(ghostSnapshot.market).map((card, index) => (
+                  <span className="admin-market-card" key={`${card.id}-${index}`} title={`${card.label || card.value} ${card.suit || card.shape || ''}`}>
+                    <strong>{card.label || card.value}</strong><small>{card.suit || card.shape || 'WHOT'}</small>
+                  </span>
+                ))}
+                {!ghostSnapshot.market.length && <span className="admin-muted">Market is empty.</span>}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="admin-rooms-section">
+          <div className="admin-section-heading">
+            <h2 className="admin-section-title">Active announcements</h2>
+            <div className="admin-button-row">
+              <span className="admin-muted">{notices.length} active</span>
+              <button className="admin-control-button is-danger" type="button" onClick={() => void perform(async () => {
+                await adminRequest('/api/admin/announcements', { method: 'DELETE' })
+                setNotices([])
+              }, 'All announcements removed.')} disabled={working || !notices.length}>Clear all</button>
+            </div>
+          </div>
+          <div className="admin-notice-list admin-panel-scroll">
+            {notices.map((item) => <article className="admin-notice-row" key={item.id}>
+              <div><strong>{item.message}</strong><small>{item.id} · {item.priority}{item.expiresAt ? ` · expires ${new Date(item.expiresAt).toLocaleString()}` : ''}</small></div>
+              <button className="admin-control-button is-danger" type="button" onClick={() => void perform(async () => {
+                await adminRequest(`/api/admin/announcements/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+                setNotices((current) => current.filter((notice) => notice.id !== item.id))
+              }, 'Announcement removed.')} disabled={working}>Remove</button>
+            </article>)}
+            {!notices.length && <p className="admin-muted">No active notices.</p>}
+          </div>
+        </section>
+
+        <section className="admin-rooms-section admin-packet-panel" aria-label="Live packet stream">
+          <div className="admin-section-heading">
+            <div><h2 className="admin-section-title">Real-time packet stream</h2><span className="admin-muted">Authenticated admin feed · {filteredPackets.length} events</span></div>
+            <div className="admin-packet-controls">
               <input
-                ref={cliInputRef}
-                type="text"
-                value={commandInput}
-                onChange={e => setCliInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="type 'help', or 'room WHOT-AI-A85FE0 nuke'..."
-                style={{ flex: 1, background: 'transparent', border: 'none', color: '#f8fafc', outline: 'none', fontFamily: 'monospace', fontSize: '14px' }}
+                aria-label="Filter packet stream by room"
+                placeholder="Filter by room"
+                value={packetRoomFilter}
+                onChange={(event) => setPacketRoomFilter(event.target.value)}
               />
-              <button className="glass-btn" onClick={() => handleExecuteCommand()}>EXEC</button>
+              <button className="admin-control-button" type="button" onClick={() => setPacketPaused((paused) => !paused)}>{packetPaused ? 'Resume log' : 'Pause log'}</button>
+              <button className="admin-control-button" type="button" onClick={() => setPackets([])}>Clear log</button>
             </div>
           </div>
-
-          <div className="glass-panel" style={{ fontSize: '12px' }}>
-            <h3 style={{ margin: '0 0 16px 0', color: '#f8fafc', fontSize: '14px' }}>CLI Verbs</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', color: '#94a3b8', lineHeight: '1.6' }}>
-              <div><code style={{ color: '#38bdf8' }}>help</code> - Command list</div>
-              <div><code style={{ color: '#38bdf8' }}>rooms</code> - List active matches</div>
-              <div><code style={{ color: '#38bdf8' }}>room &lt;id&gt; spectate</code> - Watch</div>
-              <div><code style={{ color: '#38bdf8' }}>room &lt;id&gt; kick &lt;uid&gt;</code> - Kick</div>
-              <div><code style={{ color: '#38bdf8' }}>room &lt;id&gt; nuke</code> - Draw 5</div>
-              <div><code style={{ color: '#38bdf8' }}>room &lt;id&gt; draw &lt;uid&gt; 10</code> - Draw</div>
-              <div><code style={{ color: '#38bdf8' }}>broadcast &lt;msg&gt;</code> - Alert</div>
-            </div>
+          <div className="admin-packet-terminal admin-panel-scroll" ref={packetListRef} aria-live="off">
+            {filteredPackets.map((packet) => {
+              const time = new Date(packet.timestamp).toLocaleTimeString()
+              const card = packet.card ? ` [${packet.card.label || packet.card.value} ${packet.card.suit || ''}]` : ''
+              const actor = packet.actorName ? ` (${packet.actorName})` : ''
+              const latency = packet.latencyMs === null ? '' : ` ${packet.latencyMs}ms`
+              return <p key={packet.id}>
+                <time>[{time}]</time> <strong>{packet.actionType}</strong> - Room {packet.roomId}{actor}{card}{latency}
+              </p>
+            })}
+            {!filteredPackets.length && <p className="admin-packet-empty">{packetPaused ? 'Packet log paused.' : 'Waiting for gameplay packets…'}</p>}
           </div>
-        </div>
-      )}
+        </section>
 
-      {/* TAB 2: ROOM OPERATIONS & SPECTATE */}
-      {activeTab === 'rooms' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '24px' }}>
-          {['WHOT-AI-A85FE0', 'WHOT-ONLINE-9921'].map(roomId => (
-            <div key={roomId} className="glass-panel">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <span style={{ fontSize: '16px', fontWeight: 'bold', color: '#fbbf24' }}>{roomId}</span>
-                <span style={{ background: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', padding: '4px 10px', borderRadius: '12px', fontSize: '11px' }}>MATCH IN PROGRESS</span>
-              </div>
-              <div style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '20px' }}>
-                Seat 1: <strong>Toni_theSeer</strong> (4 cards) · Seat 2: <strong>Amaka</strong> (2 cards)
-              </div>
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <button className="glass-btn" onClick={() => window.open(`/whot/replay/${roomId}`, '_blank')}>Spectate Room</button>
-                <button className="glass-btn" onClick={() => handleExecuteCommand(`room ${roomId} pause`)}>Pause</button>
-                <button className="glass-btn" onClick={() => handleExecuteCommand(`room ${roomId} skip`)}>Skip Turn</button>
-                <button className="glass-btn glass-btn-danger" onClick={() => handleExecuteCommand(`room ${roomId} kick bot`)}>Kick Bot</button>
-                <button className="glass-btn glass-btn-danger" onClick={() => handleExecuteCommand(`room ${roomId} end`)}>Close Room</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* TAB 3: MATCH ARCHIVES & REPLAYS */}
-      {activeTab === 'replays' && (
-        <div className="glass-panel">
-          <h2 style={{ margin: '0 0 20px 0', color: '#38bdf8', fontSize: '16px' }}>Match Archives & Replay Engine</h2>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: '#64748b' }}>
-                <th style={{ padding: '12px' }}>MATCH ID</th>
-                <th style={{ padding: '12px' }}>WINNER</th>
-                <th style={{ padding: '12px' }}>TURNS</th>
-                <th style={{ padding: '12px' }}>DATE</th>
-                <th style={{ padding: '12px' }}>ACTION</th>
-              </tr>
-            </thead>
-            <tbody>
-              {matches.map(m => (
-                <tr key={m.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                  <td style={{ padding: '12px', color: '#fbbf24', fontWeight: 'bold' }}>{m.id}</td>
-                  <td style={{ padding: '12px', color: '#4ade80' }}>{m.winner}</td>
-                  <td style={{ padding: '12px' }}>{m.turns || 36}</td>
-                  <td style={{ padding: '12px', color: '#64748b' }}>{new Date(m.playedAt).toLocaleTimeString()}</td>
-                  <td style={{ padding: '12px' }}>
-                    <button className="glass-btn" onClick={() => window.open(`/whot/replay/${m.id}`, '_blank')}>View Replay</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* TAB 4: PLAYER MANAGEMENT & BANS */}
-      {activeTab === 'players' && (
-        <div className="glass-panel">
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
-            <h2 style={{ margin: 0, color: '#38bdf8', fontSize: '16px' }}>Player Security & Ban Management</h2>
-            <input
-              type="text"
-              placeholder="Search player name or UID..."
-              value={playerSearch}
-              onChange={e => setPlayerSearch(e.target.value)}
-              className="glass-inset"
-              style={{ padding: '8px 14px', color: '#fff', border: '1px solid rgba(255,255,255,0.1)', outline: 'none' }}
-            />
+        <section className="admin-rooms-section" aria-label="Live threat feed">
+          <div className="admin-section-heading">
+            <h2 className="admin-section-title">Live threat feed</h2>
+            <span className="admin-muted">{snapshot.securityLogs.length} recent events</span>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: '#64748b' }}>
-                <th style={{ padding: '12px' }}>UID</th>
-                <th style={{ padding: '12px' }}>NAME</th>
-                <th style={{ padding: '12px' }}>RECORD</th>
-                <th style={{ padding: '12px' }}>STATUS</th>
-                <th style={{ padding: '12px' }}>ACTION</th>
-              </tr>
-            </thead>
-            <tbody>
-              {players.filter(p => p.displayName.toLowerCase().includes(playerSearch.toLowerCase())).map(p => (
-                <tr key={p.uid} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                  <td style={{ padding: '12px', color: '#64748b' }}>{p.uid}</td>
-                  <td style={{ padding: '12px', fontWeight: 'bold' }}>{p.displayName}</td>
-                  <td style={{ padding: '12px' }}><span style={{ color: '#4ade80' }}>{p.wins}W</span> / <span style={{ color: '#f43f5e' }}>{p.losses}L</span></td>
-                  <td style={{ padding: '12px' }}>
-                    <span style={{ background: p.banned ? 'rgba(244, 63, 94, 0.2)' : 'rgba(34, 197, 94, 0.2)', color: p.banned ? '#f43f5e' : '#4ade80', padding: '4px 10px', borderRadius: '10px', fontSize: '11px' }}>
-                      {p.banned ? 'BANNED' : 'ACTIVE'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px' }}>
-                    <button className={`glass-btn ${p.banned ? '' : 'glass-btn-danger'}`} onClick={() => toggleBanPlayer(p.uid)}>
-                      {p.banned ? 'Unban Player' : 'Ban Player'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+          <div className="admin-scroll-table">
+            <table className="admin-table admin-security-table">
+              <thead><tr><th>Timestamp</th><th>Event</th><th>User</th><th>Room</th><th>Severity</th><th>Actions</th></tr></thead>
+              <tbody>
+                {snapshot.securityLogs.map((event) => (
+                  <tr key={event.id}>
+                    <td>{formatDate(event.timestamp)}</td>
+                    <td><strong>{event.type.replaceAll('_', ' ')}</strong><small>{event.details}</small></td>
+                    <td>{event.name || 'Unknown'}<small>{event.uid || 'No user ID'}</small></td>
+                    <td>{event.roomId || '—'}</td>
+                    <td><span className={`admin-severity is-${event.severity.toLowerCase()}`}>{event.severity}</span></td>
+                    <td>
+                      <div className="admin-button-row">
+                        {event.uid && <button className="admin-control-button is-danger" type="button" onClick={() => banFromThreat(event)} disabled={working || snapshot.bannedUsers.some((player) => player.uid === event.uid)}>Ban User</button>}
+                        {event.roomId && <button className="admin-control-button" type="button" onClick={() => inspectRoom(event)}>Inspect Room</button>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!snapshot.securityLogs.length && <tr><td colSpan={6} className="admin-empty-state">No security events recorded in this server session.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-      {/* TAB 5: SECURITY & ABNORMAL ACTIVITY */}
-      {activeTab === 'security' && (
-        <div className="glass-panel">
-          <h2 style={{ margin: '0 0 20px 0', color: '#f43f5e', fontSize: '16px' }}>Security Audit & Abnormal Activity Log</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {securityLogs.map(s => (
-              <div key={s.id} className="glass-inset" style={{ padding: '16px', borderLeft: `4px solid ${s.severity === 'high' ? '#f43f5e' : '#fbbf24'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ color: '#f8fafc', fontWeight: 'bold', fontSize: '13px' }}>{s.message}</div>
-                  <div style={{ color: '#64748b', fontSize: '11px', marginTop: '4px' }}>Actor: {s.actor} · Logged at {s.time}</div>
-                </div>
-                <button className="glass-btn glass-btn-danger" onClick={() => handleExecuteCommand(`room WHOT-AI-A85FE0 smite ${s.actor}`)}>Investigate</button>
+        <section className="admin-rooms-section" aria-label="Banned accounts">
+          <div className="admin-section-heading">
+            <h2 className="admin-section-title">Banned users</h2>
+            <span className="admin-muted">{snapshot.bannedUsers.length} accounts</span>
+          </div>
+          <div className="admin-player-list admin-panel-scroll">
+            {snapshot.bannedUsers.map((player) => (
+              <div className="admin-player-row" key={player.uid}>
+                <div><strong>{player.displayName}</strong><small>{player.email || player.uid}</small></div>
+                <button className="admin-control-button" type="button" onClick={() => toggleBan(player)} disabled={working}>Unban User</button>
               </div>
             ))}
+            {!snapshot.bannedUsers.length && <p className="admin-muted">No accounts are currently banned.</p>}
           </div>
-        </div>
-      )}
+        </section>
 
-      {/* TAB 6: TRAFFIC SIMULATION & BOTS */}
-      {activeTab === 'traffic' && (
-        <div className="glass-panel">
-          <h2 style={{ margin: '0 0 12px 0', color: '#a855f7', fontSize: '16px' }}>Bot Traffic & Load Simulator</h2>
-          <p style={{ color: '#64748b', fontSize: '13px', marginBottom: '24px' }}>Inject mock bot matches to test server load and relay latency.</p>
-          <div style={{ display: 'flex', gap: '16px' }}>
-            <button className="glass-btn" onClick={() => handleExecuteCommand('admin_simulate_traffic 5')}>Spin Up 5 AI Bots</button>
-            <button className="glass-btn" onClick={() => handleExecuteCommand('admin_simulate_traffic 20')}>Spin Up 20 AI Bots</button>
-            <button className="glass-btn glass-btn-danger" onClick={() => handleExecuteCommand('admin_simulate_traffic clear')}>Kill Bot Traffic</button>
+        <section className="admin-control-grid">
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading"><h2 className="admin-section-title">Player moderation</h2></div>
+            <form className="admin-search-form" onSubmit={searchPlayers}>
+              <input aria-label="Search players" value={playerQuery} onChange={(event) => setPlayerQuery(event.target.value)} placeholder="Name, email, or player ID" />
+              <button className="admin-control-button" type="submit" disabled={loading}>Search</button>
+            </form>
+            <div className="admin-player-list admin-panel-scroll">
+              {snapshot.players.slice(0, 30).map((player) => (
+                <div className="admin-player-row" key={player.uid}>
+                  <div><strong>{player.displayName}</strong><small>{player.email || player.uid} · {player.wins} wins / {player.matchesPlayed} games</small></div>
+                  <button className={`admin-control-button${player.banned ? '' : ' is-danger'}`} type="button" onClick={() => toggleBan(player)} disabled={working}>
+                    {player.banned ? 'Restore access' : 'Restrict'}
+                  </button>
+                </div>
+              ))}
+              {!snapshot.players.length && <p className="admin-muted">No players match this search.</p>}
+            </div>
+          </article>
+
+          <article className="admin-rooms-section">
+            <div className="admin-section-heading"><h2 className="admin-section-title">Broadcast</h2></div>
+            <form className="admin-broadcast-form" onSubmit={sendAnnouncement}>
+              <label htmlFor="admin-announcement">Announcement for connected players</label>
+              <textarea id="admin-announcement" maxLength={500} value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Share a short service update…" />
+              <label htmlFor="admin-announcement-priority">Priority</label>
+              <select
+                id="admin-announcement-priority"
+                value={announcementPriority}
+                onChange={(event) => setAnnouncementPriority(event.target.value as typeof announcementPriority)}
+              >
+                <option value="info">Info</option>
+                <option value="warning">Warning</option>
+                <option value="urgent">Urgent</option>
+              </select>
+              <label className="admin-toggle">
+                <span>Keep visible until dismissed or expired</span>
+                <input type="checkbox" checked={announcementSticky} onChange={(event) => setAnnouncementSticky(event.target.checked)} />
+              </label>
+              <button className="admin-control-button" type="submit" disabled={working || !announcement.trim()}>
+                {working ? 'Sending…' : 'Send Broadcast'}
+              </button>
+            </form>
+          </article>
+        </section>
+
+        <section className="admin-rooms-section">
+          <div className="admin-section-heading"><h2 className="admin-section-title">Recent matches</h2><Link to="/whot/leaderboard">Leaderboard</Link></div>
+          <div className="admin-scroll-table">
+            <table className="admin-table">
+              <thead><tr><th>Match</th><th>Players</th><th>Result</th><th>Moves</th><th>Started</th><th /></tr></thead>
+              <tbody>
+                {snapshot.matches.map((match) => (
+                  <tr key={match.id}>
+                    <td><code>{match.roomId || match.id.slice(0, 8)}</code></td>
+                    <td>{match.players?.map((player) => player.name).join(' · ') || '—'}</td>
+                    <td>{match.players?.find((player) => player.uid === match.winnerUid)?.name || (match.status === 'ended' ? 'No winner' : 'In progress')}</td>
+                    <td>{match.totalMoves ?? 0}</td>
+                    <td>{formatDate(match.createdAt)}</td>
+                    <td><Link to={`/whot/replay/${encodeURIComponent(match.id)}`}>Replay</Link></td>
+                  </tr>
+                ))}
+                {!snapshot.matches.length && <tr><td colSpan={6} className="admin-empty-state">No match records yet.</td></tr>}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
+        </section>
 
-    </div>
-  );
+        <section className="admin-rooms-section">
+          <div className="admin-section-heading"><h2 className="admin-section-title">Admin audit log</h2><span className="admin-muted">{snapshot.audit.length} entries</span></div>
+          <div className="admin-audit-list admin-panel-scroll">
+            {snapshot.audit.map((entry) => (
+              <article key={entry.id}>
+                <time>{formatDate(entry.timestamp)}</time><strong>{entry.action.replaceAll('_', ' ')}</strong>
+                <span>{entry.actorEmail} → {entry.target}</span>
+              </article>
+            ))}
+            {!snapshot.audit.length && <p className="admin-muted">Administrative actions will be recorded here.</p>}
+          </div>
+        </section>
+      </div>
+    </main>
+  )
 }
