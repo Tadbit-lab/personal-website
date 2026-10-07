@@ -542,7 +542,40 @@ TIP
     setError('')
     try {
       if (root === 'help') {
-        say('status | rooms | geo | room <id> spectate|pause|resume|skip|close|end|kick <uid>|draw <uid> [count] | broadcast <message> | happyhour on [multiplier] [minutes] | happyhour off | notices | notices clear | notice remove <id>')
+        say(`WHOT ADMIN OPERATIONS TERMINAL
+Authenticated · audited
+
+DISCOVER
+  status                         Server health, sockets, rooms, memory
+  rooms                          Active rooms + player uids/names
+  geo                            Connections by country/city
+
+ROOM CONTROL
+  room <id> spectate             Inspect seats, turn, live state
+  room <id> pause | resume       Freeze / unfreeze room
+  room <id> skip                 Skip current actor
+  room <id> close | end          Soft close / hard end match
+  room <id> kick <uid>           Remove player/bot seat
+  room <id> draw <uid> [count]   Force draw (default 1, e.g. 5 = nuke-style)
+
+CHAOS MODE
+  room <id> nuke                 All seats draw 5
+  room <id> reverse              Reverse turn direction
+  room <id> force_star           Force active shape to star
+  room <id> smite <uid>          Skip + punish target seat
+  room <id> shape <suit>         Force shape: circle|square|triangle|star|cross
+
+COMMS / EVENTS
+  broadcast <message>            Global announcement
+  happyhour on [x] [mins]        Enable multiplier event
+  happyhour off                  Disable happy hour
+  notices                        List notices
+  notice remove <id>             Remove one notice
+  notices clear                  Clear all notices
+
+OPERATOR FLOW
+  1) rooms  2) room <id> spectate  3) pause -> intervene -> resume`)
+        return
       } else if (root === 'status') {
         say(`System ${threatDetected ? 'has active threats' : 'secure'} · ${snapshot.metrics.totalConnections} connections · ${snapshot.rooms.length} rooms · ${snapshot.queue.length} queued.`)
       } else if (root === 'rooms') {
