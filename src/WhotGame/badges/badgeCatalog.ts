@@ -9,6 +9,10 @@ export type BadgeId =
   | 'kingpin'
   | 'regular'
   | 'chairman'
+  | 'chaos'
+  | 'patient'
+  | 'bully'
+  | 'diplomat'
 
 export type BadgeRarity = 'system' | 'pickable' | 'admin-only' | 'streak-unlock' | 'games-unlock'
 
@@ -32,6 +36,10 @@ export const BADGES: BadgeDefinition[] = [
   { id: 'seer', label: 'Seer', description: 'Sees the next move before it lands.', color: '#8BAFC4', rarity: 'pickable' },
   { id: 'kingpin', label: 'TABLE KINGPIN', description: 'A system title for the player ranked third.', color: '#C68B65', rarity: 'system', lockedReason: 'Reach Rank 3' },
   { id: 'regular', label: 'Table Regular', description: 'Unlocked after 10 completed games.', color: '#83B9AC', rarity: 'games-unlock', lockedReason: 'Play 10 games' },
+  { id: 'chaos', label: 'Chaos', description: 'Never plays the expected move.', color: '#B19BE8', rarity: 'pickable' },
+  { id: 'patient', label: 'Patient', description: 'Waits for the right opening.', color: '#8BC6B2', rarity: 'pickable' },
+  { id: 'bully', label: 'Bully', description: 'Keeps pressure on every turn.', color: '#D28A78', rarity: 'pickable' },
+  { id: 'diplomat', label: 'Diplomat', description: 'Knows when to keep the table calm.', color: '#8BAFC4', rarity: 'pickable' },
 ]
 
 export const PICKABLE_BADGE_IDS: BadgeId[] = BADGES

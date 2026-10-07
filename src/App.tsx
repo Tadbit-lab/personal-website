@@ -17,6 +17,7 @@ const AdminDirectWarning = lazy(() => import('./WhotGame/admin/AdminDirectWarnin
 const ProfilePage = lazy(() => import('./WhotGame/ProfilePage'))
 const LeaderboardPage = lazy(() => import('./WhotGame/leaderboard/LeaderboardPage'))
 const ReplayPage = lazy(() => import('./WhotGame/replay/MatchReplayPage'))
+const TournamentPage = lazy(() => import('./WhotGame/TournamentPage'))
 
 function PageFallback() {
   return (
@@ -63,6 +64,7 @@ function App() {
             <Route path="/whot/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
             <Route path="/whot/leaderboard" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
             <Route path="/whot/replay/:matchId" element={<ProtectedRoute><ReplayPage /></ProtectedRoute>} />
+            <Route path="/whot/tournament" element={<ProtectedRoute><TournamentPage /></ProtectedRoute>} />
 
             {/* Admin Dashboard — protected admin console */}
             <Route

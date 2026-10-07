@@ -1,14 +1,18 @@
 import React from 'react'
 import { Player } from './whotDeck'
+import PlayerIdentityBadge from './PlayerIdentityBadge'
+import { isPickableBadgeId } from './badges/badgeCatalog'
+import { EmoteGlyph, type EmoteId } from './multiplayer/EmoteWheel'
 
 interface OpponentSeatProps {
   player: Player
   isCurrentTurn: boolean
   className?: string
   thought?: string
+  emote?: EmoteId
 }
 
-export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTurn, className = '', thought }) => {
+export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTurn, className = '', thought, emote }) => {
   const cardCount = player.hand.length
   const tier = player.botTier || 'chill'
   const eliminated = cardCount === 0
@@ -17,9 +21,23 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
 
   return (
     <div className={`whot-opponent-seat glass-panel ${isCurrentTurn ? 'active-turn' : ''} ${eliminated ? 'eliminated' : ''} ${className}`}>
+      {emote && <span className="whot-player-emote" aria-label={`Opponent emote: ${emote}`}><EmoteGlyph id={emote} /></span>}
       {thought && !eliminated && <div className="whot-opponent-thought">{thought}</div>}
       <div className="whot-opponent-header">
-        <span>{player.name}</span>
+        {player.isHuman ? (
+          <PlayerIdentityBadge
+            name={player.name}
+            isAdmin={player.email?.toLowerCase() === String(import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase()}
+            photoURL={player.photoURL}
+            avatarId={player.avatarId}
+            avatarType={player.avatarStyle}
+            avatarFrameId={player.avatarFrameId}
+            titleId={player.titleId}
+            badgeId={isPickableBadgeId(player.badgeId) ? player.badgeId : null}
+            showcaseBadgeIds={player.showcaseBadgeIds}
+            className="whot-opponent-identity"
+          />
+        ) : <span>{player.name}</span>}
         <span className={`whot-bot-tier-tag ${tier}`}>{player.isHuman ? 'PLAYER' : tier}</span>
       </div>
 
@@ -28,7 +46,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
           {Array.from({ length: stackCount }).map((_, i) => (
             <div
               key={i}
-              className={`whot-card-mini-back whot-card-mini-back-${i}`}
+              className={`whot-card-mini-back whot-card-mini-back-${i} card-back-${player.cardBackId || 'classic'}`}
             />
           ))}
         </div>
@@ -57,9 +75,10 @@ interface OpponentBarProps {
   currentTurnIndex: number
   allPlayers: Player[]
   botThoughts?: Record<string, string>
+  emotes?: Record<string, EmoteId>
 }
 
-const OpponentBar: React.FC<OpponentBarProps> = ({ opponents, currentTurnIndex, allPlayers, botThoughts = {} }) => {
+const OpponentBar: React.FC<OpponentBarProps> = ({ opponents, currentTurnIndex, allPlayers, botThoughts = {}, emotes = {} }) => {
   return (
     <div className="whot-opponents-row-mobile">
       {opponents.map((opponent) => {
@@ -72,6 +91,7 @@ const OpponentBar: React.FC<OpponentBarProps> = ({ opponents, currentTurnIndex, 
             player={opponent}
             isCurrentTurn={isCurrentTurn}
             thought={botThoughts[opponent.id]}
+            emote={emotes[opponent.id]}
           />
         )
       })}

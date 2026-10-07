@@ -448,3 +448,5 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-room-pod,.admin-room-node.is-active { animation: none; transition: none; }
 }
+.admin-alert-degraded { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 10px 12px; border: 1px solid rgba(212,175,55,.35); border-radius: 8px; background: rgba(212,175,55,.1); color: #e8c872; font-size: 12px; }
+.admin-alert-degraded svg { flex: 0 0 auto; width: 17px; height: 17px; }

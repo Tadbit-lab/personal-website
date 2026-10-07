@@ -14,8 +14,13 @@ export class VoiceChat {
   private pendingOffer: RTCSessionDescriptionInit | null = null
   private generation = 0
   private connectionTimeout: number | null = null
+  private disconnectedTimeout: number | null = null
   private peerReady = false
   private offerStarted = false
+  private audioContext: AudioContext | null = null
+  private analyser: AnalyserNode | null = null
+  private speakingFrame: number | null = null
+  private speakingListener: ((speaking: boolean) => void) | null = null
 
   private readonly iceServers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -37,7 +42,11 @@ export class VoiceChat {
   async start(roomId: string, initiator: boolean, onStatus: (status: VoiceChatStatus, message?: string) => void): Promise<void> {
     if (this.roomId === roomId && this.pc && this.localStream) {
       this.statusListener = onStatus
-      this.setStatus(this.isMuted ? 'muted' : 'connected')
+      if (this.pc.connectionState === 'connected') this.setStatus(this.isMuted ? 'muted' : 'connected')
+      else {
+        this.setStatus('connecting', 'Reconnecting voice…')
+        void this.restartIceAndRenegotiate(initiator)
+      }
       return
     }
 
@@ -50,6 +59,7 @@ export class VoiceChat {
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone access is unavailable in this browser.')
       const pc = new RTCPeerConnection({ iceServers: this.iceServers })
+      const audioTransceiver = pc.addTransceiver('audio', { direction: 'sendrecv' })
       this.pc = pc
       pc.onicecandidate = ({ candidate }) => {
         if (candidate && this.roomId === roomId) {
@@ -69,11 +79,19 @@ export class VoiceChat {
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
           this.clearConnectionTimeout()
+          this.clearDisconnectedTimeout()
           this.setStatus(this.isMuted ? 'muted' : 'connected')
         }
-        if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-          this.fail(new Error('Voice connection was interrupted. Try reconnecting.'))
-          this.cleanupConnection()
+        if (pc.connectionState === 'disconnected') {
+          this.clearDisconnectedTimeout()
+          this.disconnectedTimeout = window.setTimeout(() => {
+            if (this.pc !== pc || pc.connectionState !== 'disconnected') return
+            this.setStatus('error', 'Voice connection is unstable. Retry to reconnect.')
+          }, 5000)
+        }
+        if (pc.connectionState === 'failed') {
+          this.setStatus('connecting', 'Restarting the voice connection…')
+          void this.restartIceAndRenegotiate(initiator)
         }
       }
 
@@ -128,10 +146,11 @@ export class VoiceChat {
         throw new DOMException('No microphone was found.', 'NotFoundError')
       }
       this.localStream = stream
-      stream.getAudioTracks().forEach((track) => {
-        track.enabled = !this.isMuted
-        pc.addTrack(track, stream)
-      })
+      const [audioTrack] = stream.getAudioTracks()
+      if (!audioTrack) throw new DOMException('No microphone was found.', 'NotFoundError')
+      audioTrack.enabled = !this.isMuted
+      await audioTransceiver.sender.replaceTrack(audioTrack)
+      this.startSpeakingMonitor(stream)
 
       gameSocket.notifyVoiceReady(roomId)
       if (initiator && this.peerReady) {
@@ -156,6 +175,55 @@ export class VoiceChat {
     const offer = await pc.createOffer()
     await pc.setLocalDescription(offer)
     gameSocket.emitVoiceOffer({ roomId, sdp: offer })
+  }
+
+  private async restartIceAndRenegotiate(initiator: boolean): Promise<void> {
+    const pc = this.pc
+    const roomId = this.roomId
+    if (!pc || !roomId || pc.signalingState === 'closed') return
+    try {
+      pc.restartIce()
+      if (initiator) {
+        this.offerStarted = false
+        await this.createAndSendOffer(pc, roomId)
+      }
+    } catch (error) {
+      this.setStatus('error', error instanceof Error ? error.message : 'Could not restart voice connection.')
+    }
+  }
+
+  private startSpeakingMonitor(stream: MediaStream): void {
+    try {
+      const AudioContextConstructor = window.AudioContext
+      if (!AudioContextConstructor) return
+      this.audioContext = new AudioContextConstructor()
+      const source = this.audioContext.createMediaStreamSource(stream)
+      this.analyser = this.audioContext.createAnalyser()
+      this.analyser.fftSize = 512
+      source.connect(this.analyser)
+      const samples = new Uint8Array(this.analyser.fftSize)
+      const inspectLevel = () => {
+        if (!this.analyser) return
+        this.analyser.getByteTimeDomainData(samples)
+        let energy = 0
+        for (const sample of samples) {
+          const amplitude = (sample - 128) / 128
+          energy += amplitude * amplitude
+        }
+        this.speakingListener?.(!this.isMuted && Math.sqrt(energy / samples.length) > 0.035)
+        this.speakingFrame = window.requestAnimationFrame(inspectLevel)
+      }
+      void this.audioContext.resume().then(inspectLevel).catch(() => {})
+    } catch {
+      this.speakingListener?.(false)
+    }
+  }
+
+  subscribeSpeaking(listener: (speaking: boolean) => void): () => void {
+    this.speakingListener = listener
+    return () => {
+      if (this.speakingListener === listener) this.speakingListener = null
+    }
   }
 
   private async answerOffer(offer: RTCSessionDescriptionInit): Promise<void> {
@@ -207,13 +275,27 @@ export class VoiceChat {
     }
   }
 
+  private clearDisconnectedTimeout(): void {
+    if (this.disconnectedTimeout !== null) {
+      window.clearTimeout(this.disconnectedTimeout)
+      this.disconnectedTimeout = null
+    }
+  }
+
   private cleanupConnection(): void {
     this.generation += 1
     this.clearConnectionTimeout()
+    this.clearDisconnectedTimeout()
     this.removeListeners.forEach((remove) => remove())
     this.removeListeners = []
     this.localStream?.getTracks().forEach((track) => track.stop())
     this.localStream = null
+    if (this.speakingFrame !== null) window.cancelAnimationFrame(this.speakingFrame)
+    this.speakingFrame = null
+    this.analyser = null
+    if (this.audioContext) void this.audioContext.close().catch(() => {})
+    this.audioContext = null
+    this.speakingListener?.(false)
     if (this.pc) {
       this.pc.onicecandidate = null
       this.pc.ontrack = null

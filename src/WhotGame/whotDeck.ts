@@ -17,6 +17,16 @@ export interface Player {
   id: string
   name: string
   isHuman: boolean
+  email?: string
+  photoURL?: string | null
+  avatarId?: string
+  avatarStyle?: 'preset' | 'dicebear'
+  avatarFrameId?: string
+  titleId?: string | null
+  badgeId?: string | null
+  cardBackId?: string
+  tableThemeId?: string
+  showcaseBadgeIds?: string[]
   hand: Card[]
   calledLastCard: boolean
   botTier: BotTier
@@ -521,52 +531,60 @@ export function selectBotCard(
 
   let chosenCard: Card = legalCards[0]
 
-  if (bot.botTier === 'chill') {
+  const personality = bot.name.trim().toLowerCase()
+  if (personality === 'kofi' || bot.botTier === 'chill') {
     // Chill: Pick random valid card
     const buffer = new Uint32Array(1)
     crypto.getRandomValues(buffer)
     const idx = Number(BigInt(buffer[0]) % BigInt(legalCards.length))
     chosenCard = legalCards[idx]
-  } else if (bot.botTier === 'sharp') {
+    if (personality === 'kofi') {
+      const highCards = legalCards.filter((card) => !card.isAction && card.value >= 7)
+      if (highCards.length) chosenCard = highCards.sort((a, b) => b.value - a.value)[0]
+    }
+  } else if (personality === 'amaka' || bot.botTier === 'sharp') {
     // Sharp:
     // 1. If someone low on cards, play 2s or 5s
     const attackCard = legalCards.find((c) => c.value === 2 || c.value === 5)
     if (opponentLowOnCards && attackCard) {
       chosenCard = attackCard
     } else {
-      // Prefer highest-value non-wild/action first, hold 20 & 1 until needed
-      const nonWilds = legalCards.filter((c) => !c.isWild && c.value !== 1)
+      // Amaka preserves penalty cards; otherwise she prioritizes flexible matching cards.
+      const nonWilds = legalCards.filter((c) => !c.isWild && c.value !== 1 && !(personality === 'amaka' && [2, 5, 14].includes(c.value)))
       if (nonWilds.length > 0) {
-        nonWilds.sort((a, b) => b.value - a.value)
+        nonWilds.sort((a, b) => (b.suit === activeSuit ? 1 : 0) - (a.suit === activeSuit ? 1 : 0) || b.value - a.value)
         chosenCard = nonWilds[0]
+      } else if (personality === 'amaka' && legalCards.some((card) => ![2, 5, 14].includes(card.value) && !card.isWild)) {
+        chosenCard = legalCards.filter((card) => ![2, 5, 14].includes(card.value) && !card.isWild).sort((a, b) => b.value - a.value)[0]
       } else {
         chosenCard = legalCards[0]
       }
     }
-  } else if (bot.botTier === 'ruthless') {
-    // Ruthless:
-    // If bot has <= 2 cards, use Suspension (8) or Hold On (1) or Wild (20) to close game
-    const winningAction = legalCards.find((c) => c.value === 8 || c.value === 1 || c.isWild)
-    if (bot.hand.length <= 2 && winningAction) {
-      chosenCard = winningAction
-    } else if (opponentLowOnCards) {
-      // Ambush with 2s, 5s, or General Market (14)
-      const ambush = legalCards.find((c) => c.value === 2 || c.value === 5 || c.value === 14)
-      if (ambush) {
-        chosenCard = ambush
-      } else {
-        legalCards.sort((a, b) => b.value - a.value)
-        chosenCard = legalCards[0]
-      }
+  } else if (personality === 'tunde' || bot.botTier === 'ruthless') {
+    const earlyWhot = legalCards.find((card) => card.isWild || card.value === 20)
+    if (personality === 'tunde' && bot.hand.length > 3 && earlyWhot) {
+      chosenCard = earlyWhot
     } else {
-      // Normal play: save actions (2, 5, 8, 20), dump high numbers
-      const nonActions = legalCards.filter((c) => !c.isAction)
-      if (nonActions.length > 0) {
-        nonActions.sort((a, b) => b.value - a.value)
-        chosenCard = nonActions[0]
+      const winningAction = legalCards.find((card) => card.value === 8 || card.value === 1 || card.isWild)
+      if (bot.hand.length <= 2 && winningAction) {
+        chosenCard = winningAction
+      } else if (opponentLowOnCards) {
+        const ambush = legalCards.find((card) => card.value === 2 || card.value === 5 || card.value === 14)
+        if (ambush) {
+          chosenCard = ambush
+        } else {
+          legalCards.sort((a, b) => b.value - a.value)
+          chosenCard = legalCards[0]
+        }
       } else {
-        legalCards.sort((a, b) => b.value - a.value)
-        chosenCard = legalCards[0]
+        const nonActions = legalCards.filter((card) => !card.isAction)
+        if (nonActions.length > 0) {
+          nonActions.sort((a, b) => b.value - a.value)
+          chosenCard = nonActions[0]
+        } else {
+          legalCards.sort((a, b) => b.value - a.value)
+          chosenCard = legalCards[0]
+        }
       }
     }
   }

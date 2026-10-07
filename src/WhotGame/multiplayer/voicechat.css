@@ -34,3 +34,6 @@
   .vc-status-text { font-size: 9px; }
   .vc-action-btn, .vc-stop-btn { min-height: 38px; padding: 0 8px; }
 }
+.vc-speaking-label { color: #72e0ae; font: 600 10px 'DM Mono', monospace; }
+.vc-container.is-speaking .vc-status-dot { background: #52e3a1; box-shadow: 0 0 0 4px rgba(82,227,161,.12), 0 0 12px rgba(82,227,161,.4); }
+html.whot-voice-speaking .online-local-player .player-identity-avatar { box-shadow: 0 0 0 2px rgba(82,227,161,.48), 0 0 13px rgba(82,227,161,.25); }

@@ -9,6 +9,14 @@ export interface PlayerData {
   displayName: string
   email: string
   photoURL?: string | null
+  avatarId?: string
+  avatarStyle?: 'preset' | 'dicebear'
+  avatarFrameId?: string
+  titleId?: string | null
+  badgeId?: string | null
+  cardBackId?: string
+  tableThemeId?: string
+  showcaseBadgeIds?: string[]
 }
 
 export interface VoiceSignalPayload {
@@ -23,8 +31,22 @@ export interface RoomPlayer {
   isHost: boolean
   calledLastCard?: boolean
   photoURL?: string | null
+  avatarId?: string
+  avatarStyle?: 'preset' | 'dicebear'
+  avatarFrameId?: string
+  titleId?: string | null
+  badgeId?: string | null
+  cardBackId?: string
+  tableThemeId?: string
+  showcaseBadgeIds?: string[]
   isAdmin?: boolean
   isBot?: boolean
+}
+
+export interface PlayerEmoteData {
+  roomId: string
+  uid: string
+  emote: 'laugh' | 'fire' | 'skull' | 'brain' | 'flag' | 'lightning'
 }
 
 export interface NetworkCard {
@@ -266,6 +288,14 @@ class GameSocket {
       name: displayName,
       uid: user.uid,
       photoURL: playerData?.photoURL ?? user.photoURL ?? null,
+      avatarId: playerData?.avatarId,
+      avatarStyle: playerData?.avatarStyle,
+      avatarFrameId: playerData?.avatarFrameId,
+      titleId: playerData?.titleId,
+      badgeId: playerData?.badgeId,
+      cardBackId: playerData?.cardBackId,
+      tableThemeId: playerData?.tableThemeId,
+      showcaseBadgeIds: playerData?.showcaseBadgeIds,
     }
 
     socket.emit('join_queue', payload, callback)
@@ -273,6 +303,10 @@ class GameSocket {
 
   leaveQueue(callback?: (response: unknown) => void): void {
     this.socket?.emit('leave_queue', callback)
+  }
+
+  sendEmote(payload: PlayerEmoteData): void {
+    this.connect().emit('player_emote', payload)
   }
 
   async createRoom(
@@ -302,6 +336,14 @@ class GameSocket {
       displayName,
       email: user.email ?? '',
       photoURL: playerData?.photoURL ?? user.photoURL ?? null,
+      avatarId: playerData?.avatarId,
+      avatarStyle: playerData?.avatarStyle,
+      avatarFrameId: playerData?.avatarFrameId,
+      titleId: playerData?.titleId,
+      badgeId: playerData?.badgeId,
+      cardBackId: playerData?.cardBackId,
+      tableThemeId: playerData?.tableThemeId,
+      showcaseBadgeIds: playerData?.showcaseBadgeIds,
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
@@ -334,6 +376,14 @@ class GameSocket {
       displayName,
       email: user.email ?? '',
       photoURL: playerData?.photoURL ?? user.photoURL ?? null,
+      avatarId: playerData?.avatarId,
+      avatarStyle: playerData?.avatarStyle,
+      avatarFrameId: playerData?.avatarFrameId,
+      titleId: playerData?.titleId,
+      badgeId: playerData?.badgeId,
+      cardBackId: playerData?.cardBackId,
+      tableThemeId: playerData?.tableThemeId,
+      showcaseBadgeIds: playerData?.showcaseBadgeIds,
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
@@ -623,6 +673,12 @@ class GameSocket {
     const socket = this.connect()
     socket.on('opponent_called_whot', cb)
     return () => socket.off('opponent_called_whot', cb)
+  }
+
+  onOpponentEmote(cb: (data: PlayerEmoteData) => void): () => void {
+    const socket = this.connect()
+    socket.on('opponent_emote', cb)
+    return () => socket.off('opponent_emote', cb)
   }
 
   onOpponentDisconnected(cb: (data?: { uid?: string }) => void): () => void {

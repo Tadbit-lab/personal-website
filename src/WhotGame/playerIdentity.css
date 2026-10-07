@@ -27,6 +27,14 @@
   color: #081510;
   font: 800 13px/1 'Manrope', sans-serif;
 }
+.shared-avatar { display: flex; width: 100%; height: 100%; }
+.player-avatar-frame { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 2px solid transparent; }
+.player-avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.player-avatar-fallback { display: grid; place-items: center; width: 100%; height: 100%; background: #214338; color: #e2e8e4; font-weight: 800; }
+.player-avatar-frame.is-thin_steel { border-color: #aab6bd; }
+.player-avatar-frame.is-gold_ring { border-color: #d4af37; }
+.player-avatar-frame.is-streak_ring { border-color: #52cdb0; }
+.player-avatar-frame.is-champion_laurel { border-color: #d4af37; box-shadow: 0 0 0 2px rgba(212,175,55,.25); }
 
 .player-identity.is-admin .player-identity-avatar {
   border: 1.75px solid var(--admin-gold);
@@ -79,6 +87,8 @@
   width: 17px;
   height: 17px;
 }
+.player-showcase-mark { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 17px; height: 17px; color: #d4af37; }
+.player-showcase-mark .cosmetic-mark { width: 15px; height: 15px; }
 
 .player-admin-badge {
   display: inline-flex;

@@ -116,6 +116,109 @@
   .leaderboard-mobile-stats { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 8px 14px; color: #91a09a; font: 10px 'DM Mono', monospace; }
 }
 
+.profile-cosmetic-section {
+  min-width: 0;
+  margin: 0 0 22px;
+  padding: 16px;
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 12px;
+  background: rgba(4, 12, 10, .22);
+}
+.profile-cosmetic-section > h2,
+.profile-cosmetic-section > legend { margin: 0 0 12px; padding: 0; color: #dce5df; font: 700 13px 'DM Mono', monospace; }
+.profile-option-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 9px; }
+.profile-theme-option {
+  display: grid; grid-template-rows: 56px auto 1fr; gap: 7px; min-width: 0; min-height: 112px;
+  padding: 9px; border: 1px solid rgba(148,163,184,.19); border-radius: 9px;
+  background: #111a17; color: #e2e8e4; text-align: left; cursor: pointer;
+}
+.profile-option {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 4px 9px;
+  min-width: 0; min-height: 72px; padding: 10px; border: 1px solid rgba(148,163,184,.19);
+  border-radius: 9px; background: #111a17; color: #e2e8e4; text-align: left; cursor: pointer;
+}
+.profile-option > strong, .profile-option > small, .profile-pin-status { grid-column: 2; }
+.profile-option > strong { font: 700 10px 'DM Mono', monospace; }
+.profile-option > small, .profile-pin-status { color: #91a09a; font-size: 10px; line-height: 1.35; }
+.profile-option-mark { grid-column: 1; grid-row: 1 / span 3; display: grid; place-items: center; width: 28px; height: 28px; color: #aebcb5; }
+.profile-option-mark svg { width: 24px; height: 24px; }
+.profile-option.is-selected { border-color: #63d6ad; box-shadow: 0 0 0 2px rgba(99,214,173,.11); }
+.profile-option:disabled { opacity: .48; cursor: not-allowed; }
+.profile-showcase-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.profile-showcase-heading h2 { margin: 0; color: #dce5df; font: 700 13px 'DM Mono', monospace; }
+.profile-showcase-heading > span { color: #91a09a; font: 10px 'DM Mono', monospace; white-space: nowrap; }
+.profile-empty-state { color: #91a09a; font-size: 12px; }
+.profile-pin-status { color: #63d6ad; font: 9px 'DM Mono', monospace; text-transform: uppercase; }
+.profile-theme-option strong { font: 700 10px 'DM Mono', monospace; }
+.profile-theme-option small { color: #91a09a; font-size: 10px; line-height: 1.35; }
+.profile-theme-option.is-selected { border-color: #63d6ad; box-shadow: 0 0 0 2px rgba(99,214,173,.11); }
+.profile-theme-option:focus-visible,
+.profile-avatar-mode button:focus-visible,
+.profile-title-options button:focus-visible { outline: 2px solid #63d6ad; outline-offset: 2px; }
+.profile-theme-preview { display: block; width: 100%; height: 56px; border: 1px solid rgba(255,255,255,.16); border-radius: 6px; }
+.frame-preview { display: grid; place-items: center; background: #101715; }
+.frame-preview::after { content: ''; width: 32px; height: 32px; border: 2px solid #65716b; border-radius: 50%; background: #26332e; }
+.frame-preview-frame-preview-none::after { border-color: transparent; }
+.frame-preview-frame-preview-thin_steel::after { border-color: #aab6bd; }
+.frame-preview-frame-preview-gold_ring::after { border-color: #d4af37; }
+.frame-preview-frame-preview-streak_ring::after { border-color: #52cdb0; }
+.frame-preview-frame-preview-champion_laurel::after { border-color: #d4af37; box-shadow: -7px 0 0 -5px #d4af37, 7px 0 0 -5px #d4af37; }
+.card-back-preview { background: #14253b; }
+.card-back-preview-classic { background: repeating-linear-gradient(45deg,#172b43 0 5px,#203b56 5px 7px); }
+.card-back-preview-ankara { background: repeating-conic-gradient(#bd694d 0 25%,#163d37 0 50%) 0/16px 16px; }
+.card-back-preview-gold_foil { background: repeating-linear-gradient(135deg,#17191a 0 7px,#8d702c 8px,#17191a 10px); }
+.card-back-preview-midnight_neon { background: repeating-linear-gradient(135deg,#111c26 0 8px,#167b79 9px,#111c26 11px); }
+.card-back-preview-naija_stripe { background: linear-gradient(90deg,#08784f 0 33%,#f2f0e9 33% 66%,#08784f 66%); }
+.card-back-preview-obsidian { background: linear-gradient(145deg,#272b2c,#080a0b); }
+.felt-preview-lagos_green { background: radial-gradient(ellipse,#1d704e,#103d31); }
+.felt-preview-warri_emerald { background: radial-gradient(ellipse,#116b53,#082d2a); }
+.felt-preview-royal_gold { background: radial-gradient(ellipse,#5c4a1c,#1b211b); }
+.felt-preview-night_black { background: radial-gradient(ellipse,#333a38,#101413); }
+.profile-avatar-mode { display: flex; gap: 8px; margin: 16px 0 10px; }
+.profile-avatar-dropzone { display: flex; align-items: center; gap: 12px; margin: 12px 0 16px; padding: 12px; border: 1px dashed rgba(148,163,184,.35); border-radius: 10px; background: rgba(0,0,0,.16); }
+.profile-avatar-dropzone.is-uploading { border-color: rgba(99,214,173,.6); }
+.profile-avatar-dropzone > .player-avatar-frame { flex: 0 0 54px; width: 54px; height: 54px; }
+.profile-avatar-dropzone > div { display: grid; gap: 4px; min-width: 0; }
+.profile-avatar-dropzone > div strong { color: #e2e8e4; font-size: 12px; }
+.profile-avatar-dropzone > div span { color: #91a09a; font-size: 10px; }
+.profile-avatar-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+.profile-upload-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; margin-left: auto; padding: 8px 10px; border: 1px solid rgba(99,214,173,.38); border-radius: 7px; background: rgba(36,130,96,.17); color: #c3efdc; font: 600 10px 'DM Mono', monospace; cursor: pointer; }
+.profile-upload-button:disabled { opacity: .6; cursor: wait; }
+.profile-upload-spinner { width: 15px; height: 15px; animation: profile-upload-spin .8s linear infinite; }
+@keyframes profile-upload-spin { to { transform: rotate(360deg); } }
+.profile-avatar-mode button, .profile-title-options button { min-height: 40px; padding: 8px 12px; border: 1px solid rgba(148,163,184,.2); border-radius: 7px; background: #111a17; color: #cbd5d0; cursor: pointer; }
+.profile-avatar-mode button.is-selected, .profile-title-options button.is-selected { border-color: #63d6ad; color: #b8ead4; }
+.profile-generator { max-width: 280px; margin: 12px 0 20px; }
+.profile-section-copy { color: #91a09a; font-size: 11px; }
+.profile-generator .player-avatar-frame { width: 72px; height: 72px; }
+.profile-title-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-title-options button { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; }
+.profile-title-options button small { color: #91a09a; font-size: 9px; }
+.profile-title-options button.is-locked { opacity: .55; cursor: not-allowed; }
+.profile-progression { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-progression span { padding: 8px 10px; border: 1px solid rgba(148,163,184,.17); border-radius: 7px; background: rgba(0,0,0,.2); color: #9aa8a1; font: 10px 'DM Mono', monospace; }
+.profile-progression strong { color: #e8c872; }
+.profile-achievement-count { margin: 0 0 14px; color: #91a09a; font-size: 11px; }
+.player-avatar-frame { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 2px solid transparent; }
+.player-avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.player-avatar-fallback { display: grid; place-items: center; width: 100%; height: 100%; background: #214338; color: #e2e8e4; font-weight: 800; }
+.player-avatar-frame.is-thin_steel { border-color: #aab6bd; }
+.player-avatar-frame.is-gold_ring { border-color: #d4af37; }
+.player-avatar-frame.is-streak_ring { border-color: #52cdb0; }
+.player-avatar-frame.is-champion_laurel { border-color: #d4af37; box-shadow: 0 0 0 2px rgba(212,175,55,.25); }
+.profile-showcase-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.whot-opponent-identity { max-width: 100%; }
+.whot-opponent-identity .player-identity-name { max-width: 130px; }
+@media (hover: hover) and (pointer: fine) {
+  .profile-theme-option:hover:not(:disabled) { border-color: rgba(99,214,173,.48); transform: translateY(-1px); }
+}
+@media (max-width: 480px) {
+  .profile-cosmetic-section { padding: 12px; }
+  .profile-option-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-avatar-dropzone { flex-wrap: wrap; }
+  .profile-upload-button { margin-left: 66px; }
+}
+
 .whot-leaderboard-panel { width: min(100%, 1080px); }
 .leaderboard-self-summary {
   position: sticky;

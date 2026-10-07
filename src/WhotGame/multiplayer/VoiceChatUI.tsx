@@ -20,6 +20,7 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
   const [status, setStatus] = useState<VoiceChatStatus>('connecting')
   const [errorMessage, setErrorMessage] = useState('')
   const [muted, setMuted] = useState(voiceChat.muted)
+  const [speaking, setSpeaking] = useState(false)
 
   const start = useCallback(async () => {
     setErrorMessage('')
@@ -45,6 +46,13 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
     }
   }, [roomId, start])
 
+  useEffect(() => voiceChat.subscribeSpeaking(setSpeaking), [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('whot-voice-speaking', speaking)
+    return () => document.documentElement.classList.remove('whot-voice-speaking')
+  }, [speaking])
+
   const toggleMute = () => {
     if (muted) voiceChat.unmute()
     else voiceChat.mute()
@@ -57,8 +65,9 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
   }
 
   return (
-    <aside className="vc-container" role="region" aria-label="Voice chat controls">
+    <aside className={`vc-container${speaking ? ' is-speaking' : ''}`} role="region" aria-label="Voice chat controls">
       <span className={`vc-status-dot is-${status}`} aria-hidden="true" />
+      {speaking && <span className="vc-speaking-label">Speaking</span>}
       <span className="vc-status-text" role="status" title={errorMessage || undefined}>
         {(status === 'error' || status === 'mic-denied') && errorMessage ? errorMessage : statusLabels[status]}
       </span>

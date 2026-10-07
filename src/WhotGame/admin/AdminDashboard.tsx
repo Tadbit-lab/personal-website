@@ -21,6 +21,8 @@ interface AdminData {
   actionErrors: number
   forfeitRate: number
   memory?: { heapUsed: number; heapTotal: number }
+  degraded?: boolean
+  cached?: boolean
 }
 
 interface AuditEntry {
@@ -144,6 +146,8 @@ export default function AdminDashboard() {
   const [notices, setNotices] = useState<Notice[]>([])
   const [ghostSnapshot, setGhostSnapshot] = useState<AdminGhostSnapshot | null>(null)
   const [command, setCommand] = useState('')
+  const [commandHistory, setCommandHistory] = useState<string[]>([])
+  const [historyIndex, setHistoryIndex] = useState(-1)
   const [commandOutput, setCommandOutput] = useState('Type help to view admin commands.')
   const [happyMultiplierInput, setHappyMultiplierInput] = useState('2')
   const [happyDurationInput, setHappyDurationInput] = useState('60')
@@ -493,6 +497,8 @@ export default function AdminDashboard() {
     const input = command.trim()
     if (!input) return
     const [root, ...args] = input.split(/\s+/)
+    setCommandHistory((history) => [...history.slice(-49), input])
+    setHistoryIndex(-1)
     const say = (message: string) => setCommandOutput(`whot> ${input}\n${message}`)
     setWorking(true)
     setError('')
@@ -600,6 +606,7 @@ export default function AdminDashboard() {
         </header>
 
         {error && <p className="admin-feedback is-error" role="alert">{error}</p>}
+        {snapshot.metrics.degraded && <div className="admin-alert-degraded" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2L12 3Zm0 6v5m0 3v.1" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>Firestore quota exceeded — displaying cached data</div>}
         {notice && <p className="admin-feedback" role="status">{notice}</p>}
 
         <LiveTelemetryChart />
@@ -626,7 +633,31 @@ export default function AdminDashboard() {
           <pre className="admin-cli-output" aria-live="polite">{commandOutput}</pre>
           <form className="admin-cli-form" onSubmit={(event) => void runCommand(event)}>
             <label htmlFor="admin-command">whot&gt;</label>
-            <input id="admin-command" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="help" autoComplete="off" />
+            <input
+              id="admin-command"
+              list="admin-command-suggestions"
+              value={command}
+              onChange={(event) => { setCommand(event.target.value); setHistoryIndex(-1) }}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowUp' && commandHistory.length) {
+                  event.preventDefault()
+                  const next = Math.min(commandHistory.length - 1, historyIndex + 1)
+                  setHistoryIndex(next)
+                  setCommand(commandHistory[commandHistory.length - 1 - next])
+                } else if (event.key === 'ArrowDown' && historyIndex >= 0) {
+                  event.preventDefault()
+                  const next = historyIndex - 1
+                  setHistoryIndex(next)
+                  setCommand(next < 0 ? '' : commandHistory[commandHistory.length - 1 - next])
+                }
+              }}
+              placeholder="help"
+              autoComplete="off"
+            />
+            <datalist id="admin-command-suggestions">
+              <option value="help" /><option value="rooms" /><option value="status" />
+              {snapshot.rooms.map((room) => <option key={room.roomId} value={`room ${room.roomId} spectate`} />)}
+            </datalist>
             <button className="admin-control-button" type="submit" disabled={working || !command.trim()}>Run</button>
           </form>
         </section>

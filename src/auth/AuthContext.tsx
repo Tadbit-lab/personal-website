@@ -19,7 +19,22 @@ import {
 } from 'firebase/firestore'
 import { auth, db } from '../firebase'
 import { isBadgeUnlocked, isPickableBadgeId, PICKABLE_BADGE_IDS, type BadgeId } from '../WhotGame/badges/badgeCatalog'
+import {
+  AVATAR_FRAMES,
+  CARD_BACKS,
+  TABLE_THEMES,
+  TITLES,
+  type AvatarFrameId,
+  type CardBackId,
+  type TableThemeId,
+  type TitleId,
+} from '../WhotGame/profile/cosmeticsCatalog'
+import { ACHIEVEMENTS, type AchievementId } from '../WhotGame/profile/cosmeticsCatalog'
 
+type EditableProfile = Pick<UserProfile,
+  | 'displayName' | 'photoURL' | 'avatarId' | 'avatarStyle' | 'cardBackId'
+  | 'tableThemeId' | 'avatarFrameId' | 'titleId' | 'badgeId' | 'showcaseBadgeIds'
+>
 interface AuthContextValue {
   currentUser: User | null
   profile: UserProfile | null
@@ -29,7 +44,7 @@ interface AuthContextValue {
   loginWithGoogle: () => Promise<User>
   logout: () => Promise<void>
   updateGamertag: (name: string) => Promise<void>
-  updateUserProfile: (profile: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL' | 'badgeId'>>) => Promise<void>
+  updateUserProfile: (profile: Partial<EditableProfile>) => Promise<void>
   isAdmin: boolean
 }
 
@@ -38,7 +53,15 @@ export interface UserProfile {
   email: string
   displayName: string
   avatarId: string
-  photoURL: string
+  photoURL: string | null
+  avatarStyle: 'preset' | 'dicebear'
+  cardBackId: CardBackId
+  tableThemeId: TableThemeId
+  avatarFrameId: AvatarFrameId
+  titleId: TitleId | null
+  showcaseBadgeIds: string[]
+  achievementsUnlocked: string[]
+  xp: number
   wins: number
   losses: number
   winStreak: number
@@ -49,7 +72,19 @@ export interface UserProfile {
   updatedAt?: unknown
 }
 
-const defaultAvatarURL = '/images/avatars/avatar_01.png'
+const defaultProfileCosmetics = {
+  avatarId: 'avatar_01',
+  avatarStyle: 'preset' as const,
+  photoURL: null,
+  cardBackId: 'classic' as const,
+  tableThemeId: 'lagos_green' as const,
+  avatarFrameId: 'none' as const,
+  titleId: null,
+  badgeId: null,
+  showcaseBadgeIds: [] as string[],
+  achievementsUnlocked: [] as string[],
+  xp: 0,
+}
 
 async function ensureUserProfile(user: User): Promise<UserProfile> {
   const userRef = doc(db, 'users', user.uid)
@@ -59,14 +94,12 @@ async function ensureUserProfile(user: User): Promise<UserProfile> {
     uid: user.uid,
     email: user.email ?? '',
     displayName: user.displayName || user.email?.split('@')[0] || 'Player',
-    avatarId: 'avatar_01',
-    photoURL: user.photoURL || defaultAvatarURL,
+    ...defaultProfileCosmetics,
     wins: 0,
     losses: 0,
     winStreak: 0,
     bestWinStreak: 0,
     matchesPlayed: 0,
-    badgeId: null,
   }
 
   if (!snapshot.exists()) {
@@ -75,8 +108,14 @@ async function ensureUserProfile(user: User): Promise<UserProfile> {
       email: defaults.email,
       displayName: defaults.displayName,
       avatarId: defaults.avatarId,
+      avatarStyle: defaults.avatarStyle,
       photoURL: defaults.photoURL,
+      cardBackId: defaults.cardBackId,
+      tableThemeId: defaults.tableThemeId,
+      avatarFrameId: defaults.avatarFrameId,
+      titleId: defaults.titleId,
       badgeId: defaults.badgeId,
+      showcaseBadgeIds: defaults.showcaseBadgeIds,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     })
@@ -84,15 +123,34 @@ async function ensureUserProfile(user: User): Promise<UserProfile> {
   }
 
   const missingFields: Record<string, unknown> = {}
-  const profileDefaults = ['displayName', 'avatarId', 'photoURL', 'badgeId'] as const
+  const profileDefaults = [
+    'displayName', 'avatarId', 'avatarStyle', 'photoURL', 'cardBackId',
+    'tableThemeId', 'avatarFrameId', 'titleId', 'badgeId', 'showcaseBadgeIds',
+  ] as const
   for (const key of profileDefaults) {
     const value = defaults[key]
-    if (existing[key] === undefined || existing[key] === null) missingFields[key] = value
+    if (existing[key] === undefined || (existing[key] === null && key !== 'titleId' && key !== 'badgeId')) missingFields[key] = value
   }
   if (Object.keys(missingFields).length > 0) {
     await setDoc(userRef, { ...missingFields, updatedAt: serverTimestamp() }, { merge: true })
   }
   const mergedProfile = { ...defaults, ...existing, ...missingFields } as UserProfile
+  const stats = {
+    wins: typeof mergedProfile.wins === 'number' ? mergedProfile.wins : 0,
+    matchesPlayed: typeof mergedProfile.matchesPlayed === 'number' ? mergedProfile.matchesPlayed : 0,
+    winStreak: typeof mergedProfile.winStreak === 'number' ? mergedProfile.winStreak : 0,
+  }
+  const thresholdAchievements: AchievementId[] = []
+  if (stats.wins >= 1) thresholdAchievements.push('first_win')
+  if (stats.wins >= 10) thresholdAchievements.push('wins_10')
+  if (stats.wins >= 25) thresholdAchievements.push('wins_25')
+  if (stats.winStreak >= 3) thresholdAchievements.push('undefeated_3')
+  if (stats.matchesPlayed >= 10) thresholdAchievements.push('table_regular')
+  const achievementIds = new Set<string>([
+    ...(Array.isArray(mergedProfile.achievementsUnlocked) ? mergedProfile.achievementsUnlocked : []),
+    ...thresholdAchievements,
+  ])
+  mergedProfile.achievementsUnlocked = ACHIEVEMENTS.filter((entry) => achievementIds.has(entry.id)).map((entry) => entry.id)
   const badgeId = isPickableBadgeId(mergedProfile.badgeId)
     && isBadgeUnlocked(mergedProfile.badgeId, {
       winStreak: typeof mergedProfile.winStreak === 'number' ? mergedProfile.winStreak : 0,
@@ -233,7 +291,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signOut(auth)
   }
 
-  const updateUserProfile = async (updates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL' | 'badgeId'>>) => {
+  const updateUserProfile = async (updates: Partial<EditableProfile>) => {
     const user = auth.currentUser
     if (!user) return
     const cleanName = updates.displayName?.trim()
@@ -241,13 +299,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Gamertag must be between 3 and 16 characters.')
     }
 
-    const safeUpdates: Partial<Pick<UserProfile, 'displayName' | 'avatarId' | 'photoURL' | 'badgeId'>> = {}
+    const safeUpdates: Partial<EditableProfile> = {}
     if (cleanName) safeUpdates.displayName = cleanName
     if (updates.avatarId !== undefined) {
       if (!/^avatar_(0[1-9]|1[0-2])$/.test(updates.avatarId)) throw new Error('Choose a valid avatar.')
       safeUpdates.avatarId = updates.avatarId
     }
     if (updates.photoURL !== undefined) safeUpdates.photoURL = updates.photoURL
+    if (updates.avatarStyle !== undefined) {
+      if (updates.avatarStyle !== 'preset' && updates.avatarStyle !== 'dicebear') throw new Error('Choose a valid avatar style.')
+      safeUpdates.avatarStyle = updates.avatarStyle
+    }
+    if (updates.cardBackId !== undefined) {
+      if (!CARD_BACKS.some((entry) => entry.id === updates.cardBackId)) throw new Error('Choose a valid card back.')
+      safeUpdates.cardBackId = updates.cardBackId
+    }
+    if (updates.tableThemeId !== undefined) {
+      if (!TABLE_THEMES.some((entry) => entry.id === updates.tableThemeId)) throw new Error('Choose a valid table theme.')
+      safeUpdates.tableThemeId = updates.tableThemeId
+    }
+    if (updates.avatarFrameId !== undefined) {
+      if (!AVATAR_FRAMES.some((entry) => entry.id === updates.avatarFrameId)) throw new Error('Choose a valid avatar frame.')
+      safeUpdates.avatarFrameId = updates.avatarFrameId
+    }
+    if (updates.titleId !== undefined) {
+      if (updates.titleId !== null && !TITLES.some((entry) => entry.id === updates.titleId)) throw new Error('Choose a valid title.')
+      const wins = profile?.wins ?? 0
+      const matchesPlayed = profile?.matchesPlayed ?? 0
+      const winStreak = profile?.winStreak ?? 0
+      const titleRequirements: Partial<Record<TitleId, boolean>> = {
+        the_seer: winStreak >= 3,
+        market_boss: matchesPlayed >= 10,
+        last_card: wins >= 1,
+        sharp_player: wins >= 10,
+        senior_man: wins >= 25,
+        table_kingpin: false,
+      }
+      if (updates.titleId && !titleRequirements[updates.titleId]) throw new Error('That title is not unlocked yet.')
+      safeUpdates.titleId = updates.titleId
+    }
+    if (updates.showcaseBadgeIds !== undefined) {
+      if (updates.showcaseBadgeIds.length > 3 || new Set(updates.showcaseBadgeIds).size !== updates.showcaseBadgeIds.length) {
+        throw new Error('Pin up to three different achievements.')
+      }
+      const unlocked = new Set(profile?.achievementsUnlocked ?? [])
+      if (updates.showcaseBadgeIds.some((id) => !unlocked.has(id))) throw new Error('Only unlocked achievements can be showcased.')
+      safeUpdates.showcaseBadgeIds = updates.showcaseBadgeIds
+    }
+    if (updates.photoURL !== undefined && updates.photoURL !== null) {
+      const isCloudinaryURL = /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\//.test(updates.photoURL)
+      if (isCloudinaryURL) {
+        if (updates.photoURL.length > 1000) throw new Error('Choose a valid uploaded avatar URL.')
+      } else if (updates.avatarStyle === 'dicebear' || profile?.avatarStyle === 'dicebear') {
+        const allowed = /^https:\/\/api\.dicebear\.com\/7\.x\/(bottts|identicon)\/svg\?seed=/.test(updates.photoURL)
+        if (!allowed || updates.photoURL.length > 1000) throw new Error('Choose a valid generated avatar URL.')
+      } else throw new Error('Choose a recognized avatar image URL.')
+    }
     if (updates.badgeId !== undefined) {
       if (updates.badgeId !== null) {
         if (!PICKABLE_BADGE_IDS.includes(updates.badgeId)) {
@@ -280,11 +387,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (previousTag) await deleteDoc(doc(db, 'gamertags', previousTag)).catch(() => {})
     }
 
-    const authUpdates: { displayName?: string; photoURL?: string } = {}
+    const authUpdates: { displayName?: string; photoURL?: string | null } = {}
     if (safeUpdates.displayName) authUpdates.displayName = safeUpdates.displayName
-    if (safeUpdates.photoURL) authUpdates.photoURL = safeUpdates.photoURL
-    if (Object.keys(authUpdates).length > 0) await updateProfile(user, authUpdates)
+    if (safeUpdates.photoURL !== undefined) authUpdates.photoURL = safeUpdates.photoURL
     await updateDoc(doc(db, 'users', user.uid), { ...safeUpdates, updatedAt: serverTimestamp() })
+    try {
+      if (Object.keys(authUpdates).length > 0) await updateProfile(user, authUpdates)
+    } catch (profileError) {
+      if (safeUpdates.photoURL !== undefined) {
+        await updateDoc(doc(db, 'users', user.uid), { photoURL: profile?.photoURL ?? null, updatedAt: serverTimestamp() }).catch(() => {})
+      }
+      throw profileError
+    }
     setCurrentUser({ ...user, ...authUpdates } as User)
     setProfile((previous) => previous ? { ...previous, ...safeUpdates } : previous)
   }

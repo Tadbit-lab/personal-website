@@ -23,6 +23,9 @@ import SuitPicker from '../SuitPicker'
 import TableCenter from '../TableCenter'
 import { isMuted, playCardDrop, playDrawCard, playPenalty, playWhot, playWin } from '../soundEngine'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import { isPickableBadgeId } from '../badges/badgeCatalog'
+import EmoteWheel, { EmoteGlyph, type EmoteId } from './EmoteWheel'
+import { useAuth } from '../../auth/AuthContext'
 import { analyzeMatch, type AnalyzableTurn, type PlayerAnalysis } from '../analysis/GameAnalysisEngine'
 import { gameSocket, type GameStatePayload, type MatchFoundPayload, type NetworkCard, type RoomPlayer } from './GameSocket'
 import '../whot.css'
@@ -75,6 +78,15 @@ function stateFromSnapshot(
       id: roomPlayer.uid,
       name: roomPlayer.name,
       isHuman: !roomPlayer.isBot,
+      photoURL: roomPlayer.photoURL,
+      avatarId: roomPlayer.avatarId,
+      avatarStyle: roomPlayer.avatarStyle,
+      avatarFrameId: roomPlayer.avatarFrameId,
+      titleId: roomPlayer.titleId,
+      badgeId: roomPlayer.badgeId,
+      cardBackId: roomPlayer.cardBackId,
+      tableThemeId: roomPlayer.tableThemeId,
+      showcaseBadgeIds: roomPlayer.showcaseBadgeIds,
       hand: roomPlayer.uid === localPlayerUid
         ? localHand
         : Array.from({ length: count }, (_, index) => placeholderCard(`hidden-${roomPlayer.uid}-${index}`, index)),
@@ -168,6 +180,7 @@ export default function OnlineWhotGame({
   localPlayerIsAdmin,
   onLeave,
 }: OnlineWhotGameProps) {
+  const { profile } = useAuth()
   const [gameState, setGameState] = useState<GameState>(() =>
     stateFromSnapshot(matchData.gameState, matchData, localPlayerUid, (matchData.hand ?? []).map(fromNetworkCard)),
   )
@@ -180,12 +193,14 @@ export default function OnlineWhotGame({
   const [winnerUid, setWinnerUid] = useState<string | null>(matchData.gameState?.winnerUid ?? null)
   const [postMatchAnalysis, setPostMatchAnalysis] = useState<PlayerAnalysis[]>([])
   const [analysisLoading, setAnalysisLoading] = useState(false)
+  const [emotes, setEmotes] = useState<Record<string, EmoteId>>({})
   const confirmedState = useRef(gameState)
   const pendingMoveRef = useRef<PendingOnlineMove | null>(null)
   const moveLockRef = useRef(false)
   const moveLockTimerRef = useRef<number | null>(null)
   const moveAckTimerRef = useRef<number | null>(null)
   const noticeTimerRef = useRef<number | null>(null)
+  const emoteTimersRef = useRef(new Map<string, number>())
   const gameEndedSent = useRef(false)
   const gameSetup = useMemo<MatchFoundPayload>(() => ({
     roomId: matchData.roomId,
@@ -242,10 +257,13 @@ export default function OnlineWhotGame({
   }, [gameState.players, gameState.status, matchData.matchId])
 
   useEffect(() => {
+    const emoteTimers = emoteTimersRef.current
     return () => {
       if (moveLockTimerRef.current !== null) window.clearTimeout(moveLockTimerRef.current)
       if (moveAckTimerRef.current !== null) window.clearTimeout(moveAckTimerRef.current)
       if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
+      emoteTimers.forEach((timer) => window.clearTimeout(timer))
+      emoteTimers.clear()
     }
   }, [])
 
@@ -254,6 +272,30 @@ export default function OnlineWhotGame({
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
     noticeTimerRef.current = window.setTimeout(() => setNotice(''), 3000)
   }, [])
+
+  const showPlayerEmote = useCallback((uid: string, emote: EmoteId) => {
+    setEmotes((current) => ({ ...current, [uid]: emote }))
+    const existing = emoteTimersRef.current.get(uid)
+    if (existing !== undefined) window.clearTimeout(existing)
+    const timer = window.setTimeout(() => {
+      setEmotes((current) => {
+        const next = { ...current }
+        delete next[uid]
+        return next
+      })
+      emoteTimersRef.current.delete(uid)
+    }, 2400)
+    emoteTimersRef.current.set(uid, timer)
+  }, [])
+
+  const sendEmote = (emote: EmoteId) => {
+    showPlayerEmote(localPlayerUid, emote)
+    gameSocket.sendEmote({ roomId: matchData.roomId, uid: localPlayerUid, emote })
+  }
+
+  useEffect(() => gameSocket.onOpponentEmote((payload) => {
+    if (payload.roomId === matchData.roomId) showPlayerEmote(payload.uid, payload.emote)
+  }), [matchData.roomId, showPlayerEmote])
 
   useEffect(() => {
     const applyHand = (cards: NetworkCard[]) => {
@@ -468,6 +510,14 @@ export default function OnlineWhotGame({
     isHost: matchData.players.find((player) => player.uid === localPlayerUid)?.isHost ?? false,
     photoURL: matchData.players.find((player) => player.uid === localPlayerUid)?.photoURL,
     isAdmin: localPlayerIsAdmin,
+    avatarId: matchData.players.find((player) => player.uid === localPlayerUid)?.avatarId,
+    avatarStyle: matchData.players.find((player) => player.uid === localPlayerUid)?.avatarStyle,
+    avatarFrameId: matchData.players.find((player) => player.uid === localPlayerUid)?.avatarFrameId,
+    titleId: matchData.players.find((player) => player.uid === localPlayerUid)?.titleId,
+    badgeId: matchData.players.find((player) => player.uid === localPlayerUid)?.badgeId,
+    cardBackId: matchData.players.find((player) => player.uid === localPlayerUid)?.cardBackId,
+    tableThemeId: matchData.players.find((player) => player.uid === localPlayerUid)?.tableThemeId,
+    showcaseBadgeIds: matchData.players.find((player) => player.uid === localPlayerUid)?.showcaseBadgeIds,
   }
   const winnerName = winner?.name ?? matchData.players.find((player) => player.uid === winnerUid)?.name ?? 'A player'
 
@@ -491,17 +541,19 @@ export default function OnlineWhotGame({
           {gameState.pendingPenalty > 0 && ` · Draw ${gameState.pendingPenalty} or defend with a ${gameState.penaltyType === 'two' ? '2' : '5'}`}
         </div>
 
-        <div className="game-table online-bots-table">
+        <div className={`game-table online-bots-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${gameState.players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${gameState.pendingPenalty ? ' has-pending-penalty' : ''}`}>
           <div className="zone-opp-top">
             <OpponentBar
               opponents={opponents}
               currentTurnIndex={gameState.currentTurnIndex}
               allPlayers={gameState.players}
+              emotes={emotes}
             />
           </div>
           <div className="zone-center">
             <TableCenter
               deckCount={gameState.deck.length}
+              cardBackId={profile?.cardBackId}
               discardPile={gameState.discardPile}
               activeSuit={gameState.activeSuit}
               pendingPenalty={gameState.pendingPenalty}
@@ -521,13 +573,22 @@ export default function OnlineWhotGame({
           </div>
           <div className="zone-hand">
             <div className="online-local-player glass-panel">
+              {emotes[localPlayerUid] && <span className="whot-player-emote is-local" aria-label={`Your emote: ${emotes[localPlayerUid]}`}><EmoteGlyph id={emotes[localPlayerUid]} /></span>}
               <PlayerIdentityBadge
                 name={localPlayerIdentity.name}
                 isAdmin={localPlayerIsAdmin}
                 className="online-player-identity"
                 suffix={localPlayerIdentity.isHost ? 'HOST · YOU' : 'YOU'}
+                photoURL={localPlayerIdentity.photoURL}
+                avatarId={localPlayerIdentity.avatarId}
+                avatarType={localPlayerIdentity.avatarStyle}
+                avatarFrameId={localPlayerIdentity.avatarFrameId}
+                titleId={localPlayerIdentity.titleId}
+                badgeId={isPickableBadgeId(localPlayerIdentity.badgeId) ? localPlayerIdentity.badgeId : null}
+                showcaseBadgeIds={localPlayerIdentity.showcaseBadgeIds}
               />
               <span>{localHand.length} cards</span>
+              <EmoteWheel onSelect={sendEmote} />
             </div>
             {localHand.length > 0 ? (
               <Hand

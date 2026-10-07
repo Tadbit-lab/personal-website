@@ -4,6 +4,7 @@ import { Card as CardType, PenaltyType, Suit } from './whotDeck'
 
 interface TableCenterProps {
   deckCount: number
+  cardBackId?: string
   discardPile: CardType[]
   activeSuit: Suit | null
   pendingPenalty: number
@@ -15,6 +16,7 @@ interface TableCenterProps {
 
 const TableCenter: React.FC<TableCenterProps> = ({
   deckCount,
+  cardBackId = 'classic',
   discardPile,
   activeSuit,
   pendingPenalty,
@@ -38,12 +40,12 @@ const TableCenter: React.FC<TableCenterProps> = ({
         onClick={isPlayerTurn ? onDrawDeck : undefined}
         title={isPlayerTurn ? 'Click to draw card from Market' : 'Draw Market pile'}
       >
-        <div className="whot-deck-stack">
-          {deckCount > 20 && <div className="whot-deck-layer whot-deck-layer-4" />}
-          {deckCount > 12 && <div className="whot-deck-layer whot-deck-layer-3" />}
-          {deckCount > 6 && <div className="whot-deck-layer whot-deck-layer-2" />}
-          {deckCount > 1 && <div className="whot-deck-layer whot-deck-layer-1" />}
-          <div className="whot-deck-top">
+        <div className={`whot-deck-stack card-back-${cardBackId}`}>
+          {deckCount > 20 && <div className={`whot-deck-layer whot-deck-layer-4 card-back-${cardBackId}`} />}
+          {deckCount > 12 && <div className={`whot-deck-layer whot-deck-layer-3 card-back-${cardBackId}`} />}
+          {deckCount > 6 && <div className={`whot-deck-layer whot-deck-layer-2 card-back-${cardBackId}`} />}
+          {deckCount > 1 && <div className={`whot-deck-layer whot-deck-layer-1 card-back-${cardBackId}`} />}
+          <div className={`whot-deck-top card-back-${cardBackId}`}>
             <span>WHOT</span>
           </div>
         </div>
@@ -69,7 +71,7 @@ const TableCenter: React.FC<TableCenterProps> = ({
             </div>
           )}
           {topDiscard && (
-            <div className="whot-discard-top">
+            <div key={topDiscard.id} className="whot-discard-top whot-discard-card">
               <Card card={topDiscard} isPlayable={false} />
             </div>
           )}

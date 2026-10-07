@@ -163,6 +163,10 @@ After sign-in, `AuthContext` creates `users/{uid}` if it does not exist. The pro
 
 To open the leaderboard, sign in, go to the Whot Menu at `/whot/menu`, then choose **Leaderboard**. The **Player Profile** link is beside it. Direct links are `/whot/leaderboard` and `/whot/profile`.
 
+### Profile cosmetics and progression
+
+The Player Profile page lets signed-in players choose from twelve built-in SVG avatar presets or DiceBear Bottts/Identicon avatars, plus a card back, table felt, avatar frame, personality mark, title, and up to three earned achievement pins. DiceBear avatars are generated from the gamertag and use the public DiceBear API; preset avatars are inline SVGs. Optional custom image uploads use a Cloudinary unsigned preset configured with `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET`; configure upload size and format restrictions in Cloudinary. Cosmetic selections are stored on `users/{uid}` and shared with online room members by the game server. Wins, losses, streaks, XP, and achievement unlocks remain server-owned; profile editing cannot change progression stats. Deploy the checked-in Firestore rules before using profile edits.
+
 ### Matchmaking Queue (Socket.io)
 
 The matchmaking system uses a Socket.io singleton ([`src/WhotGame/multiplayer/GameSocket.ts`](src/WhotGame/multiplayer/GameSocket.ts)) connecting to `VITE_GAME_SERVER_URL`.
@@ -398,6 +402,8 @@ All environment variables are prefixed with `VITE_` to be exposed to the Vite fr
 | `VITE_ADMIN_EMAIL` | Admin account email address | Admin dashboard & ADMIN flair |
 | `VITE_GAME_SERVER_URL` | Your Socket.io server URL (default: `http://localhost:3001`) | Online multiplayer |
 | `VITE_ADMIN_KEY` | Optional compatibility key sent to the admin API | Only use when intentionally exposing a shared key to browser clients |
+| `VITE_CLOUDINARY_CLOUD_NAME` | Cloudinary account name | Optional custom avatar uploads |
+| `VITE_CLOUDINARY_UPLOAD_PRESET` | Cloudinary unsigned upload preset | Optional custom avatar uploads |
 
 ### Whot Multiplayer Auth & Admin Architecture Note
 - **Frontend admin flair**: Configured via `VITE_ADMIN_EMAIL`. Matching accounts receive the `ADMIN` badge and access to `/whot/admin` (Admin Dashboard).

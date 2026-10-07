@@ -1990,4 +1990,53 @@
   .taps-hint { display: none; }
 }
 
+.card-back-classic { background-color: #172b43 !important; background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(117,169,203,.24) 7px 8px) !important; }
+.card-back-ankara { background-color: #163d37 !important; background-image: repeating-conic-gradient(rgba(189,105,77,.55) 0 25%, transparent 0 50%) !important; background-size: 16px 16px !important; }
+.card-back-gold_foil { background-color: #17191a !important; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(212,175,55,.55) 9px 10px) !important; }
+.card-back-midnight_neon { background-color: #111c26 !important; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(22,123,121,.72) 9px 10px) !important; }
+.card-back-naija_stripe { background-color: #f2f0e9 !important; background-image: linear-gradient(90deg,#08784f 0 33%,transparent 33% 66%,#08784f 66%) !important; }
+.card-back-obsidian { background-color: #101112 !important; background-image: linear-gradient(145deg,#292e30,#090a0b) !important; }
+.game-table.table-theme-lagos_green { --panel: #164b39; --border-color: #317a5e; }
+.game-table.table-theme-warri_emerald { --panel: #103e38; --border-color: #277b68; }
+.game-table.table-theme-royal_gold { --panel: #35301b; --border-color: #8b7130; }
+.game-table.table-theme-night_black { --panel: #202625; --border-color: #4b5752; }
 
+@media (max-width: 767px) {
+  .whot-hand-container {
+    display: block;
+    min-height: 132px;
+    padding: 10px 0 7px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid rgba(148,163,184,.18);
+    border-radius: 12px;
+    background: rgba(8,15,13,.92);
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .whot-hand-fanned {
+    width: max-content;
+    min-width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 2px 12px 6px;
+  }
+  .whot-hand-fanned .whot-card-wrapper,
+  .whot-hand-fanned .whot-card-wrapper:first-child { flex: 0 0 auto; margin-left: 0; }
+  .whot-hand-fanned .whot-card-wrapper:hover { transform: translateY(-5px) scale(1.02); }
+}
+
+.game-table.is-last-card-panic { animation: last-card-pulse 1.7s ease-in-out infinite; }
+.game-table.is-last-card-panic::after {
+  position: absolute; inset: 0; z-index: 0; border-radius: inherit; content: '';
+  pointer-events: none; box-shadow: inset 0 0 70px rgba(185,45,45,.16);
+}
+.game-table.has-pending-penalty { animation: pick-shake .22s ease-in-out 2; }
+.whot-discard-card { animation: card-snap .24s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pick-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes card-snap { from { opacity: .55; transform: translateY(-14px) scale(1.05); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes last-card-pulse { 50% { box-shadow: 0 0 0 1px rgba(226,79,79,.28), 0 24px 70px rgba(0,0,0,.55); } }
+@media (prefers-reduced-motion: reduce) {
+  .game-table.is-last-card-panic, .game-table.has-pending-penalty, .whot-discard-card { animation: none; }
+}

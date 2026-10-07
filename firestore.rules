@@ -12,24 +12,52 @@ service cloud.firestore {
     function badgeSelectionValid() {
       return !('badgeId' in request.resource.data)
         || request.resource.data.badgeId == null
-        || request.resource.data.badgeId in ['sharp', 'market', 'clutch', 'table', 'seer']
+        || request.resource.data.badgeId in ['sharp', 'market', 'clutch', 'table', 'seer', 'chaos', 'patient', 'bully', 'diplomat']
         || (request.resource.data.badgeId == 'streak' && resource.data.winStreak >= 3)
         || (request.resource.data.badgeId == 'regular' && resource.data.matchesPlayed >= 10);
     }
 
     function profileOnlyUpdate() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
-      return changed.hasOnly(['displayName', 'avatarId', 'photoURL', 'badgeId', 'updatedAt'])
-        && badgeSelectionValid();
+      return changed.hasOnly([
+          'displayName', 'avatarId', 'avatarStyle', 'photoURL', 'badgeId',
+          'cardBackId', 'tableThemeId', 'avatarFrameId', 'titleId',
+          'showcaseBadgeIds', 'updatedAt'
+        ])
+        && (!('avatarId' in request.resource.data) || request.resource.data.avatarId in ['avatar_01', 'avatar_02', 'avatar_03', 'avatar_04', 'avatar_05', 'avatar_06', 'avatar_07', 'avatar_08', 'avatar_09', 'avatar_10', 'avatar_11', 'avatar_12'])
+        && (!('avatarStyle' in request.resource.data) || request.resource.data.avatarStyle in ['preset', 'dicebear'])
+        && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 1000 && (request.resource.data.photoURL.matches('https://api\\.dicebear\\.com/7\\.x/(bottts|identicon)/svg\\?seed=.*') || request.resource.data.photoURL.matches('https://res\\.cloudinary\\.com/[A-Za-z0-9_-]+/image/upload/.*'))))
+        && (!('cardBackId' in request.resource.data) || request.resource.data.cardBackId in ['classic', 'ankara', 'gold_foil', 'midnight_neon', 'naija_stripe', 'obsidian'])
+        && (!('tableThemeId' in request.resource.data) || request.resource.data.tableThemeId in ['lagos_green', 'warri_emerald', 'royal_gold', 'night_black'])
+        && (!('avatarFrameId' in request.resource.data) || request.resource.data.avatarFrameId in ['none', 'thin_steel', 'gold_ring', 'streak_ring', 'champion_laurel'])
+        && (!('titleId' in request.resource.data) || request.resource.data.titleId == null || request.resource.data.titleId in ['the_seer', 'market_boss', 'last_card', 'sharp_player', 'senior_man', 'table_kingpin'])
+        && (!('showcaseBadgeIds' in request.resource.data) || (request.resource.data.showcaseBadgeIds is list && request.resource.data.showcaseBadgeIds.size() <= 3 && request.resource.data.showcaseBadgeIds.toSet().hasOnly(resource.data.get('achievementsUnlocked', []))))
+        && titleSelectionValid()
+        && badgeSelectionValid()
+        && !changed.hasAny(['wins', 'losses', 'matchesPlayed', 'winStreak', 'bestWinStreak', 'xp', 'achievementsUnlocked']);
+    }
+
+    function titleSelectionValid() {
+      return !('titleId' in request.resource.data)
+        || request.resource.data.titleId == null
+        || (request.resource.data.titleId == 'the_seer' && resource.data.winStreak >= 3)
+        || (request.resource.data.titleId == 'market_boss' && resource.data.matchesPlayed >= 10)
+        || (request.resource.data.titleId == 'last_card' && resource.data.wins >= 1)
+        || (request.resource.data.titleId == 'sharp_player' && resource.data.wins >= 10)
+        || (request.resource.data.titleId == 'senior_man' && resource.data.wins >= 25)
+        || (request.resource.data.titleId == 'table_kingpin' && resource.data.get('leaderboardRank', 999) <= 3);
     }
 
     match /users/{userId} {
       allow get, list: if signedIn();
       allow create: if ownsUser(userId)
-        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'avatarId', 'photoURL', 'badgeId', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'avatarId', 'avatarStyle', 'photoURL', 'badgeId', 'cardBackId', 'tableThemeId', 'avatarFrameId', 'titleId', 'showcaseBadgeIds', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
         && (!('badgeId' in request.resource.data) || request.resource.data.badgeId == null)
+        && (!('titleId' in request.resource.data) || request.resource.data.titleId == null)
+        && (!('showcaseBadgeIds' in request.resource.data) || request.resource.data.showcaseBadgeIds == [])
+        && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 1000 && (request.resource.data.photoURL.matches('https://api\\.dicebear\\.com/7\\.x/(bottts|identicon)/svg\\?seed=.*') || request.resource.data.photoURL.matches('https://res\\.cloudinary\\.com/[A-Za-z0-9_-]+/image/upload/.*'))))
         && !('wins' in request.resource.data)
         && !('losses' in request.resource.data)
         && !('winStreak' in request.resource.data)

@@ -31,6 +31,10 @@ export default function BadgeMark({ badgeId, className = '' }: { badgeId: BadgeI
       {badgeId === 'seer' && <path {...common} d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" />}
       {badgeId === 'kingpin' && <path {...common} d="M12 2 20 6v6c0 4-3.2 7.3-8 10-4.8-2.7-8-6-8-10V6l8-4Z M8 13l2.5-2.5L12 13l2-3 2 5" />}
       {badgeId === 'regular' && <path {...common} d="M6 6h.01 M12 6h.01 M18 6h.01 M6 12h.01 M12 12h.01 M18 12h.01 M6 18h.01 M12 18h.01 M18 18h.01" strokeWidth="3" />}
+      {badgeId === 'chaos' && <path {...common} d="m4 4 16 16M20 4 4 20M12 2v20M2 12h20" />}
+      {badgeId === 'patient' && <path {...common} d="M12 3a9 9 0 1 0 9 9M12 7v5l4 2M16 3h5v5" />}
+      {badgeId === 'bully' && <path {...common} d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v5M14 11v5" />}
+      {badgeId === 'diplomat' && <path {...common} d="M3 12h18M12 3v18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />}
     </svg>
   )
 }

@@ -11,11 +11,12 @@ import {
 import OnlineWhotGame from './OnlineWhotGame'
 import VoiceChatUI from './VoiceChatUI'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import { isPickableBadgeId } from '../badges/badgeCatalog'
 import { AnnouncementTicker } from '../../components/AnnouncementBanner'
 import './multiplayer.css'
 
 export default function MatchmakingScreen() {
-  const { currentUser, logout, isAdmin } = useAuth()
+  const { currentUser, profile, logout, isAdmin } = useAuth()
   const [searchParams] = useSearchParams()
 
   const [status, setStatus] = useState<'idle' | 'searching' | 'matched' | 'lobby' | 'error'>('idle')
@@ -180,6 +181,14 @@ export default function MatchmakingScreen() {
         displayName: playerName,
         email: currentUser.email ?? '',
         photoURL: currentUser.photoURL,
+        avatarId: profile?.avatarId,
+        avatarStyle: profile?.avatarStyle,
+        avatarFrameId: profile?.avatarFrameId,
+        titleId: profile?.titleId,
+        badgeId: profile?.badgeId,
+        cardBackId: profile?.cardBackId,
+        tableThemeId: profile?.tableThemeId,
+        showcaseBadgeIds: profile?.showcaseBadgeIds,
       })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to join matchmaking queue'
@@ -209,6 +218,14 @@ export default function MatchmakingScreen() {
         displayName: playerName,
         email: currentUser.email ?? '',
         photoURL: currentUser.photoURL,
+        avatarId: profile?.avatarId,
+        avatarStyle: profile?.avatarStyle,
+        avatarFrameId: profile?.avatarFrameId,
+        titleId: profile?.titleId,
+        badgeId: profile?.badgeId,
+        cardBackId: profile?.cardBackId,
+        tableThemeId: profile?.tableThemeId,
+        showcaseBadgeIds: profile?.showcaseBadgeIds,
       })
       setRoomId(generatedCode)
       setPlayers([hostPlayer])
@@ -262,6 +279,14 @@ export default function MatchmakingScreen() {
         displayName: playerName,
         email: currentUser.email ?? '',
         photoURL: currentUser.photoURL,
+        avatarId: profile?.avatarId,
+        avatarStyle: profile?.avatarStyle,
+        avatarFrameId: profile?.avatarFrameId,
+        titleId: profile?.titleId,
+        badgeId: profile?.badgeId,
+        cardBackId: profile?.cardBackId,
+        tableThemeId: profile?.tableThemeId,
+        showcaseBadgeIds: profile?.showcaseBadgeIds,
       })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to join room'
@@ -387,6 +412,13 @@ export default function MatchmakingScreen() {
             className="mm-identity"
             status={playerStatus}
             statusDot
+            photoURL={profile?.photoURL}
+            avatarId={profile?.avatarId}
+            avatarType={profile?.avatarStyle}
+            avatarFrameId={profile?.avatarFrameId}
+            titleId={profile?.titleId}
+            badgeId={profile?.badgeId}
+            showcaseBadgeIds={profile?.showcaseBadgeIds}
           />
         </div>
 
@@ -571,10 +603,17 @@ export default function MatchmakingScreen() {
                     <div className="mm-player-item-left">
                       <PlayerIdentityBadge
                         name={p.name}
-                        isAdmin={isSelf && isAdmin}
+                        isAdmin={Boolean(p.isAdmin) || (isSelf && isAdmin)}
                         className="mm-room-identity"
                         avatarStyle={{ background: getAvatarGradient(idx, isSelf) }}
                         suffix={isSelf ? 'YOU' : undefined}
+                        photoURL={p.photoURL}
+                        avatarId={p.avatarId}
+                        avatarType={p.avatarStyle}
+                        avatarFrameId={p.avatarFrameId}
+                        titleId={p.titleId}
+                        badgeId={isPickableBadgeId(p.badgeId) ? p.badgeId : null}
+                        showcaseBadgeIds={p.showcaseBadgeIds}
                       />
                     </div>
 

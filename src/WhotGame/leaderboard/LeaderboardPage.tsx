@@ -18,6 +18,11 @@ interface RankedPlayer {
   winStreak: number
   isAdmin: boolean
   badgeId: BadgeId | null
+  photoURL: string | null
+  avatarStyle: 'preset' | 'dicebear'
+  avatarFrameId: string
+  titleId: string | null
+  showcaseBadgeIds: string[]
 }
 
 type LeaderboardTab = 'wins' | 'winRate' | 'streak' | 'matches'
@@ -103,6 +108,12 @@ function PlayerRow({
       title={title?.label}
       titleTone={title?.tone}
       badgeId={player.badgeId}
+      photoURL={player.photoURL}
+      avatarId={player.avatarId}
+      avatarType={player.avatarStyle}
+      avatarFrameId={player.avatarFrameId}
+      titleId={player.titleId}
+      showcaseBadgeIds={player.showcaseBadgeIds}
       systemBadgeId={systemBadgeId}
       avatarStyle={{ background: avatarColor(player.avatarId) }}
     />
@@ -164,6 +175,11 @@ export default function LeaderboardPage() {
             email,
             displayName: typeof data.displayName === 'string' ? data.displayName : 'Player',
             avatarId: typeof data.avatarId === 'string' ? data.avatarId : 'avatar_01',
+            photoURL: typeof data.photoURL === 'string' ? data.photoURL : null,
+            avatarStyle: (data.avatarStyle === 'dicebear' ? 'dicebear' : 'preset') as 'preset' | 'dicebear',
+            avatarFrameId: typeof data.avatarFrameId === 'string' ? data.avatarFrameId : 'none',
+            titleId: typeof data.titleId === 'string' ? data.titleId : null,
+            showcaseBadgeIds: Array.isArray(data.showcaseBadgeIds) ? data.showcaseBadgeIds.filter((id): id is string => typeof id === 'string').slice(0, 3) : [],
             wins,
             losses,
             matchesPlayed,

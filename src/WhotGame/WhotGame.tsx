@@ -39,6 +39,8 @@ import RulesModal from './RulesModal'
 import { getBot, getRandomMessage, getRandomTrashTalk } from './botPersonalities'
 import { speechEngine } from './speechEngine'
 import './whot.css'
+import { useAuth } from '../auth/AuthContext'
+import PlayerIdentityBadge from './PlayerIdentityBadge'
 
 const AI_TURN_DELAY_MS = 750
 const BOT_SPEECH_GAP_MS = 300
@@ -62,6 +64,7 @@ function generateSessionId(): string {
 }
 
 const WhotGame: React.FC = () => {
+  const { profile, isAdmin } = useAuth()
   const [configuredMode, setConfiguredMode] = useState<GameMode>('standard')
   const [configuredBotTiers, setConfiguredBotTiers] = useState<Record<string, BotTier>>({
     Kofi: 'chill',
@@ -687,12 +690,12 @@ const WhotGame: React.FC = () => {
 
             <div className="table-center">
               <div className="pile-group panel-draw-market">
-                <div className="whot-deck-stack">
-                  {deck.length > 20 && <div className="whot-deck-layer whot-deck-layer-4" />}
-                  {deck.length > 12 && <div className="whot-deck-layer whot-deck-layer-3" />}
-                  {deck.length > 6 && <div className="whot-deck-layer whot-deck-layer-2" />}
-                  {deck.length > 1 && <div className="whot-deck-layer whot-deck-layer-1" />}
-                  <div className="whot-deck-top"><span>WHOT</span></div>
+              <div className={`whot-deck-stack card-back-${profile?.cardBackId ?? 'classic'}`}>
+                  {deck.length > 20 && <div className={`whot-deck-layer whot-deck-layer-4 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                  {deck.length > 12 && <div className={`whot-deck-layer whot-deck-layer-3 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                  {deck.length > 6 && <div className={`whot-deck-layer whot-deck-layer-2 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                  {deck.length > 1 && <div className={`whot-deck-layer whot-deck-layer-1 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                  <div className={`whot-deck-top card-back-${profile?.cardBackId ?? 'classic'}`}><span>WHOT</span></div>
                 </div>
                 <div className="panel-center-label">{deck.length} in Market</div>
               </div>
@@ -749,7 +752,7 @@ const WhotGame: React.FC = () => {
         </div>
 
         {/* Actual Felt Card Table Grid Layout */}
-        <div className="game-table">
+        <div className={`game-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${pendingPenalty ? ' has-pending-penalty' : ''}`}>
           <OpponentBar
             opponents={opponents}
             currentTurnIndex={currentTurnIndex}
@@ -846,6 +849,18 @@ const WhotGame: React.FC = () => {
 
           {/* Player Hand & Docked Control Bar */}
           <div className="zone-hand">
+            <PlayerIdentityBadge
+              name={profile?.displayName || 'You'}
+              isAdmin={isAdmin}
+              className="single-player-identity"
+              photoURL={profile?.photoURL}
+              avatarId={profile?.avatarId}
+              avatarType={profile?.avatarStyle}
+              avatarFrameId={profile?.avatarFrameId}
+              titleId={profile?.titleId}
+              badgeId={profile?.badgeId}
+              showcaseBadgeIds={profile?.showcaseBadgeIds}
+            />
             <Hand
               hand={humanPlayer.hand}
               topDiscard={topDiscard}

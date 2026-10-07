@@ -6,7 +6,7 @@ import './whotMenu.css'
 
 export default function WhotMenu() {
   const navigate = useNavigate()
-  const { currentUser, logout, isAdmin } = useAuth()
+  const { currentUser, profile, logout, isAdmin } = useAuth()
 
   const handleSelectMode = (path: string) => {
     navigate(path)
@@ -42,6 +42,13 @@ export default function WhotMenu() {
                   name={displayName}
                   isAdmin={isAdmin}
                   className="player-identity--compact"
+                  photoURL={profile?.photoURL}
+                  avatarId={profile?.avatarId}
+                  avatarType={profile?.avatarStyle}
+                  avatarFrameId={profile?.avatarFrameId}
+                  titleId={profile?.titleId}
+                  badgeId={profile?.badgeId}
+                  showcaseBadgeIds={profile?.showcaseBadgeIds}
                 />
               </span>
               <button
@@ -232,6 +239,7 @@ export default function WhotMenu() {
           <nav className="menu-player-links" aria-label="Player pages">
             <Link to="/whot/profile">Player Profile</Link>
             <Link to="/whot/leaderboard">Leaderboard</Link>
+            <Link to="/whot/tournament">Tournament</Link>
           </nav>
         )}
 

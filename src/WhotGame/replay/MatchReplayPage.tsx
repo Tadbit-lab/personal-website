@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { collection, doc, getDoc, getDocs, limit, orderBy, query } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
 import { useAuth } from '../../auth/AuthContext'
 import { db } from '../../firebase'
 import Card from '../Card'
@@ -132,7 +132,12 @@ export default function MatchReplayPage() {
   const { currentUser, isAdmin } = useAuth()
   const [match, setMatch] = useState<ReplayMatch | null>(null)
   const [turns, setTurns] = useState<ReplayTurn[]>([])
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => {
+    const requestedTurn = Number(new URLSearchParams(window.location.search).get('turn'))
+    return Number.isInteger(requestedTurn) && requestedTurn >= 0 ? requestedTurn : 0
+  })
+  const [shareMessage, setShareMessage] = useState('')
+  const [accuracyHistory, setAccuracyHistory] = useState<number[]>([])
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -186,6 +191,41 @@ export default function MatchReplayPage() {
   }, [turns.length])
 
   useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(event.target.tagName)) return
+      if (event.key === 'ArrowLeft') { event.preventDefault(); setPlaying(false); step(-1) }
+      if (event.key === 'ArrowRight') { event.preventDefault(); setPlaying(false); step(1) }
+      if (event.code === 'Space') { event.preventDefault(); setPlaying((current) => !current) }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [step])
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('turn', String(index))
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [index])
+
+  useEffect(() => {
+    if (isAdmin || !currentUser) return
+    let active = true
+    void getDocs(query(
+      collection(db, 'matches'),
+      where('participantUids', 'array-contains', currentUser.uid),
+      orderBy('playedAt', 'desc'),
+      limit(20),
+    )).then((snapshot) => {
+      const values = snapshot.docs.map((entry) => {
+        const report = safeArray<PlayerAnalysis>(entry.data().analysisReports).find((item) => item.uid === currentUser.uid)
+        return typeof report?.accuracy === 'number' ? report.accuracy : null
+      }).filter((value): value is number => value !== null).reverse()
+      if (active) setAccuracyHistory(values)
+    }).catch(() => { if (active) setAccuracyHistory([]) })
+    return () => { active = false }
+  }, [currentUser, isAdmin])
+
+  useEffect(() => {
     if (!playing || turns.length < 2) return
     if (index >= turns.length - 1) {
       const stop = window.setTimeout(() => setPlaying(false), 0)
@@ -210,6 +250,12 @@ export default function MatchReplayPage() {
   const reports = safeArray<PlayerAnalysis>(match?.analysisReports).length
     ? safeArray<PlayerAnalysis>(match?.analysisReports)
     : analyzed.players
+  const visibleReports = isAdmin ? reports : reports.filter((report) => report.uid === currentUser?.uid)
+  const viewerReport = visibleReports[0]
+  const viewerMistakes = evaluatedTurns
+    .map((turn, turnIndex) => ({ turn, turnIndex }))
+    .filter(({ turn }) => turn.actorUid === currentUser?.uid && turn.grade === 'blunder')
+    .slice(0, 3)
   const currentTurnEvaluation: EvaluatedTurn | undefined = evaluatedTurns[index]
   const currentCard = useMemo(
     () => toCard(currentTurn?.card || currentTurn?.discardTopAfter),
@@ -271,7 +317,7 @@ export default function MatchReplayPage() {
             </div>
           </div>
           <p className="whot-replay-action">{currentTurn ? actionDescription(currentTurn, match) : 'No recorded turns are available.'}</p>
-          {currentTurnEvaluation?.grade && (
+          {currentTurnEvaluation?.grade && (isAdmin || currentTurn?.actorUid === currentUser?.uid) && (
             <div className={`whot-replay-grade is-${currentTurnEvaluation.grade}`} title={currentTurnEvaluation.insight}>
               {gradeLabels[currentTurnEvaluation.grade]}
             </div>
@@ -295,7 +341,16 @@ export default function MatchReplayPage() {
               <option value={0.5}>0.5x</option><option value={1}>1x</option><option value={2}>2x</option>
             </select>
           </label>
+          <button type="button" onClick={() => {
+            void (async () => {
+              const url = new URL(window.location.href)
+              url.searchParams.set('turn', String(index))
+              try { await navigator.clipboard.writeText(url.toString()); setShareMessage('Replay link copied.') }
+              catch { setShareMessage('Could not copy the replay link.') }
+            })()
+          }}>Share turn</button>
         </div>
+        {shareMessage && <p className="whot-replay-share-status" role="status">{shareMessage}</p>}
         <input
           className="whot-replay-timeline"
           aria-label="Replay turn"
@@ -303,6 +358,7 @@ export default function MatchReplayPage() {
           min={0}
           max={Math.max(0, turns.length - 1)}
           value={index}
+          title={`Turn ${index + 1}`}
           onChange={(event) => { setPlaying(false); setIndex(Number(event.target.value)) }}
         />
         <div className="whot-replay-timeline-label"><span>Turn {index + 1} / {turns.length}</span><span>{match.totalMoves ?? Math.max(0, turns.length - 1)} actions recorded</span></div>
@@ -323,7 +379,7 @@ export default function MatchReplayPage() {
                     <strong>{match.players.find((player) => player.uid === turn.actorUid)?.name || turn.actorName || 'Match'}</strong>
                     <small>{actionDescription(turn, match)}</small>
                   </span>
-                  {turn.grade && <span className={`whot-replay-move-grade is-${turn.grade}`}>{gradeLabels[turn.grade]}</span>}
+                  {turn.grade && (isAdmin || turn.actorUid === currentUser?.uid) && <span title={turn.insight || undefined} className={`whot-replay-move-grade is-${turn.grade}`}>{gradeLabels[turn.grade]}</span>}
                 </button>
               ))}
               {!turns.length && <p className="whot-replay-empty">No turns have been recorded yet.</p>}
@@ -332,7 +388,7 @@ export default function MatchReplayPage() {
           <section className="whot-replay-analysis" aria-label="Player analysis">
             <header><h2>Hindsight analysis</h2><span>Only information available at each move</span></header>
             <div className="whot-replay-reports">
-              {reports.map((report: PlayerAnalysis) => (
+              {visibleReports.map((report: PlayerAnalysis) => (
                 <article key={report.uid}>
                   <div className="whot-replay-report-heading"><strong>{report.name}</strong><b>{report.accuracy}% <small>optimal</small></b></div>
                   <div className="whot-replay-breakdown">
@@ -348,6 +404,18 @@ export default function MatchReplayPage() {
             </div>
           </section>
         </div>
+        {!isAdmin && viewerReport && <section className="whot-replay-player-summary" aria-label="Your match performance">
+          <h2>Your performance</h2>
+          <p>{viewerReport.accuracy}% optimal decisions · {viewerReport.breakdown.blunder} blunders</p>
+          <p>{viewerReport.insights[0] || 'Keep reviewing your choices and look for safer matching cards.'}</p>
+          {viewerMistakes.length > 0 && <div><h3>Your largest mistakes</h3>{viewerMistakes.map(({ turn }, mistakeIndex) => <button key={turn.turnNumber} type="button" onClick={() => { setPlaying(false); setIndex(turn.turnNumber - 1) }}>Turn {turn.turnNumber}: {turn.insight || gradeLabels.blunder} · Mistake {mistakeIndex + 1}</button>)}</div>}
+          <div className="whot-replay-accuracy-history" aria-label="Accuracy across recent matches">
+            <span>Recent match accuracy</span>
+            {accuracyHistory.length > 1 ? <svg viewBox="0 0 200 44" role="img" aria-label={`Accuracy history: ${accuracyHistory.join(', ')} percent`}>
+              <polyline points={accuracyHistory.map((accuracy, pointIndex) => `${(pointIndex / (accuracyHistory.length - 1)) * 200},${40 - (accuracy / 100) * 36}`).join(' ')} fill="none" stroke="#63d6ad" strokeWidth="2" />
+            </svg> : <small>More completed matches are needed to show a trend.</small>}
+          </div>
+        </section>}
       </section>
     </main>
   )
