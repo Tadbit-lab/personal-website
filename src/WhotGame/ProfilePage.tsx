@@ -77,20 +77,19 @@ function ProfileForm({
   const visibleShowcaseBadgeIds = showcaseBadgeIds.filter((id) => profile.achievementsUnlocked.includes(id)).slice(0, 3)
   const wins = profile.wins ?? 0
 
-  // Calculate Retroactive Elo & Playstyle
-  const winsCount = profile.wins ?? 0;
-  const matchesCount = profile.matchesPlayed ?? winsCount;
-  const lossesCount = Math.max(0, matchesCount - winsCount);
-  const winRateRatio = matchesCount > 0 ? winsCount / matchesCount : 0.5;
+  // Unified Retroactive Elo & Playstyle Evaluation
+  const matchesCount = profile.matchesPlayed ?? wins;
+  const lossesCount = Math.max(0, matchesCount - wins);
+  const winRateRatio = matchesCount > 0 ? wins / matchesCount : 0.5;
 
-  const calculatedElo = (winsCount > 0 || lossesCount > 0)
-    ? Math.max(800, Math.min(1600, Math.round(1200 + (winsCount * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
+  const calculatedElo = (wins > 0 || lossesCount > 0)
+    ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
     : 1200;
 
   const userRating = (profile as any)?.rating || (profile as any)?.rankedRating || calculatedElo;
   const userTier = getRankTierFromRating(userRating);
 
-  const primaryPlaystyle = (profile as any)?.primaryStyle || (winsCount >= 3 ? 'Aggressor' : 'Tactician');
+  const primaryPlaystyle = (profile as any)?.primaryStyle || (wins >= 3 ? 'Aggressor' : 'Tactician');
 
   const playstyleDescriptions: Record<string, string> = {
     Aggressor: 'You aggressively pressure opponents using Pick 2 and Pick 3 penalty cards.',
@@ -108,40 +107,27 @@ function ProfileForm({
   }
 
   const playstyleBadges: PlaystyleBadgeItem[] = [
-    { id: 'market_terror', name: 'Market Terror', desc: 'Force opponents to draw 10+ cards', unlocked: winsCount >= 1 },
-    { id: 'iron_defense', name: 'Iron Defense', desc: 'Defend 3+ penalty chains', unlocked: winsCount >= 2 },
-    { id: 'last_card_surgeon', name: 'Last Card Surgeon', desc: 'Checkout under single-card pressure', unlocked: winsCount >= 3 },
-    { id: 'chaos_agent', name: 'Chaos Agent', desc: 'Manipulate active suits 4+ times', unlocked: winsCount >= 5 }
-  ];
-
-
-  // Single Declaration Scope for Elo & Playstyle
-  const matchesCount = profile.matchesPlayed ?? wins;
-  const lossesCount = Math.max(0, matchesCount - wins);
-  const winRateRatio = matchesCount > 0 ? wins / matchesCount : 0.5;
-
-  const calculatedElo = (wins > 0 || lossesCount > 0)
-    ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
-    : 1200;
-
-  const userRating = (profile as any)?.rating || (profile as any)?.rankedRating || calculatedElo;
-  const userTier = getRankTierFromRating(userRating);
-  const primaryPlaystyle = (profile as any)?.primaryStyle || (wins >= 3 ? 'Aggressor' : 'Tactician');
-
-  interface PlaystyleBadgeItem {
-    id: string;
-    name: string;
-    desc: string;
-    unlocked: boolean;
-  }
-
-  const playstyleBadges: PlaystyleBadgeItem[] = [
     { id: 'market_terror', name: 'Market Terror', desc: 'Force opponents to draw 10+ cards', unlocked: wins >= 1 },
     { id: 'iron_defense', name: 'Iron Defense', desc: 'Defend 3+ penalty chains', unlocked: wins >= 2 },
     { id: 'last_card_surgeon', name: 'Last Card Surgeon', desc: 'Checkout under single-card pressure', unlocked: wins >= 3 },
     { id: 'chaos_agent', name: 'Chaos Agent', desc: 'Manipulate active suits 4+ times', unlocked: wins >= 5 }
   ];
 
+
+  // Calculate Retroactive Elo & Playstyle
+  const winsCount = profile.wins ?? 0;
+  const matchesCount = profile.matchesPlayed ?? winsCount;
+  const lossesCount = Math.max(0, matchesCount - winsCount);
+  const winRateRatio = matchesCount > 0 ? winsCount / matchesCount : 0.5;
+
+  
+
+  // Single Declaration Scope for Elo & Playstyle
+  const matchesCount = profile.matchesPlayed ?? wins;
+  const lossesCount = Math.max(0, matchesCount - wins);
+  const winRateRatio = matchesCount > 0 ? wins / matchesCount : 0.5;
+
+  
   const xp = profile.xp ?? 0
   const level = Math.floor(xp / 500) + 1
   const titleOptions = TITLES.map((entry) => ({ id: entry.id, label: entry.label, unlock: entry.unlock }))
@@ -236,7 +222,7 @@ function ProfileForm({
           <h1>Player Profile</h1>
           <p>Personalize your look at the table and showcase your earned milestones.</p>
           <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
+            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
           </div>
 
         {/* TACTICAL PLAYSTYLE MATRIX */}
@@ -272,43 +258,10 @@ function ProfileForm({
         </section>
 
 
-        {/* TACTICAL PLAYSTYLE MATRIX */}
-        <section className="profile-playstyle-card" style={{ background: '#171d1c', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '20px', margin: '20px 0', boxShadow: '5px 5px 12px #0b0e0d, -5px -5px 12px #1f2624' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px' }}>
-            <div>
-              <span style={{ color: '#fbbf24', font: '700 10px "DM Mono", monospace', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-                TACTICAL PLAYSTYLE MATRIX
-              </span>
-              <h2 style={{ margin: '2px 0 0', color: '#f8fafc', fontSize: '18px', fontWeight: 800 }}>
-                {primaryPlaystyle} Style
-              </h2>
-            </div>
-            <span style={{ background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.3)', padding: '4px 12px', borderRadius: '20px', fontSize: '11px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}>
-              {userTier.title} Tier ({userRating} Elo)
-            </span>
-          </div>
+        
 
-          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '16px', lineHeight: '1.5' }}>
-            Your playstyle is evaluated dynamically from card selection, penalty block frequency, and Whot 20 suit calls in your matches.
-          </div>
 
-          <h3 style={{ margin: '0 0 10px 0', color: '#e2e8f0', fontSize: '13px', fontFamily: '"DM Mono", monospace' }}>
-            PLAYSTYLE MILESTONES & BADGES
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
-            {playstyleBadges.map((b: PlaystyleBadgeItem) => (
-              <div key={b.id} style={{ padding: '10px', borderRadius: '8px', background: b.unlocked ? 'rgba(34, 197, 94, 0.08)' : 'rgba(0,0,0,0.3)', border: b.unlocked ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(255,255,255,0.05)', opacity: b.unlocked ? 1 : 0.6 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: '12px', color: b.unlocked ? '#4ade80' : '#64748b' }}>{b.name}</strong>
-                  <span style={{ fontSize: '9px', fontFamily: '"DM Mono", monospace', color: b.unlocked ? '#4ade80' : '#64748b' }}>
-                    {b.unlocked ? 'UNLOCKED' : 'LOCKED'}
-                  </span>
-                </div>
-                <div style={{ fontSize: '10px', color: '#819087', marginTop: '4px' }}>{b.desc}</div>
-              </div>
-            ))}
-          </div>
-        </section>
+        
 
         </header>
 
