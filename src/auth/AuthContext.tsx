@@ -49,6 +49,7 @@ interface AuthContextValue {
 }
 
 export interface UserProfile {
+  rating: number
   uid: string
   email: string
   displayName: string
@@ -84,6 +85,7 @@ const defaultProfileCosmetics = {
   showcaseBadgeIds: [] as string[],
   achievementsUnlocked: [] as string[],
   xp: 0,
+  rating: 1200,
 }
 
 async function ensureUserProfile(user: User): Promise<UserProfile> {
@@ -100,6 +102,7 @@ async function ensureUserProfile(user: User): Promise<UserProfile> {
     winStreak: 0,
     bestWinStreak: 0,
     matchesPlayed: 0,
+    rating: 1200,
   }
 
   if (!snapshot.exists()) {
@@ -135,6 +138,8 @@ async function ensureUserProfile(user: User): Promise<UserProfile> {
     await setDoc(userRef, { ...missingFields, updatedAt: serverTimestamp() }, { merge: true })
   }
   const mergedProfile = { ...defaults, ...existing, ...missingFields } as UserProfile
+  const userRating = typeof mergedProfile.rating === "number" ? mergedProfile.rating : (typeof (mergedProfile as any).elo === "number" ? (mergedProfile as any).elo : 1200);
+  mergedProfile.rating = userRating;
   const stats = {
     wins: typeof mergedProfile.wins === 'number' ? mergedProfile.wins : 0,
     matchesPlayed: typeof mergedProfile.matchesPlayed === 'number' ? mergedProfile.matchesPlayed : 0,

@@ -86,7 +86,7 @@ function ProfileForm({
     ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
     : 1200;
 
-  const userRating = typeof calculatedElo !== "undefined" ? calculatedElo : 1200;
+  const userRating = typeof profile.rating === "number" ? profile.rating : (typeof calculatedElo !== "undefined" ? calculatedElo : 1200);
   const userTier = getRankTierFromRating(userRating);
 
   const primaryPlaystyle = (profile as any)?.primaryStyle || (wins >= 3 ? 'Aggressor' : 'Tactician');

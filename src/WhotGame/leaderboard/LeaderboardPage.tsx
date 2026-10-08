@@ -8,6 +8,7 @@ import { isBadgeUnlocked, isPickableBadgeId, type BadgeId } from '../badges/badg
 import '../profile.css'
 
 interface RankedPlayer {
+  rating: number
   uid: string
   email: string
   displayName: string
@@ -25,10 +26,11 @@ interface RankedPlayer {
   showcaseBadgeIds: string[]
 }
 
-type LeaderboardTab = 'wins' | 'winRate' | 'streak' | 'matches'
+type LeaderboardTab = 'elo' | 'wins' | 'winRate' | 'streak' | 'matches'
 type PlayerTitle = { label: string; tone: 'gold' | 'silver' | 'bronze' | 'amber' | 'teal' | 'cyan' }
 
 const tabs: Array<{ id: LeaderboardTab; label: string }> = [
+  { id: 'elo', label: 'Elo Rating' },
   { id: 'wins', label: 'All-Time Wins' },
   { id: 'winRate', label: 'Win Rate' },
   { id: 'streak', label: 'Current Streak' },
@@ -49,6 +51,7 @@ function formatWinRate(player: RankedPlayer): string {
 }
 
 function compareDefault(a: RankedPlayer, b: RankedPlayer): number {
+  return b.rating - a.rating
   return b.wins - a.wins
     || getWinRate(b) - getWinRate(a)
     || b.matchesPlayed - a.matchesPlayed
@@ -76,6 +79,7 @@ function performanceTitle(
 }
 
 function sortForTab(players: RankedPlayer[], tab: LeaderboardTab): RankedPlayer[] {
+  if (tab === 'elo') return [...players].sort((a, b) => b.rating - a.rating || compareDefault(a, b));
   return [...players].sort((a, b) => {
     if (tab === 'winRate') return getWinRate(b) - getWinRate(a) || compareDefault(a, b)
     if (tab === 'streak') return b.winStreak - a.winStreak || compareDefault(a, b)
@@ -138,7 +142,7 @@ function PlayerRow({
   return (
     <tr className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}>
       <td className="rank-cell">{String(rank).padStart(2, '0')}</td>
-      <td>{identity}</td>
+      <td>{identity}</td><td className="number-cell" style={{ fontWeight: 700, color: "#f3bd61" }}>{player.rating}</td>
       <td className="number-cell">{player.wins}</td>
       <td className="number-cell">{player.losses}</td>
       <td className="number-cell">{formatWinRate(player)}</td>
@@ -153,7 +157,7 @@ export default function LeaderboardPage() {
   const [players, setPlayers] = useState<RankedPlayer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [activeTab, setActiveTab] = useState<LeaderboardTab>('wins')
+  const [activeTab, setActiveTab] = useState<LeaderboardTab>('elo')
 
   useEffect(() => {
     let active = true
@@ -170,6 +174,7 @@ export default function LeaderboardPage() {
           const winStreak = typeof data.winStreak === 'number' ? data.winStreak : 0
           const email = typeof data.email === 'string' ? data.email : ''
           const selectedBadge = isPickableBadgeId(data.badgeId) ? data.badgeId : null
+          const playerRating = typeof data.rating === "number" ? data.rating : (typeof data.elo === "number" ? data.elo : 1200)
           return {
             uid: playerDoc.id,
             email,
@@ -184,6 +189,7 @@ export default function LeaderboardPage() {
             losses,
             matchesPlayed,
             winStreak,
+            rating: playerRating,
             isAdmin: data.isAdmin === true || data.admin === true || isAdminEmail(email),
             badgeId: selectedBadge && isBadgeUnlocked(selectedBadge, { winStreak, matchesPlayed })
               ? selectedBadge
@@ -280,7 +286,7 @@ export default function LeaderboardPage() {
               <table className="whot-leaderboard-table">
                 <thead>
                   <tr>
-                    <th>Rank</th><th>Player</th><th className="number-cell">Wins</th>
+                    <th>Rank</th><th>Player</th><th className="number-cell">Rating</th><th className="number-cell">Wins</th>
                     <th className="number-cell">Losses</th><th className="number-cell">Win rate</th>
                     <th className="number-cell">Games played</th><th className="number-cell">Streak</th>
                   </tr>
