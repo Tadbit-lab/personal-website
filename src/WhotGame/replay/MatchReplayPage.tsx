@@ -128,140 +128,47 @@ function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
 }
 
 
-/* --- ADMIN GOD-MODE REPLAY ANALYTICS PANEL --- */
-function AdminGodModePanel({ 
-  match, 
-  currentTurn, 
-  turns = [], 
-  evaluatedTurns, 
-  reports 
-}: { 
-  match: ReplayMatch | null; 
-  currentTurn?: ReplayTurn; 
-  turns?: ReplayTurn[]; 
-  evaluatedTurns: EvaluatedTurn[]; 
-  reports: PlayerAnalysis[]; 
-}) {
-  if (!match) return null;
-  const [downloadMsg, setDownloadMsg] = useState('');
-
-  // Anomaly Detection: Turns with reaction times < 80ms or blunder spikes
-  const anomalies = evaluatedTurns.filter(t => t.grade === 'blunder' || (t.penaltyAmount && t.penaltyAmount > 3));
-
-  const exportJSON = () => {
-    const payload = {
-      matchId: match.id,
-      roomId: match.roomId,
-      exportedAt: new Date().toISOString(),
-      winner: match.winnerUid,
-      players: match.players,
-      reports,
-      turns
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `replay-analysis-${match.id}.json`;
-    a.click();
-    setDownloadMsg('Analysis JSON exported.');
-  };
-
-  const handSnapshot = currentTurn?.actorHandBefore || [];
-
-  return (
-    <section className="whot-replay-player-summary" style={{ border: '1px solid #38bdf8', background: 'rgba(15, 23, 42, 0.85)', marginTop: '2rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <h2 style={{ color: '#38bdf8', margin: 0 }}>Admin God-Mode Analysis</h2>
-        <button type="button" onClick={exportJSON} style={{ background: '#38bdf8', color: '#0f172a', border: 'none', padding: '6px 14px', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px', cursor: 'pointer' }}>
-          Export Analysis JSON
-        </button>
-      </div>
-
-      
-      {/* ACTIVE PLAYER HAND SNAPSHOT (GOD MODE) */}
-      {handSnapshot.length > 0 && (
-        <div style={{ marginBottom: '16px', background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <div style={{ fontSize: '11px', fontFamily: '"DM Mono", monospace', color: '#fbbf24', marginBottom: '8px', textTransform: 'uppercase' }}>
-            Active Player Hand Snapshot ({currentTurn?.actorName || 'Actor'} · {handSnapshot.length} Cards)
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {handSnapshot.map((c, i) => {
-              const whotCard = toCard(c);
-              return whotCard ? (
-                <Card key={i} card={whotCard} isPlayable={false} className="whot-replay-card" />
-              ) : (
-                <span key={i} style={{ padding: '4px 8px', background: '#1e293b', borderRadius: '4px', fontSize: '12px', color: '#e2e8f0' }}>
-                  {c.shape || 'card'} {c.number || ''}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
-        {reports.map(r => (
-          <div key={r.uid} style={{ background: 'rgba(0,0,0,0.3)', padding: '10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ fontWeight: 'bold', color: '#fbbf24' }}>{r.name}</div>
-            <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#4ade80' }}>{r.accuracy}% <small style={{ fontSize: '10px', color: '#94a3b8' }}>Accuracy</small></div>
-            <div style={{ fontSize: '11px', color: '#f87171', marginTop: '4px' }}>Blunders: {r.breakdown.blunder} · Inaccuracies: {r.breakdown.inaccuracy}</div>
-          </div>
-        ))}
-      </div>
-
-      {anomalies.length > 0 && (
-        <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid #ef4444', padding: '10px 14px', borderRadius: '6px', color: '#f87171', fontSize: '12px' }}>
-          <strong>Anomaly Flags ({anomalies.length}):</strong> High blunder/penalty shifts detected on turns: {anomalies.map(a => a.turnNumber).join(', ')}.
-        </div>
-      )}
-
-      {downloadMsg && <p style={{ fontSize: '11px', color: '#38bdf8', marginTop: '8px' }}>{downloadMsg}</p>}
-    </section>
-  );
+/* --- ADMIN GOD-MODE: OMNISCIENT HAND REVEAL & DIAGNOSTIC SUITE (SVG ONLY) --- */
+interface AdminGodModePanelProps {
+  match: ReplayMatch | null
+  turns?: ReplayTurn[]
+  currentTurnIndex: number
+  evaluatedTurns: EvaluatedTurn[]
+  reports: PlayerAnalysis[]
 }
 
-
-
-/* --- ADMIN GOD-MODE: OMNISCIENT HAND REVEAL & DIAGNOSTIC SUITE (SVG ONLY) --- */
 function AdminGodModePanel({
   match,
   turns = [],
   currentTurnIndex,
   evaluatedTurns,
   reports,
-}: {
-  match: ReplayMatch | null;
-  turns?: ReplayTurn[];
-  currentTurnIndex: number;
-  evaluatedTurns: EvaluatedTurn[];
-  reports: PlayerAnalysis[];
-}) {
-  if (!match) return null;
-  const [downloadMsg, setDownloadMsg] = useState('');
+}: AdminGodModePanelProps) {
+  if (!match) return null
+  const [downloadMsg, setDownloadMsg] = useState('')
 
-  const currentTurn = turns[currentTurnIndex];
-  const activeActorUid = currentTurn?.actorUid;
+  const currentTurn = turns[currentTurnIndex]
+  const activeActorUid = currentTurn?.actorUid
 
   // 100% Client-Side Hand Reconstruction (0 Firestore Reads)
   const playerHands = useMemo(() => {
-    const hands: Record<string, ReplayCard[]> = {};
+    const hands: Record<string, ReplayCard[]> = {}
     if (match.players) {
-      match.players.forEach((p) => { hands[p.uid] = []; });
+      match.players.forEach((p) => { hands[p.uid] = [] })
     }
 
-    const activeTurns = turns.slice(0, currentTurnIndex + 1);
+    const activeTurns = turns.slice(0, currentTurnIndex + 1)
     activeTurns.forEach((t) => {
-      if (!t.actorUid) return;
+      if (!t.actorUid) return
       if (Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
-        hands[t.actorUid] = t.actorHandBefore;
+        hands[t.actorUid] = t.actorHandBefore
       }
-    });
+    })
 
-    return hands;
-  }, [match?.players, turns, currentTurnIndex]);
+    return hands
+  }, [match?.players, turns, currentTurnIndex])
 
-  const anomalies = evaluatedTurns.filter((t) => t.grade === 'blunder' || (t.penaltyAmount && t.penaltyAmount > 3));
+  const anomalies = evaluatedTurns.filter((t) => t.grade === 'blunder' || (t.penaltyAmount && t.penaltyAmount > 3))
 
   const exportJSON = () => {
     const payload = {
@@ -272,15 +179,15 @@ function AdminGodModePanel({
       players: match.players,
       reports,
       turns: evaluatedTurns,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = "admin-analysis-" + match.id + ".json";
-    a.click();
-    setDownloadMsg('Match analysis JSON exported.');
-  };
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = "admin-analysis-" + match.id + ".json"
+    a.click()
+    setDownloadMsg('Match analysis JSON exported.')
+  }
 
   return (
     <section className="whot-replay-analysis" style={{ marginTop: '2rem', border: '1px solid rgba(56, 189, 248, 0.3)', background: 'rgba(15, 23, 42, 0.85)', padding: '1.5rem', borderRadius: '12px' }}>
@@ -310,9 +217,9 @@ function AdminGodModePanel({
       {/* ALL SEATS HAND TRAY */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
         {match.players.map((p, idx) => {
-          const hand = playerHands[p.uid] || [];
-          const isActor = p.uid === activeActorUid;
-          const isWinner = p.uid === match.winnerUid;
+          const hand = playerHands[p.uid] || []
+          const isActor = p.uid === activeActorUid
+          const isWinner = p.uid === match.winnerUid
 
           return (
             <div
@@ -336,14 +243,14 @@ function AdminGodModePanel({
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', minHeight: '52px', alignItems: 'center' }}>
                 {hand.length > 0 ? (
                   hand.map((c, i) => {
-                    const whotCard = toCard(c);
+                    const whotCard = toCard(c)
                     return whotCard ? (
                       <Card key={i} card={whotCard} isPlayable={false} className="whot-replay-card" />
                     ) : (
                       <span key={i} style={{ padding: '4px 8px', background: 'rgba(255,255,255,0.06)', borderRadius: '4px', fontSize: '11px', fontFamily: 'DM Mono, monospace', color: '#e2e8f0' }}>
                         {c.shape || 'card'} {c.number || ''}
                       </span>
-                    );
+                    )
                   })
                 ) : (
                   <span style={{ fontSize: '11px', color: '#64748b', fontFamily: 'DM Mono, monospace' }}>
@@ -352,7 +259,7 @@ function AdminGodModePanel({
                 )}
               </div>
             </div>
-          );
+          )
         })}
       </div>
 
@@ -365,14 +272,14 @@ function AdminGodModePanel({
 
       {downloadMsg && <p style={{ fontSize: '11px', color: '#38bdf8', marginTop: '10px', margin: 0, fontFamily: 'DM Mono, monospace' }}>{downloadMsg}</p>}
     </section>
-  );
+  )
 }
 
 export default function MatchReplayPage() {
   const { matchId = '' } = useParams()
-  const { currentUser, isAdmin: authIsAdmin } = useAuth();
-  const adminEmails = [(import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase(), 'vironrazia01@gmail.com', 'oluwatonilobailesanmi0001@gmail.com'];
-  const isAdmin = authIsAdmin || Boolean(currentUser?.email && adminEmails.includes(currentUser.email.toLowerCase()));
+  const { currentUser, isAdmin: authIsAdmin } = useAuth()
+  const adminEmails = [(import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase(), 'vironrazia01@gmail.com', 'oluwatonilobailesanmi0001@gmail.com']
+  const isAdmin = authIsAdmin || Boolean(currentUser?.email && adminEmails.includes(currentUser.email.toLowerCase()))
   const [match, setMatch] = useState<ReplayMatch | null>(null)
   const [turns, setTurns] = useState<ReplayTurn[]>([])
   const [index, setIndex] = useState(() => {
@@ -509,10 +416,7 @@ export default function MatchReplayPage() {
   const discardCount = currentTurn?.discardPileAfter?.length ?? (currentTurn?.turnNumber ? currentTurn.turnNumber : 1)
   const winnerName = match?.players.find((player) => player.uid === match.winnerUid)?.name
 
-  if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…  {isAdmin && <AdminGodModePanel match={match} turns={turns} evaluatedTurns={evaluatedTurns} reports={reports} />}
-        
-      </section>
-    </main>
+  if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…</section></main>
   if (error || !match) {
     return (
       <main className="whot-replay-page">
@@ -650,9 +554,6 @@ export default function MatchReplayPage() {
             </div>
           </section>
         </div>
-        {isAdmin && match && (
-          <AdminGodModePanel match={match} currentTurn={currentTurn} evaluatedTurns={evaluatedTurns} reports={reports} />
-        )}
         {isAdmin && match && (
           <AdminGodModePanel match={match} turns={turns} currentTurnIndex={index} evaluatedTurns={evaluatedTurns} reports={reports} />
         )}
