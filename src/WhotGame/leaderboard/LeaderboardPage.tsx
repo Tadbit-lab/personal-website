@@ -119,6 +119,7 @@ function PlayerRow({
       titleId={player.titleId}
       showcaseBadgeIds={player.showcaseBadgeIds}
       systemBadgeId={systemBadgeId}
+      rating={player.rating}
       avatarStyle={{ background: avatarColor(player.avatarId) }}
     />
   )
