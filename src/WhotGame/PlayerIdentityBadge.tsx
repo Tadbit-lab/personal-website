@@ -18,6 +18,7 @@ import { AchievementBadgeMark } from './profile/CosmeticIcon'
 import './playerIdentity.css'
 
 interface PlayerIdentityBadgeProps {
+  rating?: number;
   name: string
   isAdmin: boolean
   className?: string
@@ -41,7 +42,7 @@ export function AdminMark() {
   return <BadgeMark badgeId="crown_admin" className="player-admin-mark" />
 }
 
-export default function PlayerIdentityBadge({
+export default function PlayerIdentityBadge({ rating, 
   name,
   isAdmin,
   className = '',
@@ -72,7 +73,22 @@ export default function PlayerIdentityBadge({
           {isAdmin && <AdminMark />}
           <span className="player-identity-name">{name}</span>
           {suffix && <span className="player-identity-suffix">{suffix}</span>}
-          {isAdmin && <span className="player-admin-badge">ADMIN</span>}
+          {isAdmin && <span className="player-admin-badge">ADMIN</span>
+
+      {(() => {
+        const r = typeof rating === 'number' ? rating : 1200;
+        const tier = getRankTierFromRating(r);
+        return (
+          <span 
+            className="player-admin-badge player-tier-badge-pill" 
+            style={{ color: tier.color, background: tier.bg, borderColor: tier.border }}
+            title={`${tier.title} Tier · ${r} Elo`}
+          >
+            {tier.title.toUpperCase()} · {r}
+          </span>
+        );
+      })()}
+}
           {title && <span className={`player-title-badge is-${titleTone}`}>{title}</span>}
           {!title && titleId && <span className="player-title-badge is-teal">{titleId.replaceAll('_', ' ').toUpperCase()}</span>}
           {systemBadge && (

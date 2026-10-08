@@ -21,32 +21,7 @@ export default function ProfilePage() {
   if (!profile) {
     return <main className="whot-profile-page">
 
-        {/* RANKED ELO & TIER HERO CARD */}
-        {(() => {
-          const userElo = (profile as any)?.rating || (profile as any)?.rankedRating || 1200;
-          const peakElo = (profile as any)?.peakRating || userElo;
-          const tier = getRankTierFromRating(userElo);
-          return (
-            <div className="profile-elo-card" style={{ background: '#171d1c', border: '1px solid ' + tier.border, borderRadius: '12px', padding: '16px 20px', margin: '16px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '5px 5px 12px #0b0e0d, -5px -5px 12px #1f2624' }}>
-              <div>
-                <span style={{ color: tier.color, font: '700 10px "DM Mono", monospace', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-                  CURRENT RANK TIER
-                </span>
-                <h2 style={{ margin: '2px 0 0', color: '#ffffff', fontSize: '22px', fontWeight: 800 }}>
-                  {tier.title} Tier
-                </h2>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '24px', fontWeight: 800, color: tier.color, fontFamily: '"DM Mono", monospace' }}>
-                  {userElo} <small style={{ fontSize: '11px', color: '#94a3b8' }}>Elo</small>
-                </div>
-                <div style={{ fontSize: '11px', color: '#819087', fontFamily: '"DM Mono", monospace' }}>
-                  Peak: {peakElo} Elo
-                </div>
-              </div>
-            </div>
-          );
-        })()}
+        
 <section className="whot-profile-panel" role="status">Loading profile…</section></main>
   }
 
@@ -103,6 +78,10 @@ function ProfileForm({
 
   const name = displayName || profile.displayName || 'Player'
   const visibleShowcaseBadgeIds = showcaseBadgeIds.filter((id) => profile.achievementsUnlocked.includes(id)).slice(0, 3)
+  
+  const userRating = (profile as any)?.rating || (profile as any)?.rankedRating || 1200;
+  const userTier = getRankTierFromRating(userRating);
+
   const wins = profile.wins ?? 0
   const xp = profile.xp ?? 0
   const level = Math.floor(xp / 500) + 1
@@ -193,11 +172,11 @@ function ProfileForm({
             titleId={titleId}
             badgeId={badgeId}
             showcaseBadgeIds={visibleShowcaseBadgeIds}
-          />
+           rating={userRating} />
           <h1>Player Profile</h1>
           <p>Personalize your look at the table and showcase your earned milestones.</p>
           <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span>
+            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
           </div>
         </header>
 
