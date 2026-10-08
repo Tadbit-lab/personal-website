@@ -1,3 +1,13 @@
+
+export function getRankTierFromRating(rating: number = 1200) {
+  if (rating >= 1800) return { title: 'Elder', color: '#34d399', bg: 'rgba(52, 211, 153, 0.15)', border: 'rgba(52, 211, 153, 0.35)' };
+  if (rating >= 1600) return { title: 'Legend', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.35)' };
+  if (rating >= 1400) return { title: 'Captain', color: '#D4AF37', bg: 'rgba(212, 175, 55, 0.15)', border: 'rgba(212, 175, 55, 0.35)' };
+  if (rating >= 1200) return { title: 'Hustle', color: '#f3bd61', bg: 'rgba(243, 189, 97, 0.15)', border: 'rgba(243, 189, 97, 0.35)' };
+  if (rating >= 1000) return { title: 'Area', color: '#52cdb0', bg: 'rgba(82, 205, 176, 0.15)', border: 'rgba(82, 205, 176, 0.35)' };
+  return { title: 'Street', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.15)', border: 'rgba(148, 163, 184, 0.35)' };
+}
+
 import type { CSSProperties } from 'react'
 import type { BadgeId } from './badges/badgeCatalog'
 import { getBadge } from './badges/badgeCatalog'
