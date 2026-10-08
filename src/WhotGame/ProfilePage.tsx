@@ -19,7 +19,35 @@ const avatarIds = Array.from({ length: 12 }, (_, index) => `avatar_${String(inde
 export default function ProfilePage() {
   const { currentUser, profile, isAdmin, updateUserProfile, logout } = useAuth()
   if (!profile) {
-    return <main className="whot-profile-page"><section className="whot-profile-panel" role="status">Loading profile…</section></main>
+    return <main className="whot-profile-page">
+
+        {/* RANKED ELO & TIER HERO CARD */}
+        {(() => {
+          const userElo = (profile as any)?.rating || (profile as any)?.rankedRating || 1200;
+          const peakElo = (profile as any)?.peakRating || userElo;
+          const tier = getRankTierFromRating(userElo);
+          return (
+            <div className="profile-elo-card" style={{ background: '#171d1c', border: '1px solid ' + tier.border, borderRadius: '12px', padding: '16px 20px', margin: '16px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '5px 5px 12px #0b0e0d, -5px -5px 12px #1f2624' }}>
+              <div>
+                <span style={{ color: tier.color, font: '700 10px "DM Mono", monospace', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                  CURRENT RANK TIER
+                </span>
+                <h2 style={{ margin: '2px 0 0', color: '#ffffff', fontSize: '22px', fontWeight: 800 }}>
+                  {tier.title} Tier
+                </h2>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '24px', fontWeight: 800, color: tier.color, fontFamily: '"DM Mono", monospace' }}>
+                  {userElo} <small style={{ fontSize: '11px', color: '#94a3b8' }}>Elo</small>
+                </div>
+                <div style={{ fontSize: '11px', color: '#819087', fontFamily: '"DM Mono", monospace' }}>
+                  Peak: {peakElo} Elo
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+<section className="whot-profile-panel" role="status">Loading profile…</section></main>
   }
 
   return (
