@@ -76,14 +76,7 @@ export default function PlayerIdentityBadge({ rating,
           {suffix && <span className="player-identity-suffix">{suffix}</span>}
           {isAdmin && <span className="player-admin-badge">ADMIN</span>
 
-      {typeof rating === 'number' && (() => {
-        const tier = getRankTierFromRating(rating);
-        return (
-          <span className="player-admin-badge" style={{ color: tier.color, background: tier.bg, borderColor: tier.border }}>
-            {tier.title.toUpperCase()} · {rating}
-          </span>
-        );
-      })()}
+      
 
 
       
