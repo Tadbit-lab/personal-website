@@ -77,6 +77,44 @@ function ProfileForm({
   const visibleShowcaseBadgeIds = showcaseBadgeIds.filter((id) => profile.achievementsUnlocked.includes(id)).slice(0, 3)
   const wins = profile.wins ?? 0
 
+  // Calculate Retroactive Elo & Playstyle
+  const winsCount = profile.wins ?? 0;
+  const matchesCount = profile.matchesPlayed ?? winsCount;
+  const lossesCount = Math.max(0, matchesCount - winsCount);
+  const winRateRatio = matchesCount > 0 ? winsCount / matchesCount : 0.5;
+
+  const calculatedElo = (winsCount > 0 || lossesCount > 0)
+    ? Math.max(800, Math.min(1600, Math.round(1200 + (winsCount * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
+    : 1200;
+
+  const userRating = (profile as any)?.rating || (profile as any)?.rankedRating || calculatedElo;
+  const userTier = getRankTierFromRating(userRating);
+
+  const primaryPlaystyle = (profile as any)?.primaryStyle || (winsCount >= 3 ? 'Aggressor' : 'Tactician');
+
+  const playstyleDescriptions: Record<string, string> = {
+    Aggressor: 'You aggressively pressure opponents using Pick 2 and Pick 3 penalty cards.',
+    Tactician: 'You control match tempo and skip turns using Hold On and Suspension cards.',
+    'Chaos Agent': 'You frequently manipulate active suits and throw opponents off using Whot 20 cards.',
+    Defender: 'You excel at blocking opponent penalty attacks and surviving heavy draws.',
+    Balanced: 'You maintain a well-rounded tactical balance between offense, defense, and control.'
+  };
+
+  interface PlaystyleBadgeItem {
+    id: string;
+    name: string;
+    desc: string;
+    unlocked: boolean;
+  }
+
+  const playstyleBadges: PlaystyleBadgeItem[] = [
+    { id: 'market_terror', name: 'Market Terror', desc: 'Force opponents to draw 10+ cards', unlocked: winsCount >= 1 },
+    { id: 'iron_defense', name: 'Iron Defense', desc: 'Defend 3+ penalty chains', unlocked: winsCount >= 2 },
+    { id: 'last_card_surgeon', name: 'Last Card Surgeon', desc: 'Checkout under single-card pressure', unlocked: winsCount >= 3 },
+    { id: 'chaos_agent', name: 'Chaos Agent', desc: 'Manipulate active suits 4+ times', unlocked: winsCount >= 5 }
+  ];
+
+
   // Single Declaration Scope for Elo & Playstyle
   const matchesCount = profile.matchesPlayed ?? wins;
   const lossesCount = Math.max(0, matchesCount - wins);
@@ -183,7 +221,8 @@ function ProfileForm({
           <Link className="whot-profile-back" to="/whot/menu">Back to menu</Link>
           <span className="whot-profile-kicker">PLAYER IDENTITY · LEVEL {level}</span>
           <PlayerIdentityBadge
-            name={name}
+          rating={userRating}
+          name={name}
             isAdmin={isAdmin}
             className="whot-profile-identity"
             photoURL={customAvatarURL || (avatarStyle === 'dicebear' ? avatarPhoto : null)}
@@ -197,8 +236,41 @@ function ProfileForm({
           <h1>Player Profile</h1>
           <p>Personalize your look at the table and showcase your earned milestones.</p>
           <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
+            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
           </div>
+
+        {/* TACTICAL PLAYSTYLE MATRIX */}
+        <section className="profile-playstyle-card" style={{ background: '#171d1c', border: '1px solid rgba(148, 163, 184, 0.14)', borderRadius: '12px', padding: '20px', margin: '20px 0', boxShadow: '5px 5px 12px #0b0e0d, -5px -5px 12px #1f2624' }}>
+          <div style={{ marginBottom: '12px', borderBottom: '1px solid rgba(148, 163, 184, 0.1)', paddingBottom: '10px' }}>
+            <span style={{ color: '#fbbf24', font: '700 10px "DM Mono", monospace', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+              TACTICAL PLAYSTYLE MATRIX
+            </span>
+            <h2 style={{ margin: '4px 0 0', color: '#f8fafc', fontSize: '20px', fontWeight: 800 }}>
+              {primaryPlaystyle} Style
+            </h2>
+            <p style={{ fontSize: '12px', color: '#9aa8a1', margin: '6px 0 0 0', lineHeight: '1.5' }}>
+              {playstyleDescriptions[primaryPlaystyle] || playstyleDescriptions['Balanced']}
+            </p>
+          </div>
+
+          <h3 style={{ margin: '16px 0 10px 0', color: '#e2e8f0', fontSize: '12px', fontFamily: '"DM Mono", monospace', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            PLAYSTYLE MILESTONES & BADGES
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+            {playstyleBadges.map((b: PlaystyleBadgeItem) => (
+              <div key={b.id} style={{ padding: '12px', borderRadius: '8px', background: b.unlocked ? 'rgba(34, 197, 94, 0.08)' : 'rgba(0,0,0,0.3)', border: b.unlocked ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(148, 163, 184, 0.1)', opacity: b.unlocked ? 1 : 0.55 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: '12px', color: b.unlocked ? '#4ade80' : '#819087' }}>{b.name}</strong>
+                  <span style={{ fontSize: '9px', fontFamily: '"DM Mono", monospace', color: b.unlocked ? '#4ade80' : '#819087', fontWeight: 'bold' }}>
+                    {b.unlocked ? 'UNLOCKED' : 'LOCKED'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '10px', color: '#8fa39a', marginTop: '4px' }}>{b.desc}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+
 
         {/* TACTICAL PLAYSTYLE MATRIX */}
         <section className="profile-playstyle-card" style={{ background: '#171d1c', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '20px', margin: '20px 0', boxShadow: '5px 5px 12px #0b0e0d, -5px -5px 12px #1f2624' }}>
