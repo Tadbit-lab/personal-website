@@ -327,7 +327,7 @@ export default function MatchReplayPage() {
   const winnerName = match?.players.find((player) => player.uid === match.winnerUid)?.name
 
   if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…  {isAdmin && <AdminGodModePanel match={match} turns={turns} evaluatedTurns={evaluatedTurns} reports={reports} />}
-        {isAdmin && match && <AdminGodModePanel match={match} turns={turns} evaluatedTurns={evaluatedTurns} reports={reports} />}
+        
       </section>
     </main>
   if (error || !match) {
@@ -467,6 +467,9 @@ export default function MatchReplayPage() {
             </div>
           </section>
         </div>
+        {isAdmin && match && (
+          <AdminGodModePanel match={match} currentTurn={currentTurn} evaluatedTurns={evaluatedTurns} reports={reports} />
+        )}
         {!isAdmin && viewerReport && <section className="whot-replay-player-summary" aria-label="Your match performance">
           <h2>Your performance</h2>
           <p>{viewerReport.accuracy}% optimal decisions · {viewerReport.breakdown.blunder} blunders</p>
