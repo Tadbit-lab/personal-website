@@ -77,7 +77,7 @@ function ProfileForm({
   const visibleShowcaseBadgeIds = showcaseBadgeIds.filter((id) => profile.achievementsUnlocked.includes(id)).slice(0, 3)
   const wins = profile.wins ?? 0
 
-  // Unified Retroactive Elo & Playstyle Evaluation
+  // --- SINGLE UNIFIED SCOPE FOR ELO & PLAYSTYLE ---
   const matchesCount = profile.matchesPlayed ?? wins;
   const lossesCount = Math.max(0, matchesCount - wins);
   const winRateRatio = matchesCount > 0 ? wins / matchesCount : 0.5;
@@ -114,18 +114,40 @@ function ProfileForm({
   ];
 
 
+  // Unified Retroactive Elo & Playstyle Evaluation
+
+    ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
+    : 1200;
+
+
+
+  const playstyleDescriptions: Record<string, string> = {
+    Aggressor: 'You aggressively pressure opponents using Pick 2 and Pick 3 penalty cards.',
+    Tactician: 'You control match tempo and skip turns using Hold On and Suspension cards.',
+    'Chaos Agent': 'You frequently manipulate active suits and throw opponents off using Whot 20 cards.',
+    Defender: 'You excel at blocking opponent penalty attacks and surviving heavy draws.',
+    Balanced: 'You maintain a well-rounded tactical balance between offense, defense, and control.'
+  };
+
+    id: string;
+    name: string;
+    desc: string;
+    unlocked: boolean;
+  }
+
+    { id: 'market_terror', name: 'Market Terror', desc: 'Force opponents to draw 10+ cards', unlocked: wins >= 1 },
+    { id: 'iron_defense', name: 'Iron Defense', desc: 'Defend 3+ penalty chains', unlocked: wins >= 2 },
+    { id: 'last_card_surgeon', name: 'Last Card Surgeon', desc: 'Checkout under single-card pressure', unlocked: wins >= 3 },
+    { id: 'chaos_agent', name: 'Chaos Agent', desc: 'Manipulate active suits 4+ times', unlocked: wins >= 5 }
+  ];
+
+
   // Calculate Retroactive Elo & Playstyle
   const winsCount = profile.wins ?? 0;
-  const matchesCount = profile.matchesPlayed ?? winsCount;
-  const lossesCount = Math.max(0, matchesCount - winsCount);
-  const winRateRatio = matchesCount > 0 ? winsCount / matchesCount : 0.5;
 
   
 
   // Single Declaration Scope for Elo & Playstyle
-  const matchesCount = profile.matchesPlayed ?? wins;
-  const lossesCount = Math.max(0, matchesCount - wins);
-  const winRateRatio = matchesCount > 0 ? wins / matchesCount : 0.5;
 
   
   const xp = profile.xp ?? 0
@@ -222,7 +244,7 @@ function ProfileForm({
           <h1>Player Profile</h1>
           <p>Personalize your look at the table and showcase your earned milestones.</p>
           <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
+            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
           </div>
 
         {/* TACTICAL PLAYSTYLE MATRIX */}
@@ -256,6 +278,9 @@ function ProfileForm({
             ))}
           </div>
         </section>
+
+
+        {/* TACTICAL PLAYSTYLE MATRIX */}
 
 
         
