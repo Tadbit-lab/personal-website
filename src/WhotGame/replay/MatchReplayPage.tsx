@@ -167,6 +167,8 @@ function AdminGodModePanel({
     setDownloadMsg('Analysis JSON exported.');
   };
 
+  const handSnapshot = currentTurn?.actorHandBefore || [];
+
   return (
     <section className="whot-replay-player-summary" style={{ border: '1px solid #38bdf8', background: 'rgba(15, 23, 42, 0.85)', marginTop: '2rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -175,6 +177,28 @@ function AdminGodModePanel({
           Export Analysis JSON
         </button>
       </div>
+
+      
+      {/* ACTIVE PLAYER HAND SNAPSHOT (GOD MODE) */}
+      {handSnapshot.length > 0 && (
+        <div style={{ marginBottom: '16px', background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)' }}>
+          <div style={{ fontSize: '11px', fontFamily: '"DM Mono", monospace', color: '#fbbf24', marginBottom: '8px', textTransform: 'uppercase' }}>
+            Active Player Hand Snapshot ({currentTurn?.actorName || 'Actor'} · {handSnapshot.length} Cards)
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {handSnapshot.map((c, i) => {
+              const whotCard = toCard(c);
+              return whotCard ? (
+                <Card key={i} card={whotCard} isPlayable={false} className="whot-replay-card" />
+              ) : (
+                <span key={i} style={{ padding: '4px 8px', background: '#1e293b', borderRadius: '4px', fontSize: '12px', color: '#e2e8f0' }}>
+                  {c.shape || 'card'} {c.number || ''}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
         {reports.map(r => (
