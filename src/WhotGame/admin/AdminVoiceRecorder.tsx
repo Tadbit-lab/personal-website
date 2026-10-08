@@ -40,7 +40,7 @@ export default function AdminVoiceRecorder() {
       timerRef.current = window.setInterval(() => {
         setDuration(prev => prev + 1);
       }, 1000);
-    } catch (err) {
+    } catch {
       setStatusMsg('Microphone permission required for voice broadcast.');
     }
   };
@@ -51,6 +51,16 @@ export default function AdminVoiceRecorder() {
       setRecording(false);
       if (timerRef.current) clearInterval(timerRef.current);
     }
+  };
+
+  const discardDraft = () => {
+    if (audioUrl) {
+      URL.revokeObjectURL(audioUrl);
+    }
+    setAudioBlob(null);
+    setAudioUrl(null);
+    setDuration(0);
+    setStatusMsg('Audio draft discarded.');
   };
 
   const handleBroadcast = async () => {
@@ -77,7 +87,7 @@ export default function AdminVoiceRecorder() {
         setDuration(0);
         setWorking(false);
       };
-    } catch (err) {
+    } catch {
       setStatusMsg('Failed to dispatch voice broadcast.');
       setWorking(false);
     }
@@ -89,7 +99,7 @@ export default function AdminVoiceRecorder() {
         Real Voice Broadcast (Recorded Audio)
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
         {!recording ? (
           <button 
             type="button" 
@@ -111,7 +121,7 @@ export default function AdminVoiceRecorder() {
 
         {audioUrl && !recording && (
           <>
-            <audio src={audioUrl} controls style={{ height: '32px', maxWidth: '220px' }} />
+            <audio src={audioUrl} controls style={{ height: '32px', maxWidth: '200px' }} />
             <button 
               type="button" 
               onClick={handleBroadcast}
@@ -119,6 +129,14 @@ export default function AdminVoiceRecorder() {
               style={{ background: '#38bdf8', border: 'none', color: '#0f172a', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '12px' }}
             >
               {working ? 'Sending...' : 'Broadcast Voice'}
+            </button>
+            <button 
+              type="button" 
+              onClick={discardDraft}
+              disabled={working}
+              style={{ background: 'rgba(244, 63, 94, 0.15)', border: '1px solid rgba(244, 63, 94, 0.4)', color: '#f87171', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '12px' }}
+            >
+              Discard Draft
             </button>
           </>
         )}
