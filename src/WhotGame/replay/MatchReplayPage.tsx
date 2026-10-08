@@ -129,7 +129,19 @@ function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
 
 
 /* --- ADMIN GOD-MODE REPLAY ANALYTICS PANEL --- */
-function AdminGodModePanel({ match, turns, evaluatedTurns, reports }: { match: ReplayMatch | null; turns: ReplayTurn[]; evaluatedTurns: EvaluatedTurn[]; reports: PlayerAnalysis[] }) {
+function AdminGodModePanel({ 
+  match, 
+  currentTurn, 
+  turns = [], 
+  evaluatedTurns, 
+  reports 
+}: { 
+  match: ReplayMatch | null; 
+  currentTurn?: ReplayTurn; 
+  turns?: ReplayTurn[]; 
+  evaluatedTurns: EvaluatedTurn[]; 
+  reports: PlayerAnalysis[]; 
+}) {
   if (!match) return null;
   const [downloadMsg, setDownloadMsg] = useState('');
 
