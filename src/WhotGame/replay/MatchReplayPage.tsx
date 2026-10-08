@@ -128,140 +128,7 @@ function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
 }
 
 
-: AdminGodModePanelProps) {
-  if (!match) return null
-  const [downloadMsg, setDownloadMsg] = useState('')
-
-  const currentTurn = turns[currentTurnIndex]
-  const activeActorUid = currentTurn?.actorUid
-
-  // 100% Client-Side Hand Reconstruction (0 Firestore Reads)
-  const playerHands = useMemo(() => {
-    const hands: Record<string, ReplayCard[]> = {}
-    if (match.players) {
-      match.players.forEach((p) => { hands[p.uid] = [] })
-    }
-
-    const activeTurns = turns.slice(0, currentTurnIndex + 1)
-    activeTurns.forEach((t) => {
-      if (!t.actorUid) return
-      if (Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
-        hands[t.actorUid] = t.actorHandBefore
-      }
-    })
-
-    return hands
-  }, [match?.players, turns, currentTurnIndex])
-
-  const anomalies = evaluatedTurns.filter((t) => t.grade === 'blunder' || (t.penaltyAmount && t.penaltyAmount > 3))
-
-  const exportJSON = () => {
-    const payload = {
-      matchId: match.id,
-      roomId: match.roomId,
-      exportedAt: new Date().toISOString(),
-      winner: match.winnerUid,
-      players: match.players,
-      reports,
-      turns: evaluatedTurns,
-    }
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = "admin-analysis-" + match.id + ".json"
-    a.click()
-    setDownloadMsg('Match analysis JSON exported.')
-  }
-
-  return (
-    <section className="whot-replay-analysis" style={{ marginTop: '2rem', border: '1px solid rgba(56, 189, 248, 0.3)', background: 'rgba(15, 23, 42, 0.85)', padding: '1.5rem', borderRadius: '12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '0.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          <div>
-            <span style={{ fontSize: '10px', fontFamily: 'DM Mono, monospace', fontWeight: 700, color: '#fbbf24', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-              ADMIN GOD-MODE · OMNISCIENT VIEW
-            </span>
-            <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff', margin: 0 }}>
-              All-Seat Hand Reveal (Turn {currentTurnIndex + 1})
-            </h2>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="admin-refresh-btn"
-          onClick={exportJSON}
-          style={{ background: 'rgba(56, 189, 248, 0.15)', borderColor: 'rgba(56, 189, 248, 0.4)', color: '#38bdf8' }}
-        >
-          Export Analysis JSON
-        </button>
-      </div>
-
-      {/* ALL SEATS HAND TRAY */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-        {match.players.map((p, idx) => {
-          const hand = playerHands[p.uid] || []
-          const isActor = p.uid === activeActorUid
-          const isWinner = p.uid === match.winnerUid
-
-          return (
-            <div
-              key={p.uid}
-              style={{
-                background: isActor ? 'rgba(56, 189, 248, 0.08)' : 'rgba(15, 23, 42, 0.6)',
-                border: isActor ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-                padding: '1rem',
-                borderRadius: '8px',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <span style={{ fontWeight: 700, color: isWinner ? '#4ade80' : '#ffffff', fontSize: '13px' }}>
-                  SEAT {idx + 1} · {p.name} {isWinner ? '(WINNER)' : ''}
-                </span>
-                <span style={{ fontSize: '11px', fontFamily: 'DM Mono, monospace', color: '#94a3b8' }}>
-                  {currentTurn?.handsCountAfter?.[p.uid] ?? hand.length} CARDS
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', minHeight: '52px', alignItems: 'center' }}>
-                {hand.length > 0 ? (
-                  hand.map((c, i) => {
-                    const whotCard = toCard(c)
-                    return whotCard ? (
-                      <Card key={i} card={whotCard} isPlayable={false} className="whot-replay-card" />
-                    ) : (
-                      <span key={i} style={{ padding: '4px 8px', background: 'rgba(255,255,255,0.06)', borderRadius: '4px', fontSize: '11px', fontFamily: 'DM Mono, monospace', color: '#e2e8f0' }}>
-                        {c.shape || 'card'} {c.number || ''}
-                      </span>
-                    )
-                  })
-                ) : (
-                  <span style={{ fontSize: '11px', color: '#64748b', fontFamily: 'DM Mono, monospace' }}>
-                    {isActor ? 'Card snapshot loading for action...' : 'Public card count active'}
-                  </span>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* ANOMALY FLAGS */}
-      {anomalies.length > 0 && (
-        <div style={{ background: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.3)', padding: '10px 14px', borderRadius: '6px', color: '#f87171', fontSize: '12px', fontFamily: 'DM Mono, monospace' }}>
-          <strong>Tactical Anomaly Flags ({anomalies.length}):</strong> Decision shifts on turns {anomalies.map((a) => a.turnNumber).join(', ')}.
-        </div>
-      )}
-
-      {downloadMsg && <p style={{ fontSize: '11px', color: '#38bdf8', marginTop: '10px', margin: 0, fontFamily: 'DM Mono, monospace' }}>{downloadMsg}</p>}
-    </section>
-  )
-}
-
-
-/* --- ADMIN GOD-MODE: OMNISCIENT HAND REVEAL & DIAGNOSTIC SUITE (SITE-NATIVE GLASS) --- */
+/* --- ADMIN GOD-MODE: OMNISCIENT HAND REVEAL & DIAGNOSTIC SUITE (100% BLUE-FREE GLASS) --- */
 interface AdminGodModePanelProps {
   match: ReplayMatch | null
   turns?: ReplayTurn[]
@@ -324,11 +191,11 @@ function AdminGodModePanel({
 
   return (
     <section className="whot-replay-analysis" style={{ marginTop: '22px', border: '1px solid rgba(212, 175, 55, 0.35)', background: '#151b19', boxShadow: '8px 8px 18px #0b0e0d, -8px -8px 18px #1f2624' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '13px', borderBottom: '1px solid rgba(148, 163, 184, 0.12)' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '13px', borderBottom: '1px solid rgba(148, 163, 184, 0.12)', background: '#171d1c' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8C872" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 6px rgba(212, 175, 55, 0.4))' }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8C872" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.92, filter: 'drop-shadow(0 0 6px rgba(212, 175, 55, 0.35))' }}>
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-            <circle cx="12" cy="12" r="3" />
+            <circle cx="12" cy="12" r="3" fill="rgba(232, 200, 114, 0.12)" />
           </svg>
           <div>
             <span style={{ color: '#E8C872', font: '700 9px/1.2 "DM Mono", monospace', letterSpacing: '.12em', textTransform: 'uppercase', display: 'block' }}>
@@ -344,7 +211,7 @@ function AdminGodModePanel({
           type="button"
           className="admin-control-button"
           onClick={exportJSON}
-          style={{ border: '1px solid rgba(212, 175, 55, 0.4)', color: '#E8C872', background: 'rgba(212, 175, 55, 0.08)' }}
+          style={{ border: '1px solid rgba(212, 175, 55, 0.45)', color: '#E8C872', background: 'rgba(212, 175, 55, 0.08)' }}
         >
           Export Analysis JSON
         </button>
@@ -371,17 +238,17 @@ function AdminGodModePanel({
                     ? '1px solid rgba(117, 209, 173, 0.5)'
                     : '1px solid rgba(148, 163, 184, 0.12)',
                   boxShadow: isWinner
-                    ? 'inset 3px 0 #d4af37, 0 4px 12px rgba(0,0,0,0.35)'
+                    ? 'inset 3px 0 #d4af37, 5px 5px 12px rgba(11,14,13,0.45)'
                     : isActor
-                    ? 'inset 2px 0 #75d1ad, 0 4px 10px rgba(0,0,0,0.25)'
-                    : 'none',
+                    ? 'inset 2px 0 #75d1ad, 4px 4px 10px rgba(11,14,13,0.35)'
+                    : '4px 4px 10px rgba(11,14,13,0.25)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: isWinner ? '#E8C872' : '#e3ebe6', fontSize: '12px' }}>
-                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '(WINNER)' : ''}
+                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '👑 (WINNER)' : ''}
                   </span>
-                  <span style={{ fontSize: '10px', fontFamily: '"DM Mono", monospace', color: isWinner ? '#E8C872' : '#819087' }}>
+                  <span style={{ font: '600 10px "DM Mono", monospace', color: isWinner ? '#E8C872' : '#819087', whiteSpace: 'nowrap' }}>
                     {currentTurn?.handsCountAfter?.[p.uid] ?? hand.length} CARDS
                   </span>
                 </div>
@@ -393,13 +260,13 @@ function AdminGodModePanel({
                       return whotCard ? (
                         <Card key={i} card={whotCard} isPlayable={false} className="whot-replay-card" />
                       ) : (
-                        <span key={i} style={{ padding: '3px 7px', background: '#101414', border: '1px solid rgba(148,163,184,0.14)', borderRadius: '4px', fontSize: '10px', fontFamily: '"DM Mono", monospace', color: '#cbd5d1' }}>
+                        <span key={i} style={{ padding: '3px 7px', background: '#101414', border: '1px solid rgba(148,163,184,0.14)', borderRadius: '4px', font: '10px "DM Mono", monospace', color: '#cbd5d1' }}>
                           {c.shape || 'card'} {c.number || ''}
                         </span>
                       )
                     })
                   ) : (
-                    <span style={{ fontSize: '10px', color: '#78857e', fontFamily: '"DM Mono", monospace' }}>
+                    <span style={{ font: '10px "DM Mono", monospace', color: '#78857e' }}>
                       {isActor ? 'Card snapshot loading for action...' : 'Public card count active'}
                     </span>
                   )}
@@ -411,7 +278,7 @@ function AdminGodModePanel({
 
         {/* ANOMALY FLAGS */}
         {anomalies.length > 0 && (
-          <div style={{ background: 'rgba(240, 120, 120, 0.08)', border: '1px solid rgba(240, 120, 120, 0.3)', padding: '8px 12px', borderRadius: '6px', color: '#f0a0a0', fontSize: '11px', fontFamily: '"DM Mono", monospace' }}>
+          <div style={{ background: 'rgba(240, 120, 120, 0.08)', border: '1px solid rgba(240, 120, 120, 0.28)', padding: '8px 12px', borderRadius: '6px', color: '#f0a0a0', font: '11px "DM Mono", monospace' }}>
             <strong style={{ color: '#f0a0a0' }}>Tactical Anomaly Flags ({anomalies.length}):</strong> Decision shifts on turns {anomalies.map((a) => a.turnNumber).join(', ')}.
           </div>
         )}
@@ -701,7 +568,6 @@ export default function MatchReplayPage() {
             </div>
           </section>
         </div>
-        
         {isAdmin && match && (
           <AdminGodModePanel match={match} turns={turns} currentTurnIndex={index} evaluatedTurns={evaluatedTurns} reports={reports} />
         )}
