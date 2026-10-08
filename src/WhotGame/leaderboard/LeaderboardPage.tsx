@@ -8,7 +8,6 @@ import { isBadgeUnlocked, isPickableBadgeId, type BadgeId } from '../badges/badg
 import '../profile.css'
 
 interface RankedPlayer {
-  rating: number
   uid: string
   email: string
   displayName: string
@@ -17,6 +16,7 @@ interface RankedPlayer {
   losses: number
   matchesPlayed: number
   winStreak: number
+  rating: number
   isAdmin: boolean
   badgeId: BadgeId | null
   photoURL: string | null
@@ -42,6 +42,16 @@ function isAdminEmail(email: string): boolean {
   return Boolean(adminEmail && email.trim().toLowerCase() === adminEmail)
 }
 
+function calculateElo(wins: number, losses: number, matchesPlayed: number, storedRating?: number): number {
+  if (typeof storedRating === 'number' && storedRating !== 1200 && storedRating > 0) {
+    return storedRating
+  }
+  const total = matchesPlayed > 0 ? matchesPlayed : (wins + losses)
+  if (total === 0) return 1200
+  const winRate = wins / total
+  return Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (losses * 10) + ((winRate - 0.5) * 200))))
+}
+
 function getWinRate(player: RankedPlayer): number {
   return player.matchesPlayed > 0 ? (player.wins / player.matchesPlayed) * 100 : 0
 }
@@ -52,7 +62,7 @@ function formatWinRate(player: RankedPlayer): string {
 
 function compareDefault(a: RankedPlayer, b: RankedPlayer): number {
   return b.rating - a.rating
-  return b.wins - a.wins
+    || b.wins - a.wins
     || getWinRate(b) - getWinRate(a)
     || b.matchesPlayed - a.matchesPlayed
     || a.losses - b.losses
@@ -79,8 +89,8 @@ function performanceTitle(
 }
 
 function sortForTab(players: RankedPlayer[], tab: LeaderboardTab): RankedPlayer[] {
-  if (tab === 'elo') return [...players].sort((a, b) => b.rating - a.rating || compareDefault(a, b));
   return [...players].sort((a, b) => {
+    if (tab === 'elo') return b.rating - a.rating || compareDefault(a, b)
     if (tab === 'winRate') return getWinRate(b) - getWinRate(a) || compareDefault(a, b)
     if (tab === 'streak') return b.winStreak - a.winStreak || compareDefault(a, b)
     if (tab === 'matches') return b.matchesPlayed - a.matchesPlayed || compareDefault(a, b)
@@ -130,6 +140,7 @@ function PlayerRow({
         <span className="leaderboard-mobile-rank">{String(rank).padStart(2, '0')}</span>
         {identity}
         <span className="leaderboard-mobile-stats">
+          <span><strong>{player.rating}</strong> Elo</span>
           <span><strong>{player.wins}</strong> wins</span>
           <span><strong>{player.losses}</strong> losses</span>
           <span><strong>{formatWinRate(player)}</strong> win rate</span>
@@ -143,7 +154,8 @@ function PlayerRow({
   return (
     <tr className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}>
       <td className="rank-cell">{String(rank).padStart(2, '0')}</td>
-      <td>{identity}</td><td className="number-cell" style={{ fontWeight: 700, color: "#f3bd61" }}>{player.rating}</td>
+      <td>{identity}</td>
+      <td className="number-cell" style={{ fontWeight: 700, color: '#f3bd61' }}>{player.rating}</td>
       <td className="number-cell">{player.wins}</td>
       <td className="number-cell">{player.losses}</td>
       <td className="number-cell">{formatWinRate(player)}</td>
@@ -175,7 +187,8 @@ export default function LeaderboardPage() {
           const winStreak = typeof data.winStreak === 'number' ? data.winStreak : 0
           const email = typeof data.email === 'string' ? data.email : ''
           const selectedBadge = isPickableBadgeId(data.badgeId) ? data.badgeId : null
-          const playerRating = typeof data.rating === "number" ? data.rating : (typeof data.elo === "number" ? data.elo : 1200)
+          const rating = calculateElo(wins, losses, matchesPlayed, data.rating || data.elo)
+
           return {
             uid: playerDoc.id,
             email,
@@ -190,7 +203,7 @@ export default function LeaderboardPage() {
             losses,
             matchesPlayed,
             winStreak,
-            rating: playerRating,
+            rating,
             isAdmin: data.isAdmin === true || data.admin === true || isAdminEmail(email),
             badgeId: selectedBadge && isBadgeUnlocked(selectedBadge, { winStreak, matchesPlayed })
               ? selectedBadge
@@ -242,6 +255,7 @@ export default function LeaderboardPage() {
               <strong>{viewerRank ? `Rank ${viewerRank}` : 'Unranked'}</strong>
             </div>
             <div className="leaderboard-self-stats">
+              <span><strong style={{ color: '#f3bd61' }}>{viewer.rating}</strong><small>Rating</small></span>
               <span><strong>{viewer.wins}</strong><small>Wins</small></span>
               <span><strong>{viewer.losses}</strong><small>Losses</small></span>
               <span><strong>{formatWinRate(viewer)}</strong><small>Win rate</small></span>
@@ -308,13 +322,13 @@ export default function LeaderboardPage() {
               <div className="leaderboard-mobile-list">
                 {visiblePlayers.map((player, index) => (
                   <PlayerRow
-                  key={player.uid}
-                  player={player}
-                  rank={index + 1}
-                  title={performanceTitle(player, index + 1)}
-                  systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
-                  isViewer={player.uid === currentUser?.uid}
-                  mobile
+                    key={player.uid}
+                    player={player}
+                    rank={index + 1}
+                    title={performanceTitle(player, index + 1)}
+                    systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
+                    isViewer={player.uid === currentUser?.uid}
+                    mobile
                   />
                 ))}
               </div>
