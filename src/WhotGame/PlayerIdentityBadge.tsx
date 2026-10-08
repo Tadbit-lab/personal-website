@@ -19,7 +19,6 @@ import './playerIdentity.css'
 
 interface PlayerIdentityBadgeProps {
   rating?: number;
-  rating?: number;
   name: string
   isAdmin: boolean
   className?: string
@@ -76,10 +75,19 @@ export default function PlayerIdentityBadge({ rating,
           {suffix && <span className="player-identity-suffix">{suffix}</span>}
           {isAdmin && <span className="player-admin-badge">ADMIN</span>
 
-      
-
-
-      
+      {(() => {
+        const r = typeof rating === 'number' ? rating : 1200;
+        const tier = getRankTierFromRating(r);
+        return (
+          <span 
+            className="player-admin-badge player-tier-badge-pill" 
+            style={{ color: tier.color, background: tier.bg, borderColor: tier.border }}
+            title={`${tier.title} Tier · ${r} Elo`}
+          >
+            {tier.title.toUpperCase()} · {r}
+          </span>
+        );
+      })()}
 }
           {title && <span className={`player-title-badge is-${titleTone}`}>{title}</span>}
           {!title && titleId && <span className="player-title-badge is-teal">{titleId.replaceAll('_', ' ').toUpperCase()}</span>}
