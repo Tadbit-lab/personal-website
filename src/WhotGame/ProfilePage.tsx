@@ -190,8 +190,47 @@ function ProfileForm({
           <h1>Player Profile</h1>
           <p>Personalize your look at the table and showcase your earned milestones.</p>
           <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
+            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
           </div>
+
+        {/* PLAYSTYLE MATRIX & TACTICAL ACHIEVEMENTS */}
+        <section className="profile-playstyle-card" style={{ background: '#171d1c', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '20px', margin: '20px 0', boxShadow: '5px 5px 12px #0b0e0d, -5px -5px 12px #1f2624' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px' }}>
+            <div>
+              <span style={{ color: '#fbbf24', font: '700 10px "DM Mono", monospace', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                TACTICAL PLAYSTYLE MATRIX
+              </span>
+              <h2 style={{ margin: '2px 0 0', color: '#f8fafc', fontSize: '18px', fontWeight: 800 }}>
+                {primaryPlaystyle} Style
+              </h2>
+            </div>
+            <span style={{ background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.3)', padding: '4px 12px', borderRadius: '20px', fontSize: '11px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}>
+              {userTier.title} Tier ({userRating} Elo)
+            </span>
+          </div>
+
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '16px', lineHeight: '1.5' }}>
+            Your playstyle is evaluated dynamically from card selection, penalty block frequency, and Whot 20 suit calls in your matches.
+          </div>
+
+          <h3 style={{ margin: '0 0 10px 0', color: '#e2e8f0', fontSize: '13px', fontFamily: '"DM Mono", monospace' }}>
+            PLAYSTYLE MILESTONES & BADGES
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+            {playstyleBadges.map(b => (
+              <div key={b.id} style={{ padding: '10px', borderRadius: '8px', background: b.unlocked ? 'rgba(34, 197, 94, 0.08)' : 'rgba(0,0,0,0.3)', border: b.unlocked ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(255,255,255,0.05)', opacity: b.unlocked ? 1 : 0.6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: '12px', color: b.unlocked ? '#4ade80' : '#64748b' }}>{b.name}</strong>
+                  <span style={{ fontSize: '9px', fontFamily: '"DM Mono", monospace', color: b.unlocked ? '#4ade80' : '#64748b' }}>
+                    {b.unlocked ? 'UNLOCKED' : 'LOCKED'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '10px', color: '#819087', marginTop: '4px' }}>{b.desc}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         </header>
 
         <form className="whot-profile-form" onSubmit={handleSave}>
