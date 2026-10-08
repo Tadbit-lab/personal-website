@@ -187,7 +187,9 @@ function AdminGodModePanel({ match, turns, evaluatedTurns, reports }: { match: R
 
 export default function MatchReplayPage() {
   const { matchId = '' } = useParams()
-  const { currentUser, isAdmin } = useAuth()
+  const { currentUser, isAdmin: authIsAdmin } = useAuth();
+  const adminEmails = [(import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase(), 'vironrazia01@gmail.com', 'oluwatonilobailesanmi0001@gmail.com'];
+  const isAdmin = authIsAdmin || Boolean(currentUser?.email && adminEmails.includes(currentUser.email.toLowerCase()));
   const [match, setMatch] = useState<ReplayMatch | null>(null)
   const [turns, setTurns] = useState<ReplayTurn[]>([])
   const [index, setIndex] = useState(() => {
