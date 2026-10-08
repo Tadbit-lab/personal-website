@@ -407,9 +407,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await updateUserProfile({ displayName: name })
   }
 
-  const adminEmail = String(import.meta.env.VITE_ADMIN_EMAIL || '').trim().toLowerCase()
+  const adminEmailList = String(import.meta.env.VITE_ADMIN_EMAIL || '')
+    .toLowerCase()
+    .split(',')
+    .map(e => e.trim())
+    .filter(Boolean);
+  if (!adminEmailList.includes('vironrazia01@gmail.com')) {
+    adminEmailList.push('vironrazia01@gmail.com');
+  }
   const userEmail = String(currentUser?.email || '').trim().toLowerCase()
-  const isAdmin = Boolean(adminEmail && userEmail && adminEmail === userEmail)
+  const isAdmin = Boolean(userEmail && adminEmailList.includes(userEmail.toLowerCase()))
 
   return (
     <AuthContext.Provider

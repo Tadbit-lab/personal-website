@@ -1,3 +1,4 @@
+import BirthdayGreeting from './components/BirthdayGreeting';
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Landing from './pages/Landing'
@@ -34,7 +35,8 @@ function App() {
         <AnnouncementBanner />
         <Suspense fallback={<PageFallback />}>
           <AdminDirectWarning />
-          <Routes>
+          <BirthdayGreeting />
+        <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/craps" element={<Craps />} />
             <Route path="/dashboard" element={<Dashboard />} />
