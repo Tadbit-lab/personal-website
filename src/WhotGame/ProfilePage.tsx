@@ -83,6 +83,20 @@ function ProfileForm({
   const userTier = getRankTierFromRating(userRating);
 
   const wins = profile.wins ?? 0
+
+  const winsCount = profile.wins ?? 0;
+  const matchesCount = profile.matchesPlayed ?? winsCount;
+  const lossesCount = Math.max(0, matchesCount - winsCount);
+  const winRateRatio = matchesCount > 0 ? winsCount / matchesCount : 0.5;
+
+  // Retroactive Seeding Formula for past games
+  const calculatedElo = (winsCount > 0 || lossesCount > 0)
+    ? Math.max(800, Math.min(1600, Math.round(1200 + (winsCount * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
+    : 1200;
+
+  const userRating = (profile as any)?.rating || (profile as any)?.rankedRating || calculatedElo;
+  const userTier = getRankTierFromRating(userRating);
+
   const xp = profile.xp ?? 0
   const level = Math.floor(xp / 500) + 1
   const titleOptions = TITLES.map((entry) => ({ id: entry.id, label: entry.label, unlock: entry.unlock }))
@@ -176,7 +190,7 @@ function ProfileForm({
           <h1>Player Profile</h1>
           <p>Personalize your look at the table and showcase your earned milestones.</p>
           <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
+            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
           </div>
         </header>
 
