@@ -86,7 +86,7 @@ function ProfileForm({
     ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
     : 1200;
 
-  const userRating = (profile as any)?.rating || (profile as any)?.rankedRating || calculatedElo;
+  const userRating = typeof calculatedElo !== "undefined" ? calculatedElo : 1200;
   const userTier = getRankTierFromRating(userRating);
 
   const primaryPlaystyle = (profile as any)?.primaryStyle || (wins >= 3 ? 'Aggressor' : 'Tactician');
@@ -208,7 +208,7 @@ function ProfileForm({
           <h1>Player Profile</h1>
           <p>Personalize your look at the table and showcase your earned milestones.</p>
           <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span><strong style={{ color: userTier.color }}>{userRating}</strong> Elo ({userTier.title})</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
+            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
           </div>
 
         {/* TACTICAL PLAYSTYLE MATRIX */}
