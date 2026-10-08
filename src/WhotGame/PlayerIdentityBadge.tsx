@@ -1,70 +1,71 @@
-
-export function getRankTierFromRating(rating: number = 1200) {
-  if (rating >= 1800) return { title: 'Elder', color: '#34d399', bg: 'rgba(52, 211, 153, 0.15)', border: 'rgba(52, 211, 153, 0.35)' };
-  if (rating >= 1600) return { title: 'Legend', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.35)' };
-  if (rating >= 1400) return { title: 'Captain', color: '#D4AF37', bg: 'rgba(212, 175, 55, 0.15)', border: 'rgba(212, 175, 55, 0.35)' };
-  if (rating >= 1200) return { title: 'Hustle', color: '#f3bd61', bg: 'rgba(243, 189, 97, 0.15)', border: 'rgba(243, 189, 97, 0.35)' };
-  if (rating >= 1000) return { title: 'Area', color: '#52cdb0', bg: 'rgba(82, 205, 176, 0.15)', border: 'rgba(82, 205, 176, 0.35)' };
-  return { title: 'Street', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.15)', border: 'rgba(148, 163, 184, 0.35)' };
-}
-
-import type { CSSProperties } from 'react'
-import type { BadgeId } from './badges/badgeCatalog'
+import React from 'react'
+import Avatar from '../components/Avatar'
 import { getBadge } from './badges/badgeCatalog'
 import BadgeMark from './badges/BadgeMark'
-import Avatar from '../components/Avatar'
-import { ACHIEVEMENTS, type AvatarFrameId, type TitleId } from './profile/cosmeticsCatalog'
-import { AchievementBadgeMark } from './profile/CosmeticIcon'
+import { ACHIEVEMENTS } from './profile/cosmeticsCatalog'
 import './playerIdentity.css'
 
-interface PlayerIdentityBadgeProps {
-  rating?: number;
-  name: string
-  isAdmin: boolean
-  className?: string
-  status?: string
-  statusDot?: boolean
-  avatarStyle?: CSSProperties
-  suffix?: string
-  title?: string
-  titleTone?: 'gold' | 'silver' | 'bronze' | 'amber' | 'teal' | 'cyan'
-  badgeId?: BadgeId | null
-  systemBadgeId?: BadgeId | null
-  avatarId?: string
-  avatarType?: 'preset' | 'dicebear'
-  photoURL?: string | null
-  avatarFrameId?: AvatarFrameId | string | null
-  titleId?: TitleId | string | null
-  showcaseBadgeIds?: string[]
+export function getRankTierFromRating(rating: number = 1200) {
+  if (rating >= 1800) return { title: 'Elder', color: '#34d399', bg: 'rgba(52, 211, 153, 0.15)', border: 'rgba(52, 211, 153, 0.35)' }
+  if (rating >= 1600) return { title: 'Legend', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.35)' }
+  if (rating >= 1400) return { title: 'Captain', color: '#D4AF37', bg: 'rgba(212, 175, 55, 0.15)', border: 'rgba(212, 175, 55, 0.35)' }
+  if (rating >= 1200) return { title: 'Hustle', color: '#f3bd61', bg: 'rgba(243, 189, 97, 0.15)', border: 'rgba(243, 189, 97, 0.35)' }
+  if (rating >= 1000) return { title: 'Area', color: '#52cdb0', bg: 'rgba(82, 205, 176, 0.15)', border: 'rgba(82, 205, 176, 0.35)' }
+  return { title: 'Street', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.15)', border: 'rgba(148, 163, 184, 0.35)' }
 }
 
 export function AdminMark() {
-  return <BadgeMark badgeId="crown_admin" className="player-admin-mark" />
+  return (
+    <svg className="player-admin-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+    </svg>
+  )
 }
 
-export default function PlayerIdentityBadge({ rating, 
+export interface PlayerIdentityProps {
+  name: string
+  email?: string
+  photoURL?: string
+  avatarId?: string
+  avatarFrameId?: string
+  avatarStyle?: React.CSSProperties
+  isAdmin?: boolean
+  suffix?: string
+  title?: string
+  titleId?: string
+  titleTone?: 'gold' | 'silver' | 'bronze' | 'amber' | 'teal' | 'cyan'
+  systemBadgeId?: string
+  badgeId?: string
+  showcaseBadgeIds?: string[]
+  className?: string
+  compact?: boolean
+  rating?: number
+}
+
+export function PlayerIdentity({
   name,
-  isAdmin,
-  className = '',
-  status,
-  statusDot = false,
+  photoURL,
+  avatarId,
+  avatarFrameId,
   avatarStyle,
+  isAdmin,
   suffix,
   title,
-  titleTone = 'teal',
-  badgeId,
-  systemBadgeId,
-  avatarId = 'avatar_01',
-  photoURL,
-  avatarFrameId = 'none',
   titleId,
+  titleTone = 'teal',
+  systemBadgeId,
+  badgeId,
   showcaseBadgeIds = [],
-}: PlayerIdentityBadgeProps) {
+  className = '',
+  compact = false,
+  rating = 1200,
+}: PlayerIdentityProps) {
   const systemBadge = systemBadgeId ? getBadge(systemBadgeId) : undefined
   const selectedBadge = badgeId ? getBadge(badgeId) : undefined
+  const tier = getRankTierFromRating(rating)
 
   return (
-    <div className={`player-identity ${isAdmin ? 'is-admin' : ''} ${className}`.trim()}>
+    <div className={`player-identity ${isAdmin ? 'is-admin' : ''} ${compact ? 'player-identity--compact' : ''} ${className}`.trim()}>
       <span className="player-identity-avatar" style={avatarStyle && typeof avatarStyle === 'object' ? avatarStyle : undefined}>
         <Avatar name={name} avatarId={avatarId} photoURL={photoURL} frameId={avatarFrameId} />
       </span>
@@ -73,22 +74,10 @@ export default function PlayerIdentityBadge({ rating,
           {isAdmin && <AdminMark />}
           <span className="player-identity-name">{name}</span>
           {suffix && <span className="player-identity-suffix">{suffix}</span>}
-          {isAdmin && <span className="player-admin-badge">ADMIN</span>
-
-      {(() => {
-        const r = typeof rating === 'number' ? rating : 1200;
-        const tier = getRankTierFromRating(r);
-        return (
-          <span 
-            className="player-admin-badge player-tier-badge-pill" 
-            style={{ color: tier.color, background: tier.bg, borderColor: tier.border }}
-            title={`${tier.title} Tier · ${r} Elo`}
-          >
-            {tier.title.toUpperCase()} · {r}
+          {isAdmin && <span className="player-admin-badge">ADMIN</span>}
+          <span className="player-admin-badge" style={{ color: tier.color, background: tier.bg, borderColor: tier.border }}>
+            {tier.title.toUpperCase()} · {rating}
           </span>
-        );
-      })()}
-}
           {title && <span className={`player-title-badge is-${titleTone}`}>{title}</span>}
           {!title && titleId && <span className="player-title-badge is-teal">{titleId.replaceAll('_', ' ').toUpperCase()}</span>}
           {systemBadge && (
@@ -105,18 +94,18 @@ export default function PlayerIdentityBadge({ rating,
             const achievement = ACHIEVEMENTS.find((entry) => entry.id === id)
             return achievement ? (
               <span key={id} className="player-showcase-mark" title={achievement.label} aria-label={`Achievement: ${achievement.label}`}>
-                <AchievementBadgeMark achievementId={achievement.id} />
+                <BadgeMark badgeId={achievement.id} />
               </span>
             ) : null
           })}
         </span>
-        {status && (
-          <span className="player-identity-status">
-            {statusDot && <span className="player-identity-status-dot" aria-hidden="true" />}
-            {status}
-          </span>
-        )}
       </span>
     </div>
   )
+}
+
+export interface PlayerIdentityBadgeProps extends PlayerIdentityProps {}
+
+export default function PlayerIdentityBadge(props: PlayerIdentityBadgeProps) {
+  return <PlayerIdentity {...props} />
 }
