@@ -1,3 +1,4 @@
+import EvalBar from '../multiplayer/EvalBar';
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
@@ -147,7 +148,8 @@ function AdminGodModePanel({
   if (!match) return null
   const [downloadMsg, setDownloadMsg] = useState('')
 
-  const currentTurn = turns[currentTurnIndex]
+  const currentTurn = turns[currentTurnIndex];
+  
   const activeActorUid = currentTurn?.actorUid
 
   // 100% Client-Side Hand Reconstruction (0 Firestore Reads)
@@ -246,7 +248,7 @@ function AdminGodModePanel({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: isWinner ? '#E8C872' : '#e3ebe6', fontSize: '12px' }}>
-                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '👑 (WINNER)' : ''}
+                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '(WINNER)' : ''}
                   </span>
                   <span style={{ font: '600 10px "DM Mono", monospace', color: isWinner ? '#E8C872' : '#819087', whiteSpace: 'nowrap' }}>
                     {currentTurn?.handsCountAfter?.[p.uid] ?? hand.length} CARDS
@@ -399,7 +401,24 @@ export default function MatchReplayPage() {
     return () => window.clearTimeout(timer)
   }, [index, playing, speed, turns.length])
 
-  const currentTurn = turns[index]
+  const currentTurn = turns[index];
+  const turnProbabilities = useMemo(() => {
+    if (!match?.players) return {};
+    const probs: Record<string, number> = {};
+    if (match.players.length === 0) return {};
+
+    match.players.forEach((p) => {
+      const count = currentTurn?.handsCountAfter?.[p.uid] ?? 5;
+      probs[p.uid] = Math.max(1, (15 - count) * 8);
+    });
+
+    const sum = Object.values(probs).reduce((a, b) => a + b, 0);
+    const finalProbs: Record<string, number> = {};
+    Object.keys(probs).forEach((uid) => {
+      finalProbs[uid] = Math.round((probs[uid] / Math.max(1, sum)) * 100);
+    });
+    return finalProbs;
+  }, [match?.players, turns, index]);
   const analyzed = useMemo(() => analyzeMatch(
     turns.map((turn) => ({
       ...turn,
@@ -492,6 +511,8 @@ export default function MatchReplayPage() {
           </div>
         </section>
 
+        
+        <EvalBar probabilities={turnProbabilities} players={match?.players || []} turnNumber={index + 1} />
         <div className="whot-replay-controls">
           <button type="button" onClick={() => { setPlaying(false); setIndex(0) }} aria-label="First turn">First</button>
           <button type="button" onClick={() => step(-1)} disabled={index === 0} aria-label="Previous turn">Previous</button>
