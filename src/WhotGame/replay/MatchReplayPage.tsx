@@ -36,6 +36,8 @@ interface ReplayCard {
   id?: string
   shape?: string
   number?: number | string
+  suit?: string
+  value?: number | string
 }
 
 interface ReplayTurn {
@@ -71,17 +73,19 @@ const actionNames: Record<number, string> = {
 }
 
 function toCard(record?: ReplayCard | null): WhotCard | null {
-  if (!record || !Number.isFinite(Number(record.number))) return null
-  const suit = String(record.shape || '').toLowerCase() as Suit
-  if (!suits.has(suit)) return null
-  const value = Number(record.number)
+  if (!record) return null
+  const num = record.value ?? record.number
+  if (!Number.isFinite(Number(num))) return null
+  const suitRaw = String(record.suit || record.shape || '').toLowerCase() as Suit
+  if (!suits.has(suitRaw)) return null
+  const value = Number(num)
   return {
-    id: record.id || `${suit}-${value}`,
-    suit,
+    id: record.id || `${suitRaw}-${value}`,
+    suit: suitRaw,
     value,
     label: actionNames[value] || String(value),
     isAction: Object.prototype.hasOwnProperty.call(actionNames, value),
-    isWild: value === 20 || suit === 'whot',
+    isWild: value === 20 || suitRaw === 'whot',
   }
 }
 
@@ -151,13 +155,12 @@ function AdminGodModePanel({
   const currentTurn = turns[currentTurnIndex]
   const activeActorUid = currentTurn?.actorUid
 
-  // Instant hand snapshot lookup for exact current turn
+  // Reconstruct exact hand snapshots for every seat
   const playerHands = useMemo(() => {
     const hands: Record<string, ReplayCard[]> = {}
     if (!match.players) return hands
     match.players.forEach((p) => { hands[p.uid] = [] })
 
-    // Find latest recorded hand snapshot for each seat up to currentTurnIndex
     for (let i = 0; i <= currentTurnIndex && i < turns.length; i++) {
       const t = turns[i]
       if (t?.actorUid && Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
@@ -243,7 +246,7 @@ function AdminGodModePanel({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: isWinner ? '#E8C872' : '#e3ebe6', fontSize: '12px' }}>
-                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '👑 (WINNER)' : ''}
+                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '(WINNER)' : ''}
                   </span>
                   <span style={{ font: '600 10px "DM Mono", monospace', color: isWinner ? '#E8C872' : '#819087', whiteSpace: 'nowrap' }}>
                     {hand.length} CARDS
@@ -255,10 +258,10 @@ function AdminGodModePanel({
                     hand.map((c, i) => {
                       const whotCard = toCard(c)
                       return whotCard ? (
-                        <Card key={whotCard.id + '-' + i} card={whotCard} />
+                        <Card key={(whotCard.id || i) + '-' + i} card={whotCard} />
                       ) : (
                         <span key={i} style={{ padding: '3px 7px', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '4px', font: '600 10px "DM Mono", monospace', color: '#e8c872', background: 'rgba(0,0,0,0.3)' }}>
-                          {c.shape || 'Card'} {c.number ?? ''}
+                          {c.suit || c.shape || 'Card'} {c.value ?? c.number ?? ''}
                         </span>
                       )
                     })
