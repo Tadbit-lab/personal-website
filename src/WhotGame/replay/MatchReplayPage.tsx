@@ -158,13 +158,24 @@ function AdminGodModePanel({
   // Reconstruct exact hand snapshots for every seat
   const playerHands = useMemo(() => {
     const hands: Record<string, ReplayCard[]> = {}
-    if (!match.players) return hands
+    if (!match?.players) return hands
     match.players.forEach((p) => { hands[p.uid] = [] })
 
+    // Build hands iteratively up to currentTurnIndex
     for (let i = 0; i <= currentTurnIndex && i < turns.length; i++) {
       const t = turns[i]
-      if (t?.actorUid && Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
-        hands[t.actorUid] = t.actorHandBefore
+      if (!t) continue
+
+      // If explicit hand snapshot exists, use it
+      if (t.actorUid && Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
+        hands[t.actorUid] = [...t.actorHandBefore]
+      } else if (t.actorUid && t.card && hands[t.actorUid]) {
+        // Remove played card if hand was carried forward
+        const cardVal = t.card.value ?? t.card.number
+        const cardSuit = t.card.suit ?? t.card.shape
+        hands[t.actorUid] = hands[t.actorUid].filter(c => 
+          !((c.value ?? c.number) === cardVal && (c.suit ?? c.shape) === cardSuit)
+        )
       }
     }
 

@@ -1,3 +1,16 @@
+
+function getProfileRating(prof: any): number {
+  if (!prof) return 1200;
+  const wins = prof.wins ?? 0;
+  const matches = prof.matchesPlayed ?? wins;
+  const losses = Math.max(0, matches - wins);
+  const winRateRatio = matches > 0 ? wins / matches : 0.5;
+  const computedElo = (wins > 0 || losses > 0)
+    ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (losses * 10) + ((winRateRatio - 0.5) * 200))))
+    : 1200;
+  return (typeof prof.rating === 'number' && prof.rating !== 1200) ? prof.rating : computedElo;
+}
+
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -406,7 +419,7 @@ export default function MatchmakingScreen() {
       <div className="mm-card">
         {/* Current user profile badge */}
         <div className="mm-player-badge">
-          <PlayerIdentityBadge
+          <PlayerIdentityBadge rating={getProfileRating(profile)}
             name={playerName}
             isAdmin={isAdmin}
             className="mm-identity"
@@ -601,7 +614,7 @@ export default function MatchmakingScreen() {
                     className={`mm-player-item ${isSelf ? 'is-self' : ''}`}
                   >
                     <div className="mm-player-item-left">
-                      <PlayerIdentityBadge
+                      <PlayerIdentityBadge rating={getProfileRating(profile)}
                         name={p.name}
                         isAdmin={Boolean(p.isAdmin) || (isSelf && isAdmin)}
                         className="mm-room-identity"
