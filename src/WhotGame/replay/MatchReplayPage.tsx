@@ -132,6 +132,37 @@ function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
   return card ? { id: card.id, shape: card.shape, number: card.number } : null
 }
 
+function sameReplayCard(left: ReplayCard, right: ReplayCard): boolean {
+  if (left.id && right.id) return left.id === right.id
+  return String(left.value ?? left.number) === String(right.value ?? right.number)
+    && String(left.suit ?? left.shape).toLowerCase() === String(right.suit ?? right.shape).toLowerCase()
+}
+
+function reconstructReplayHands(players: ReplayPlayer[], turns: ReplayTurn[], currentTurnIndex: number): Record<string, ReplayCard[]> {
+  const hands = Object.fromEntries(players.map((player) => [player.uid, [] as ReplayCard[]])) as Record<string, ReplayCard[]>
+  for (let index = 0; index <= currentTurnIndex && index < turns.length; index += 1) {
+    const turn = turns[index]
+    if (!turn) continue
+    const actorUid = turn.actorUid || ''
+    if (actorUid && Array.isArray(turn.actorHandBefore)) hands[actorUid] = [...turn.actorHandBefore]
+    if (actorUid && turn.card && ['play', 'whot'].includes(turn.actionType)) {
+      const hand = hands[actorUid] || []
+      const cardIndex = hand.findIndex((card) => sameReplayCard(card, turn.card!))
+      if (cardIndex >= 0) hand.splice(cardIndex, 1)
+    }
+    for (const player of players) {
+      const targetCount = turn.handsCountAfter?.[player.uid]
+      if (typeof targetCount !== 'number' || targetCount < 0) continue
+      const hand = hands[player.uid] || (hands[player.uid] = [])
+      if (hand.length > targetCount) hands[player.uid] = hand.slice(0, targetCount)
+      while (hands[player.uid].length < targetCount) {
+        hands[player.uid].push({ id: `unrecorded-${index}-${player.uid}-${hands[player.uid].length}`, shape: 'unrecorded', number: '?' })
+      }
+    }
+  }
+  return hands
+}
+
 
 /* --- ADMIN GOD-MODE: OMNISCIENT HAND REVEAL & DIAGNOSTIC SUITE (100% BLUE-FREE GLASS) --- */
 interface AdminGodModePanelProps {
@@ -155,31 +186,8 @@ function AdminGodModePanel({
   const currentTurn = turns[currentTurnIndex]
   const activeActorUid = currentTurn?.actorUid
 
-  // Reconstruct exact hand snapshots for every seat
   const playerHands = useMemo(() => {
-    const hands: Record<string, ReplayCard[]> = {}
-    if (!match?.players) return hands
-    match.players.forEach((p) => { hands[p.uid] = [] })
-
-    // Build hands iteratively up to currentTurnIndex
-    for (let i = 0; i <= currentTurnIndex && i < turns.length; i++) {
-      const t = turns[i]
-      if (!t) continue
-
-      // If explicit hand snapshot exists, use it
-      if (t.actorUid && Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
-        hands[t.actorUid] = [...t.actorHandBefore]
-      } else if (t.actorUid && t.card && hands[t.actorUid]) {
-        // Remove played card if hand was carried forward
-        const cardVal = t.card.value ?? t.card.number
-        const cardSuit = t.card.suit ?? t.card.shape
-        hands[t.actorUid] = hands[t.actorUid].filter(c => 
-          !((c.value ?? c.number) === cardVal && (c.suit ?? c.shape) === cardSuit)
-        )
-      }
-    }
-
-    return hands
+    return reconstructReplayHands(match?.players || [], turns, currentTurnIndex)
   }, [match?.players, turns, currentTurnIndex])
 
   const exportJSON = () => {
@@ -278,7 +286,7 @@ function AdminGodModePanel({
                     })
                   ) : (
                     <span style={{ color: '#819087', font: '11px "DM Mono", monospace' }}>
-                      {isWinner && currentTurnIndex >= turns.length - 1 ? '0 Cards · Hand cleared!' : 'Empty hand snapshot'}
+                      {isWinner && currentTurnIndex >= turns.length - 1 ? '0 Cards · Hand cleared!' : 'No cards at this turn'}
                     </span>
                   )}
                 </div>
@@ -465,6 +473,19 @@ export default function MatchReplayPage() {
   return (
     <main className="whot-replay-page">
       <section className="whot-replay-panel">
+        <div className="whot-replay-sticky-bar">
+          <div><strong>{match.roomId || match.id.slice(0, 8)}</strong><span>Turn {index + 1} of {turns.length}</span></div>
+          <input
+            className="whot-replay-sticky-scrubber"
+            aria-label="Jump to replay turn"
+            type="range"
+            min={0}
+            max={Math.max(0, turns.length - 1)}
+            value={index}
+            title={`Turn ${index + 1}: ${currentTurn ? actionDescription(currentTurn, match) : 'Match setup'}`}
+            onChange={(event) => { setPlaying(false); setIndex(Number(event.target.value)) }}
+          />
+        </div>
         <header className="whot-replay-header">
           <Link to="/whot/profile">Back to profile</Link>
           <p className="whot-replay-kicker">MATCH ARCHIVE · {match.roomId || match.id.slice(0, 8)}</p>
@@ -482,7 +503,7 @@ export default function MatchReplayPage() {
           ))}
         </div>
 
-        <section className="whot-replay-table" aria-live="polite">
+        <section className={`whot-replay-table ${playing ? 'is-autoplaying' : ''}`} aria-live="polite">
           <div className="whot-replay-table-meta">
             <span>TURN {String(currentTurn?.turnNumber ?? 0).padStart(2, '0')}</span>
             <span>{currentTurn?.activeShapeAfter ? `ACTIVE SHAPE · ${currentTurn.activeShapeAfter.toUpperCase()}` : 'STANDARD PLAY'}</span>
@@ -517,16 +538,14 @@ export default function MatchReplayPage() {
         <div className="whot-replay-controls">
           <button type="button" onClick={() => { setPlaying(false); setIndex(0) }} aria-label="First turn">First</button>
           <button type="button" onClick={() => step(-1)} disabled={index === 0} aria-label="Previous turn">Previous</button>
-          <button type="button" className="is-primary" onClick={() => setPlaying((value) => !value)} disabled={turns.length < 2}>
+          <button type="button" className={`is-primary whot-replay-play-button ${playing ? 'is-playing' : ''}`} onClick={() => setPlaying((value) => !value)} disabled={turns.length < 2}>
             {playing ? 'Pause' : 'Play'}
           </button>
           <button type="button" onClick={() => step(1)} disabled={index >= turns.length - 1} aria-label="Next turn">Next</button>
           <button type="button" onClick={() => { setPlaying(false); setIndex(Math.max(0, turns.length - 1)) }} aria-label="Last turn">Last</button>
-          <label>Speed
-            <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
-              <option value={0.5}>0.5x</option><option value={1}>1x</option><option value={2}>2x</option>
-            </select>
-          </label>
+          <div className="whot-replay-speed-pills" aria-label="Playback speed">
+            {[0.5, 1, 2].map((value) => <button key={value} type="button" className={speed === value ? 'is-active' : ''} onClick={() => setSpeed(value)}>{value}x</button>)}
+          </div>
           <button type="button" onClick={() => {
             void (async () => {
               const url = new URL(window.location.href)

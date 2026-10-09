@@ -23,6 +23,7 @@ import SuitPicker from '../SuitPicker'
 import TableCenter from '../TableCenter'
 import { isMuted, playCardDrop, playDrawCard, playPenalty, playWhot, playWin } from '../soundEngine'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import useLiveUserRating from '../useLiveUserRating'
 import { isPickableBadgeId } from '../badges/badgeCatalog'
 import EmoteWheel, { EmoteGlyph, type EmoteId } from './EmoteWheel'
 import { useAuth } from '../../auth/AuthContext'
@@ -87,6 +88,7 @@ function stateFromSnapshot(
       cardBackId: roomPlayer.cardBackId,
       tableThemeId: roomPlayer.tableThemeId,
       showcaseBadgeIds: roomPlayer.showcaseBadgeIds,
+      rating: roomPlayer.rating,
       hand: roomPlayer.uid === localPlayerUid
         ? localHand
         : Array.from({ length: count }, (_, index) => placeholderCard(`hidden-${roomPlayer.uid}-${index}`, index)),
@@ -181,6 +183,7 @@ export default function OnlineWhotGame({
   onLeave,
 }: OnlineWhotGameProps) {
   const { profile } = useAuth()
+  const userRating = useLiveUserRating(profile)
   const [gameState, setGameState] = useState<GameState>(() =>
     stateFromSnapshot(matchData.gameState, matchData, localPlayerUid, (matchData.hand ?? []).map(fromNetworkCard)),
   )
@@ -574,6 +577,7 @@ export default function OnlineWhotGame({
             <div className="online-local-player glass-panel">
               {emotes[localPlayerUid] && <span className="whot-player-emote is-local" aria-label={`Your emote: ${emotes[localPlayerUid]}`}><EmoteGlyph id={emotes[localPlayerUid]} /></span>}
               <PlayerIdentityBadge
+                rating={userRating}
                 name={localPlayerIdentity.name}
                 isAdmin={localPlayerIsAdmin}
                 className="online-player-identity"

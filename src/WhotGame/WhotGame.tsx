@@ -41,6 +41,7 @@ import { speechEngine } from './speechEngine'
 import './whot.css'
 import { useAuth } from '../auth/AuthContext'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
+import useLiveUserRating from './useLiveUserRating'
 
 const AI_TURN_DELAY_MS = 750
 const BOT_SPEECH_GAP_MS = 300
@@ -65,6 +66,7 @@ function generateSessionId(): string {
 
 const WhotGame: React.FC = () => {
   const { profile, isAdmin } = useAuth()
+  const userRating = useLiveUserRating(profile)
   const [configuredMode, setConfiguredMode] = useState<GameMode>('standard')
   const [configuredBotTiers, setConfiguredBotTiers] = useState<Record<string, BotTier>>({
     Kofi: 'chill',
@@ -850,6 +852,7 @@ const WhotGame: React.FC = () => {
           {/* Player Hand & Docked Control Bar */}
           <div className="zone-hand">
             <PlayerIdentityBadge
+              rating={userRating}
               name={profile?.displayName || 'You'}
               isAdmin={isAdmin}
               className="single-player-identity"

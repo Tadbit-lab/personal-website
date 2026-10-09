@@ -17,6 +17,11 @@
   box-shadow: 8px 8px 18px #0b0e0d, -8px -8px 18px #1f2624;
 }
 
+.whot-replay-sticky-bar { position: sticky; z-index: 4; top: 10px; display: grid; grid-template-columns: minmax(120px,auto) minmax(120px,1fr); align-items: center; gap: 14px; margin: -8px -8px 22px; padding: 10px 12px; border: 1px solid rgba(148,163,184,.18); border-radius: 10px; background: rgba(23,29,28,.84); box-shadow: 8px 8px 18px rgba(11,14,13,.72), -5px -5px 13px rgba(31,38,36,.56); backdrop-filter: blur(14px); }
+.whot-replay-sticky-bar > div { display: grid; gap: 3px; color: #94a3b8; font: 9px 'DM Mono',monospace; letter-spacing: .08em; text-transform: uppercase; }
+.whot-replay-sticky-bar strong { color: #f2f0e9; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whot-replay-sticky-scrubber { width: 100%; accent-color: #f3bd61; cursor: pointer; }
+
 .whot-replay-header { margin-bottom: 24px; }
 .whot-replay-header > a, .whot-replay-panel a { color: #75d1ad; }
 .whot-replay-kicker { margin: 20px 0 6px; color: #8fa39a; font: 600 10px 'DM Mono', monospace; letter-spacing: .12em; }
@@ -29,7 +34,9 @@
 .whot-replay-scoreboard article > span { color: #819087; font: 600 9px 'DM Mono', monospace; letter-spacing: .1em; }
 .whot-replay-scoreboard article strong { color: #f4f4ed; font-size: 14px; }
 .whot-replay-scoreboard article small { color: #d4af37; font: 700 9px 'DM Mono', monospace; }
-.whot-replay-table { display: grid; justify-items: center; min-height: 330px; padding: 18px; border: 1px solid rgba(148, 163, 184, .13); border-radius: 14px; background: #111716; }
+.whot-replay-table { position: relative; isolation: isolate; display: grid; justify-items: center; min-height: 330px; padding: 18px; overflow: hidden; border: 1px solid rgba(148, 163, 184, .13); border-radius: 14px; background: #111716; box-shadow: inset 8px 8px 18px #0b0e0d, inset -8px -8px 18px #1b2420; }
+.whot-replay-table::before { position: absolute; z-index: -1; inset: 12% 18%; border-radius: 50%; background: radial-gradient(circle, rgba(243,189,97,.14), transparent 68%); content: ''; opacity: .38; transition: opacity .3s ease; }
+.whot-replay-table.is-autoplaying::before { opacity: .9; animation: replayAmbientTurn 1s ease-in-out infinite; }
 .whot-replay-table-meta { width: 100%; display: flex; justify-content: space-between; gap: 8px; color: #8fa39a; font: 600 10px 'DM Mono', monospace; letter-spacing: .08em; }
 .whot-replay-card-slot { display: grid; min-height: 194px; place-items: center; }
 .whot-replay-card { cursor: default; transform: scale(.9); }
@@ -42,6 +49,13 @@
 .whot-replay-controls button, .whot-replay-controls select { min-height: 38px; padding: 0 13px; border: 1px solid rgba(148, 163, 184, .22); border-radius: 7px; background: #171d1c; color: #dfe7e2; cursor: pointer; }
 .whot-replay-controls button:disabled { opacity: .4; cursor: not-allowed; }
 .whot-replay-controls button.is-primary { border-color: rgba(99, 214, 173, .55); color: #8cdbba; }
+.whot-replay-play-button { position: relative; overflow: visible; }
+.whot-replay-play-button.is-playing::after { position: absolute; inset: -4px; border: 2px solid transparent; border-top-color: #f3bd61; border-right-color: rgba(243,189,97,.35); border-radius: inherit; animation: replayProgressRing 1s linear infinite; content: ''; pointer-events: none; }
+.whot-replay-speed-pills { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: #111716; box-shadow: inset 3px 3px 7px #0b0e0d; }
+.whot-replay-speed-pills button { min-height: 30px; padding: 0 9px; border-color: transparent; font: 700 10px 'DM Mono',monospace; }
+.whot-replay-speed-pills button.is-active { border-color: rgba(243,189,97,.48); color: #f3bd61; background: #202825; }
+@keyframes replayAmbientTurn { 50% { transform: scale(1.08); opacity: .55; } }
+@keyframes replayProgressRing { to { transform: rotate(1turn); } }
 .whot-replay-controls label { display: flex; align-items: center; gap: 7px; color: #9eaaa4; font-size: 11px; }
 .whot-replay-timeline { width: 100%; accent-color: #69c59e; }
 .whot-replay-timeline-label { display: flex; justify-content: space-between; gap: 12px; color: #819087; font: 10px 'DM Mono', monospace; }
@@ -98,6 +112,7 @@
   .whot-replay-card-slot { min-height: 175px; }
   .whot-replay-controls { gap: 6px; }
   .whot-replay-controls button { padding: 0 9px; }
+  .whot-replay-sticky-bar { top: 4px; grid-template-columns: 1fr; gap: 8px; margin: -5px -4px 16px; }
   .whot-replay-analysis-layout { grid-template-columns: 1fr; }
   .whot-replay-moves, .whot-replay-reports { max-height: 320px; }
 }

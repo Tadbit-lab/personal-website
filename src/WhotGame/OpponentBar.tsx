@@ -26,6 +26,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
       <div className="whot-opponent-header">
         {player.isHuman ? (
           <PlayerIdentityBadge
+            rating={player.rating}
             name={player.name}
             isAdmin={player.email?.toLowerCase() === String(import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase()}
             photoURL={player.photoURL}

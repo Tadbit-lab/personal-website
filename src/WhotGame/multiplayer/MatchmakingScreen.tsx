@@ -1,16 +1,4 @@
 
-function getProfileRating(prof: any): number {
-  if (!prof) return 1200;
-  const wins = prof.wins ?? 0;
-  const matches = prof.matchesPlayed ?? wins;
-  const losses = Math.max(0, matches - wins);
-  const winRateRatio = matches > 0 ? wins / matches : 0.5;
-  const computedElo = (wins > 0 || losses > 0)
-    ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (losses * 10) + ((winRateRatio - 0.5) * 200))))
-    : 1200;
-  return (typeof prof.rating === 'number' && prof.rating !== 1200) ? prof.rating : computedElo;
-}
-
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -24,6 +12,7 @@ import {
 import OnlineWhotGame from './OnlineWhotGame'
 import VoiceChatUI from './VoiceChatUI'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import useLiveUserRating from '../useLiveUserRating'
 import { isPickableBadgeId } from '../badges/badgeCatalog'
 import { AnnouncementTicker } from '../../components/AnnouncementBanner'
 import './multiplayer.css'
@@ -53,6 +42,7 @@ export default function MatchmakingScreen() {
   const playerName = useMemo(() => {
     return currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Player'
   }, [currentUser])
+  const userRating = useLiveUserRating(profile)
   const playerStatus = status === 'idle'
     ? 'Online · Ready to play'
     : status === 'searching'
@@ -267,8 +257,8 @@ export default function MatchmakingScreen() {
       return
     }
 
-    if (cleanCode.length < 4) {
-      setErrorMessage('Room code must be at least 4 characters.')
+    if (!/^[A-Z0-9]{4,6}$/.test(cleanCode)) {
+      setErrorMessage('Room code must be 4–6 letters or numbers.')
       return
     }
 
@@ -373,13 +363,13 @@ export default function MatchmakingScreen() {
 
   // Avatar gradient generator
   const getAvatarGradient = (idx: number, isSelf: boolean) => {
-    if (isSelf) return 'linear-gradient(135deg, #10b981, #059669)'
+    if (isSelf) return 'linear-gradient(135deg, #52cdb0, #2f8f78)'
     const gradients = [
-      'linear-gradient(135deg, #8b5cf6, #6d28d9)',
-      'linear-gradient(135deg, #0ea5e9, #0284c7)',
-      'linear-gradient(135deg, #f59e0b, #d97706)',
-      'linear-gradient(135deg, #ec4899, #db2777)',
-      'linear-gradient(135deg, #14b8a6, #0f766e)',
+      'linear-gradient(135deg, #D4AF37, #8f7124)',
+      'linear-gradient(135deg, #52cdb0, #286f62)',
+      'linear-gradient(135deg, #f3bd61, #946e2c)',
+      'linear-gradient(135deg, #94a3b8, #536170)',
+      'linear-gradient(135deg, #63d6ad, #2f7d68)',
     ]
     return gradients[idx % gradients.length]
   }
@@ -419,7 +409,7 @@ export default function MatchmakingScreen() {
       <div className="mm-card">
         {/* Current user profile badge */}
         <div className="mm-player-badge">
-          <PlayerIdentityBadge rating={getProfileRating(profile)}
+          <PlayerIdentityBadge rating={userRating}
             name={playerName}
             isAdmin={isAdmin}
             className="mm-identity"
@@ -462,9 +452,9 @@ export default function MatchmakingScreen() {
                   type="text"
                   value={codeInputValue}
                   onChange={(e) => setCodeInputValue(e.target.value.toUpperCase())}
-                  placeholder="e.g. WHOT-9842"
+                  placeholder="e.g. A7K9Q2"
                   className="mm-input-code"
-                  maxLength={12}
+                  maxLength={6}
                 />
                 <button
                   type="submit"
@@ -614,7 +604,7 @@ export default function MatchmakingScreen() {
                     className={`mm-player-item ${isSelf ? 'is-self' : ''}`}
                   >
                     <div className="mm-player-item-left">
-                      <PlayerIdentityBadge rating={getProfileRating(profile)}
+                      <PlayerIdentityBadge rating={userRating}
                         name={p.name}
                         isAdmin={Boolean(p.isAdmin) || (isSelf && isAdmin)}
                         className="mm-room-identity"

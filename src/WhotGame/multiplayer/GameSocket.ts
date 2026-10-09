@@ -41,6 +41,7 @@ export interface RoomPlayer {
   showcaseBadgeIds?: string[]
   isAdmin?: boolean
   isBot?: boolean
+  rating?: number
 }
 
 export interface PlayerEmoteData {
@@ -197,6 +198,28 @@ class GameSocket {
   private socket: Socket | null = null
   private readonly latestGameStates = new Map<string, GameStatePayload>()
   private readonly latestHands = new Map<string, NonNullable<MatchFoundPayload['hand']>>()
+  private reconnectPlayerData: Partial<PlayerData> | null = null
+  private resumeInFlight = false
+
+  private async resumeActiveMatch(): Promise<void> {
+    if (!this.socket?.connected || !this.reconnectPlayerData || this.resumeInFlight) return
+    const user = auth.currentUser
+    if (!user) return
+    this.resumeInFlight = true
+    try {
+      const idToken = await user.getIdToken(true)
+      this.socket.emit('resume_game', {
+        ...this.reconnectPlayerData,
+        idToken,
+        uid: user.uid,
+        name: this.reconnectPlayerData.displayName || user.displayName || user.email?.split('@')[0] || 'Player',
+      })
+    } catch {
+      // A normal reconnect may not belong to an active game; leave the socket usable.
+    } finally {
+      this.resumeInFlight = false
+    }
+  }
 
   connect(): Socket {
     if (this.socket?.connected) return this.socket
@@ -205,6 +228,7 @@ class GameSocket {
         transports: ['websocket', 'polling'],
         autoConnect: false,
       })
+      this.socket.on('connect', () => { void this.resumeActiveMatch() })
       const handleAnnouncement = (payload: unknown) => {
         if (typeof window !== 'undefined') publishAnnouncement(payload)
       }
@@ -279,6 +303,7 @@ class GameSocket {
     this.socket = null
     this.latestGameStates.clear()
     this.latestHands.clear()
+    this.reconnectPlayerData = null
   }
 
   get isConnected(): boolean {
@@ -320,6 +345,7 @@ class GameSocket {
       tableThemeId: playerData?.tableThemeId,
       showcaseBadgeIds: playerData?.showcaseBadgeIds,
     }
+    this.reconnectPlayerData = { ...playerData, displayName }
 
     socket.emit('join_queue', payload, callback)
   }
@@ -347,10 +373,7 @@ class GameSocket {
       user.email?.split('@')[0] ||
       'Player'
 
-    const targetRoomId = (
-      roomId ||
-      'WHOT-' + Math.random().toString(36).substring(2, 7).toUpperCase()
-    ).trim().toUpperCase()
+    const targetRoomId = (roomId || Math.random().toString(36).substring(2, 8)).trim().toUpperCase()
 
     const payload = {
       idToken,
@@ -370,6 +393,7 @@ class GameSocket {
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
+    this.reconnectPlayerData = { ...playerData, displayName }
 
     await new Promise<void>((resolve, reject) => socket.emit('create_room', payload, (response: { error?: string } = {}) => response.error ? reject(new Error(response.error)) : resolve()))
     return targetRoomId
@@ -410,6 +434,7 @@ class GameSocket {
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
+    this.reconnectPlayerData = { ...playerData, displayName }
 
     await new Promise<void>((resolve, reject) => socket.emit('join_room', payload, (response: { error?: string } = {}) => response.error ? reject(new Error(response.error)) : resolve()))
   }

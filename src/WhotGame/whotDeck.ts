@@ -27,6 +27,7 @@ export interface Player {
   cardBackId?: string
   tableThemeId?: string
   showcaseBadgeIds?: string[]
+  rating?: number
   hand: Card[]
   calledLastCard: boolean
   botTier: BotTier

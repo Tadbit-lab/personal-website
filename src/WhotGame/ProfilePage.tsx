@@ -6,6 +6,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore'
 import { useAuth, type UserProfile } from '../auth/AuthContext'
 import { db } from '../firebase'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
+import useLiveUserRating from './useLiveUserRating'
 import { ACHIEVEMENTS, TITLES, dicebearAvatarUrl, presetAvatarUrl, type AchievementId, type AvatarFrameId, type CardBackId, type PersonalityBadgeId, type TableThemeId, type TitleId } from './profile/cosmeticsCatalog'
 import PlayerAvatar from './profile/PlayerAvatar'
 import { uploadImage } from '../utils/uploadImage'
@@ -77,16 +78,7 @@ function ProfileForm({
   const visibleShowcaseBadgeIds = showcaseBadgeIds.filter((id) => profile.achievementsUnlocked.includes(id)).slice(0, 3)
   const wins = profile.wins ?? 0
 
-  // Unified Retroactive Elo & Playstyle Evaluation
-  const matchesCount = profile.matchesPlayed ?? wins;
-  const lossesCount = Math.max(0, matchesCount - wins);
-  const winRateRatio = matchesCount > 0 ? wins / matchesCount : 0.5;
-
-  const calculatedElo = (wins > 0 || lossesCount > 0)
-    ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (lossesCount * 10) + ((winRateRatio - 0.5) * 200))))
-    : 1200;
-
-  const userRating = (typeof profile.rating === "number" && profile.rating !== 1200) ? profile.rating : calculatedElo;
+  const userRating = useLiveUserRating(profile)
   const userTier = getRankTierFromRating(userRating);
 
   const primaryPlaystyle = (profile as any)?.primaryStyle || (wins >= 3 ? 'Aggressor' : 'Tactician');

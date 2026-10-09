@@ -83,6 +83,8 @@ export class VoiceChat {
           this.setStatus(this.isMuted ? 'muted' : 'connected')
         }
         if (pc.connectionState === 'disconnected') {
+          this.setStatus('connecting', 'Recovering voice connection…')
+          void this.restartIceAndRenegotiate(initiator)
           this.clearDisconnectedTimeout()
           this.disconnectedTimeout = window.setTimeout(() => {
             if (this.pc !== pc || pc.connectionState !== 'disconnected') return

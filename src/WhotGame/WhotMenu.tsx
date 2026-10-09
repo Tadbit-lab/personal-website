@@ -1,20 +1,14 @@
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
+import useLiveUserRating from './useLiveUserRating'
 import { AnnouncementTicker } from '../components/AnnouncementBanner'
 import './whotMenu.css'
 
 export default function WhotMenu() {
   const navigate = useNavigate()
   const { currentUser, profile, logout, isAdmin } = useAuth()
-  const wins = profile?.wins ?? 0;
-  const matches = profile?.matchesPlayed ?? wins;
-  const losses = Math.max(0, matches - wins);
-  const winRateRatio = matches > 0 ? wins / matches : 0.5;
-  const computedElo = (wins > 0 || losses > 0)
-    ? Math.max(800, Math.min(1600, Math.round(1200 + (wins * 15) - (losses * 10) + ((winRateRatio - 0.5) * 200))))
-    : 1200;
-  const userRating = (typeof profile?.rating === 'number' && profile.rating !== 1200) ? profile.rating : computedElo;
+  const userRating = useLiveUserRating(profile)
 
   const handleSelectMode = (path: string) => {
     navigate(path)
