@@ -148,29 +148,25 @@ function AdminGodModePanel({
   if (!match) return null
   const [downloadMsg, setDownloadMsg] = useState('')
 
-  const currentTurn = turns[currentTurnIndex];
-  
+  const currentTurn = turns[currentTurnIndex]
   const activeActorUid = currentTurn?.actorUid
 
-  // 100% Client-Side Hand Reconstruction (0 Firestore Reads)
+  // Instant hand snapshot lookup for exact current turn
   const playerHands = useMemo(() => {
     const hands: Record<string, ReplayCard[]> = {}
-    if (match.players) {
-      match.players.forEach((p) => { hands[p.uid] = [] })
-    }
+    if (!match.players) return hands
+    match.players.forEach((p) => { hands[p.uid] = [] })
 
-    const activeTurns = turns.slice(0, currentTurnIndex + 1)
-    activeTurns.forEach((t) => {
-      if (!t.actorUid) return
-      if (Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
+    // Find latest recorded hand snapshot for each seat up to currentTurnIndex
+    for (let i = 0; i <= currentTurnIndex && i < turns.length; i++) {
+      const t = turns[i]
+      if (t?.actorUid && Array.isArray(t.actorHandBefore) && t.actorHandBefore.length > 0) {
         hands[t.actorUid] = t.actorHandBefore
       }
-    })
+    }
 
     return hands
   }, [match?.players, turns, currentTurnIndex])
-
-  const anomalies = evaluatedTurns.filter((t) => t.grade === 'blunder' || (t.penaltyAmount && t.penaltyAmount > 3))
 
   const exportJSON = () => {
     const payload = {
@@ -213,15 +209,14 @@ function AdminGodModePanel({
           type="button"
           className="admin-control-button"
           onClick={exportJSON}
-          style={{ border: '1px solid rgba(212, 175, 55, 0.45)', color: '#E8C872', background: 'rgba(212, 175, 55, 0.08)' }}
+          style={{ border: '1px solid rgba(212, 175, 55, 0.45)', color: '#E8C872', background: 'rgba(212, 175, 55, 0.08)', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', font: '700 11px "DM Mono", monospace' }}
         >
           Export Analysis JSON
         </button>
       </header>
 
       <div style={{ padding: '12px' }}>
-        {/* ALL SEATS HAND TRAY */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px', marginBottom: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', marginBottom: '12px' }}>
           {match.players.map((p, idx) => {
             const hand = playerHands[p.uid] || []
             const isActor = p.uid === activeActorUid
@@ -232,7 +227,7 @@ function AdminGodModePanel({
                 key={p.uid}
                 style={{
                   padding: '12px',
-                  borderRadius: '7px',
+                  borderRadius: '8px',
                   background: '#171d1c',
                   border: isWinner
                     ? '1px solid rgba(212, 175, 55, 0.6)'
@@ -246,30 +241,30 @@ function AdminGodModePanel({
                     : '4px 4px 10px rgba(11,14,13,0.25)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: isWinner ? '#E8C872' : '#e3ebe6', fontSize: '12px' }}>
-                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '(WINNER)' : ''}
+                    SEAT {idx + 1} · <strong style={{ color: isWinner ? '#E8C872' : '#f4f4ed', fontWeight: 800 }}>{p.name}</strong> {isWinner ? '👑 (WINNER)' : ''}
                   </span>
                   <span style={{ font: '600 10px "DM Mono", monospace', color: isWinner ? '#E8C872' : '#819087', whiteSpace: 'nowrap' }}>
-                    {currentTurn?.handsCountAfter?.[p.uid] ?? hand.length} CARDS
+                    {hand.length} CARDS
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', minHeight: '48px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', minHeight: '52px', alignItems: 'center' }}>
                   {hand.length > 0 ? (
                     hand.map((c, i) => {
                       const whotCard = toCard(c)
                       return whotCard ? (
-                        <Card key={i} card={whotCard} isPlayable={false} className="whot-replay-card" />
+                        <Card key={whotCard.id + '-' + i} card={whotCard} />
                       ) : (
-                        <span key={i} style={{ padding: '3px 7px', background: '#101414', border: '1px solid rgba(148,163,184,0.14)', borderRadius: '4px', font: '10px "DM Mono", monospace', color: '#cbd5d1' }}>
-                          {c.shape || 'card'} {c.number || ''}
+                        <span key={i} style={{ padding: '3px 7px', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '4px', font: '600 10px "DM Mono", monospace', color: '#e8c872', background: 'rgba(0,0,0,0.3)' }}>
+                          {c.shape || 'Card'} {c.number ?? ''}
                         </span>
                       )
                     })
                   ) : (
-                    <span style={{ font: '10px "DM Mono", monospace', color: '#78857e' }}>
-                      {isActor ? 'Card snapshot loading for action...' : 'Public card count active'}
+                    <span style={{ color: '#819087', font: '11px "DM Mono", monospace' }}>
+                      {isWinner && currentTurnIndex >= turns.length - 1 ? '0 Cards · Hand cleared!' : 'Empty hand snapshot'}
                     </span>
                   )}
                 </div>
@@ -277,15 +272,7 @@ function AdminGodModePanel({
             )
           })}
         </div>
-
-        {/* ANOMALY FLAGS */}
-        {anomalies.length > 0 && (
-          <div style={{ background: 'rgba(240, 120, 120, 0.08)', border: '1px solid rgba(240, 120, 120, 0.28)', padding: '8px 12px', borderRadius: '6px', color: '#f0a0a0', font: '11px "DM Mono", monospace' }}>
-            <strong style={{ color: '#f0a0a0' }}>Tactical Anomaly Flags ({anomalies.length}):</strong> Decision shifts on turns {anomalies.map((a) => a.turnNumber).join(', ')}.
-          </div>
-        )}
-
-        {downloadMsg && <p style={{ fontSize: '10px', color: '#8cdbba', marginTop: '8px', margin: 0, fontFamily: '"DM Mono", monospace' }}>{downloadMsg}</p>}
+        {downloadMsg && <p style={{ margin: '6px 0 0', color: '#75d1ad', font: '600 11px "DM Mono", monospace' }}>{downloadMsg}</p>}
       </div>
     </section>
   )
