@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 
 export interface MatchSummaryData {
-  matchId?: string;
+  matchId?: string | null;
   oldRating: number;
   newRating: number;
   ratingDelta: number;

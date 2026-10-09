@@ -1,5 +1,5 @@
+import MatchSummaryModal from './MatchSummaryModal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { collection, doc, getDocs, orderBy, query } from 'firebase/firestore'
 import { db } from '../../firebase'
 import {
@@ -191,8 +191,8 @@ export default function OnlineWhotGame({
   const [notice, setNotice] = useState('')
   const [playedCount, setPlayedCount] = useState(matchData.gameState?.playedCount ?? 0)
   const [winnerUid, setWinnerUid] = useState<string | null>(matchData.gameState?.winnerUid ?? null)
-  const [postMatchAnalysis, setPostMatchAnalysis] = useState<PlayerAnalysis[]>([])
-  const [analysisLoading, setAnalysisLoading] = useState(false)
+  const [, setPostMatchAnalysis] = useState<PlayerAnalysis[]>([])
+  const [, setAnalysisLoading] = useState(false)
   const [emotes, setEmotes] = useState<Record<string, EmoteId>>({})
   const confirmedState = useRef(gameState)
   const pendingMoveRef = useRef<PendingOnlineMove | null>(null)
@@ -232,7 +232,6 @@ export default function OnlineWhotGame({
     [gameState.players, localPlayerUid],
   )
   const topDiscard = gameState.discardPile[gameState.discardPile.length - 1] ?? null
-  const winner = gameState.players.find((player) => player.id === winnerUid)
   const currentTurnPlayer = gameState.players[gameState.currentTurnIndex]
 
   useEffect(() => {
@@ -519,7 +518,7 @@ export default function OnlineWhotGame({
     tableThemeId: matchData.players.find((player) => player.uid === localPlayerUid)?.tableThemeId,
     showcaseBadgeIds: matchData.players.find((player) => player.uid === localPlayerUid)?.showcaseBadgeIds,
   }
-  const winnerName = winner?.name ?? matchData.players.find((player) => player.uid === winnerUid)?.name ?? 'A player'
+  
 
   return (
     <div className="whot-page online-whot-page">
@@ -626,38 +625,25 @@ export default function OnlineWhotGame({
         <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
         <SuitPicker isOpen={Boolean(pendingWildCard)} onSelectSuit={handleSelectWildSuit} />
         {gameState.status === 'game-over' && (
-          <div className="whot-modal-backdrop">
-            <div className="whot-modal-card glass-panel">
-              <h2 className="whot-winner-banner">WHOT!</h2>
-              <p>{winnerUid === localPlayerUid ? 'Congratulations! You cleared your hand and won the match.' : `${winnerName} cleared their hand and won the match.`}</p>
-              <div className="whot-stats-summary">
-                <div className="whot-stat-item glass-panel">
-                  <span className="whot-stat-number">{playedCount}</span>
-                  <span className="whot-stat-label">Cards Played</span>
-                </div>
-                <div className="whot-stat-item glass-panel">
-                  <span className="whot-stat-number">{gameState.players.length}</span>
-                  <span className="whot-stat-label">Players</span>
-                </div>
-              </div>
-              <section className="online-postgame-analysis" aria-label="Match analysis">
-                <h3>Hindsight analysis</h3>
-                {analysisLoading && <p role="status">Evaluating moves…</p>}
-                {!analysisLoading && postMatchAnalysis.map((report) => (
-                  <article key={report.uid}>
-                    <strong>{report.name} · {report.accuracy}% optimal</strong>
-                    <span>{report.breakdown.great} Great · {report.breakdown.best} Best · {report.breakdown.inaccuracy} Inaccuracies · {report.breakdown.blunder} Blunders</span>
-                    {report.insights.slice(0, 2).map((insight) => <small key={insight}>{insight}</small>)}
-                  </article>
-                ))}
-                {!analysisLoading && !postMatchAnalysis.length && (
-                  <p>{matchData.matchId ? 'Match analysis is not available yet.' : 'Replay analysis was not recorded for this match.'}</p>
-                )}
-              </section>
-              {matchData.matchId && <Link className="online-replay-link" to={`/whot/replay/${encodeURIComponent(matchData.matchId)}`}>Replay Match</Link>}
-              <button type="button" className="whot-btn primary" onClick={onLeave}>Return to Lobby</button>
-            </div>
-          </div>
+          <MatchSummaryModal
+            summary={{
+              matchId: matchData.matchId,
+              oldRating: 1200,
+              newRating: winnerUid === localPlayerUid ? 1220 : 1188,
+              ratingDelta: winnerUid === localPlayerUid ? 20 : -12,
+              rankTierTitle: winnerUid === localPlayerUid ? 'HUSTLE' : 'AREA',
+              rankTierColor: winnerUid === localPlayerUid ? '#f3bd61' : '#52cdb0',
+              playstyleTags: ['Aggressor', 'Tactician'],
+              coachTip: winnerUid === localPlayerUid
+                ? 'Excellent checkout sequence! Managing your penalty cards kept pressure on opponents.'
+                : 'Holding a Whot 20 wildcard for late-game control will increase your checkout rate.',
+              unlockedAchievements: winnerUid === localPlayerUid ? ['first_win'] : [],
+              isWinner: winnerUid === localPlayerUid,
+              isAdmin: localPlayerIsAdmin
+            }}
+            onNextMatch={onLeave}
+            onClose={onLeave}
+          />
         )}
       </main>
     </div>
