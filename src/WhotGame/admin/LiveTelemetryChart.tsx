@@ -53,6 +53,12 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   )
 }
 
+function getLatencyColor(ms: number): string {
+  if (ms > 500) return '#ef4444'
+  if (ms > 200) return '#f59e0b'
+  return '#2dd4bf'
+}
+
 export default function LiveTelemetryChart() {
   const [series, setSeries] = useState<Series[]>(EMPTY)
   const [error, setError] = useState('')
@@ -97,25 +103,34 @@ export default function LiveTelemetryChart() {
     }
   }, [])
 
+  const orderedSeries = [...series].sort((a, b) => (a.id === 'latency' ? -1 : b.id === 'latency' ? 1 : 0))
+  const sampleCount = series[0]?.values.length ?? 0
+
   return (
-    <section className="admin-telemetry-grid" aria-label="Live telemetry · last 15 minutes">
-      {series.map((metric) => {
-        const value = metric.values[metric.values.length - 1]?.value ?? 0
-        return <article className="admin-telemetry-card" key={metric.id}>
-          <div className="admin-telemetry-heading">
-            <span>{metric.label}</span>
-            <strong>{Math.round(value)}{metric.unit}</strong>
-          </div>
-          <Sparkline values={metric.values.map((point) => point.value)} color={metric.color} />
-          <div className="admin-telemetry-meta">
-            <span>15 MIN WINDOW</span>
-            <span>{metric.values.length} samples</span>
-          </div>
-        </article>
-      })}
-      <p className="admin-telemetry-status" aria-live="polite">
-        {error ? `Telemetry delayed: ${error}` : lastUpdated ? `Updated ${new Date(lastUpdated).toLocaleTimeString()} · polling every 5 seconds` : 'Connecting to telemetry…'}
-      </p>
-    </section>
+    <div className="admin-telemetry-wrapper">
+      <div className="admin-telemetry-top-bar">
+        <span className="admin-telemetry-window-badge">15 MIN WINDOW / {sampleCount} SAMPLES</span>
+        <span className="admin-telemetry-status" aria-live="polite">
+          {error ? `Telemetry delayed: ${error}` : lastUpdated ? `Updated ${new Date(lastUpdated).toLocaleTimeString()}` : 'Connecting to telemetry…'}
+        </span>
+      </div>
+
+      <section className="admin-telemetry-grid" aria-label="Live telemetry · last 15 minutes">
+        {orderedSeries.map((metric) => {
+          const value = metric.values[metric.values.length - 1]?.value ?? 0
+          const isLatency = metric.id === 'latency'
+          const valueColor = isLatency ? getLatencyColor(value) : metric.color
+          return (
+            <article className={`admin-telemetry-card${isLatency ? ' is-hero-metric' : ''}`} key={metric.id}>
+              <div className="admin-telemetry-heading">
+                <span>{metric.label}</span>
+                <strong style={{ color: valueColor }}>{Math.round(value)}{metric.unit}</strong>
+              </div>
+              <Sparkline values={metric.values.map((point) => point.value)} color={valueColor} />
+            </article>
+          )
+        })}
+      </section>
+    </div>
   )
 }

@@ -183,57 +183,65 @@ function ProfileForm({
       <section className="whot-profile-panel">
         <header className="whot-profile-header">
           <Link className="whot-profile-back" to="/whot/menu">Back to menu</Link>
-          <span className="whot-profile-kicker">PLAYER IDENTITY · LEVEL {level}</span>
-          <PlayerIdentityBadge
-          rating={userRating}
-          name={name}
-            isAdmin={isAdmin}
-            className="whot-profile-identity"
-            photoURL={customAvatarURL || (avatarStyle === 'dicebear' ? avatarPhoto : null)}
-            avatarId={avatarId}
-            avatarType={avatarStyle}
-            avatarFrameId={avatarFrameId}
-            titleId={titleId}
-            badgeId={badgeId}
-            showcaseBadgeIds={visibleShowcaseBadgeIds}
-          />
+          {level > 1 && <span className="whot-profile-kicker">LEVEL {level}</span>}
+          
+          <div className="profile-identity-hero-row">
+            <PlayerIdentityBadge
+              rating={userRating}
+              name={name}
+              isAdmin={isAdmin}
+              className="whot-profile-identity"
+              photoURL={customAvatarURL || (avatarStyle === 'dicebear' ? avatarPhoto : null)}
+              avatarId={avatarId}
+              avatarType={avatarStyle}
+              avatarFrameId={avatarFrameId}
+              titleId={titleId}
+              badgeId={badgeId}
+              showcaseBadgeIds={visibleShowcaseBadgeIds}
+            />
+          </div>
+
           <h1>Player Profile</h1>
-          <p>Personalize your look at the table and showcase your earned milestones.</p>
-          <div className="profile-progression" aria-label={`${wins} wins, ${profile.matchesPlayed} matches, ${xp} experience points`}>
-            <span><strong>{wins}</strong> wins</span><span><strong>{profile.matchesPlayed}</strong> matches</span><span><strong>{xp}</strong> XP</span><span style={{ color: userTier.color, border: '1px solid ' + userTier.border, background: userTier.bg, padding: '2px 8px', borderRadius: '4px', fontFamily: '"DM Mono", monospace', fontWeight: 'bold' }}><strong>{userRating}</strong> Elo ({userTier.title})</span>
-          </div>
 
-        {/* TACTICAL PLAYSTYLE MATRIX */}
-        <section className="profile-playstyle-card" style={{ background: '#171d1c', border: '1px solid rgba(148, 163, 184, 0.14)', borderRadius: '12px', padding: '20px', margin: '20px 0', boxShadow: '5px 5px 12px #0b0e0d, -5px -5px 12px #1f2624' }}>
-          <div style={{ marginBottom: '12px', borderBottom: '1px solid rgba(148, 163, 184, 0.1)', paddingBottom: '10px' }}>
-            <span style={{ color: '#fbbf24', font: '700 10px "DM Mono", monospace', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-              TACTICAL PLAYSTYLE MATRIX
-            </span>
-            <h2 style={{ margin: '4px 0 0', color: '#f8fafc', fontSize: '20px', fontWeight: 800 }}>
-              {primaryPlaystyle} Style
-            </h2>
-            <p style={{ fontSize: '12px', color: '#9aa8a1', margin: '6px 0 0 0', lineHeight: '1.5' }}>
-              {playstyleDescriptions[primaryPlaystyle] || playstyleDescriptions['Balanced']}
-            </p>
-          </div>
+          {/* Hero Elo Rating Card */}
+          <div className="profile-hero-elo-card">
+            <span className="profile-hero-elo-eyebrow">TACTICAL ELO</span>
+            <div className="profile-hero-elo-val" style={{ color: userTier.color }}>
+              {userRating}
+            </div>
+            <div className="profile-hero-tier-chip" style={{ color: userTier.color, background: userTier.bg, borderColor: userTier.border }}>
+              {userTier.title}
+            </div>
 
-          <h3 style={{ margin: '16px 0 10px 0', color: '#e2e8f0', fontSize: '12px', fontFamily: '"DM Mono", monospace', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-            PLAYSTYLE MILESTONES & BADGES
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
-            {playstyleBadges.map((b: PlaystyleBadgeItem) => (
-              <div key={b.id} style={{ padding: '12px', borderRadius: '8px', background: b.unlocked ? 'rgba(34, 197, 94, 0.08)' : 'rgba(0,0,0,0.3)', border: b.unlocked ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(148, 163, 184, 0.1)', opacity: b.unlocked ? 1 : 0.55 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: '12px', color: b.unlocked ? '#4ade80' : '#819087' }}>{b.name}</strong>
-                  <span style={{ fontSize: '9px', fontFamily: '"DM Mono", monospace', color: b.unlocked ? '#4ade80' : '#819087', fontWeight: 'bold' }}>
-                    {b.unlocked ? 'UNLOCKED' : 'LOCKED'}
-                  </span>
-                </div>
-                <div style={{ fontSize: '10px', color: '#8fa39a', marginTop: '4px' }}>{b.desc}</div>
+            {/* Secondary Stats Row */}
+            <div className="profile-secondary-stats-row">
+              <div className="profile-mini-stat">
+                <strong>{wins}</strong>
+                <span>Wins</span>
               </div>
-            ))}
+              <div className="profile-mini-stat">
+                <strong>{profile.matchesPlayed}</strong>
+                <span>Matches</span>
+              </div>
+              <div className="profile-mini-stat">
+                <strong>{xp}</strong>
+                <span>XP</span>
+              </div>
+            </div>
           </div>
-        </section>
+
+          {/* Shortened Playstyle Chip with Tooltip */}
+          <div
+            className="profile-playstyle-compact-chip"
+            title={`${primaryPlaystyle.toUpperCase()}: ${playstyleDescriptions[primaryPlaystyle] || playstyleDescriptions['Balanced']}`}
+          >
+            <span className="profile-playstyle-label">PLAYSTYLE:</span>
+            <span className="profile-playstyle-tag">{primaryPlaystyle.toUpperCase()}</span>
+            <span className="profile-playstyle-summary">
+              {playstyleDescriptions[primaryPlaystyle] || playstyleDescriptions['Balanced']}
+            </span>
+          </div>
+        </header>
 
 
         

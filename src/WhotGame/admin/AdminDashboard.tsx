@@ -850,9 +850,12 @@ OPERATOR FLOW
 
         <section className="admin-stats-grid admin-integrity-grid" aria-label="Server integrity">
           <article className="admin-stat-card">
-            <span className="admin-stat-label">System status</span>
-            <strong className={`admin-stat-value ${threatDetected ? 'is-threatened' : 'is-secure'}`}>
-              {threatDetected ? 'Threats Detected' : 'System Secure'}
+            <span className="admin-stat-label">Threats</span>
+            <strong
+              className="admin-stat-value"
+              style={{ color: threatDetected ? '#f59e0b' : '#f5f0e8' }}
+            >
+              {threatDetected ? 'Threats' : '0 Threats'}
             </strong>
           </article>
           <article className="admin-stat-card">
@@ -866,7 +869,11 @@ OPERATOR FLOW
         </section>
 
         <section className="admin-rooms-section admin-cli" aria-label="Admin command line">
-          <div className="admin-section-heading"><h2 className="admin-section-title">whot&gt; operations terminal</h2><span className="admin-muted">Admin-authenticated · audited</span></div>
+          <div className="admin-section-heading">
+            <span className="admin-terminal-tag">TERMINAL</span>
+            <h2 className="admin-section-title">whot&gt; operations terminal</h2>
+            <span className="admin-muted">Admin-authenticated · audited</span>
+          </div>
           <pre className="admin-cli-output" aria-live="polite">{commandOutput}</pre>
           <form className="admin-cli-form" onSubmit={(event) => void runCommand(event)}>
             <label htmlFor="admin-command">whot&gt;</label>

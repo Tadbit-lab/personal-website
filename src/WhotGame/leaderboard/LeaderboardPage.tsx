@@ -4,6 +4,7 @@ import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore'
 import { db } from '../../firebase'
 import { useAuth } from '../../auth/AuthContext'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import { getRankTier } from '../rankTiers'
 import { isBadgeUnlocked, isPickableBadgeId, type BadgeId } from '../badges/badgeCatalog'
 import '../profile.css'
 
@@ -57,6 +58,7 @@ function getWinRate(player: RankedPlayer): number {
 }
 
 function formatWinRate(player: RankedPlayer): string {
+  if (player.matchesPlayed < 10) return 'Provisional'
   return `${getWinRate(player).toFixed(1)}%`
 }
 
@@ -113,54 +115,73 @@ function PlayerRow({
   mobile?: boolean
   systemBadgeId?: BadgeId
 }) {
+  const tier = getRankTier(player.rating)
+  const tierBadge = (
+    <span
+      className="leaderboard-tier-pill"
+      style={{ color: tier.color, background: tier.bg, border: `1px solid ${tier.border}` }}
+    >
+      {tier.title}
+    </span>
+  )
+
   const identity = (
-    <PlayerIdentityBadge
-      name={player.displayName}
-      isAdmin={player.isAdmin}
-      className={mobile ? 'player-identity--compact leaderboard-player-identity' : 'leaderboard-player-identity'}
-      suffix={isViewer ? 'YOU' : undefined}
-      title={title?.label}
-      titleTone={title?.tone}
-      badgeId={player.badgeId}
-      photoURL={player.photoURL}
-      avatarId={player.avatarId}
-      avatarType={player.avatarStyle}
-      avatarFrameId={player.avatarFrameId}
-      titleId={player.titleId}
-      showcaseBadgeIds={player.showcaseBadgeIds}
-      systemBadgeId={systemBadgeId}
-      rating={player.rating}
-      avatarStyle={{ background: avatarColor(player.avatarId) }}
-    />
+    <div style={{ display: 'inline-flex', alignItems: 'center' }}>
+      <PlayerIdentityBadge
+        name={player.displayName}
+        isAdmin={player.isAdmin}
+        className={mobile ? 'player-identity--compact leaderboard-player-identity' : 'leaderboard-player-identity'}
+        suffix={isViewer ? 'YOU' : undefined}
+        title={title?.label}
+        titleTone={title?.tone}
+        badgeId={player.badgeId}
+        photoURL={player.photoURL}
+        avatarId={player.avatarId}
+        avatarType={player.avatarStyle}
+        avatarFrameId={player.avatarFrameId}
+        titleId={player.titleId}
+        showcaseBadgeIds={player.showcaseBadgeIds}
+        systemBadgeId={systemBadgeId}
+        rating={player.rating}
+        avatarStyle={{ background: avatarColor(player.avatarId) }}
+      />
+      {tierBadge}
+    </div>
   )
 
   if (mobile) {
     return (
-      <article className={`leaderboard-mobile-card${rank <= 3 ? ' is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}>
+      <article
+        id={isViewer ? 'leaderboard-self-row' : undefined}
+        className={`leaderboard-mobile-card${rank <= 3 ? ' is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}
+      >
         <span className="leaderboard-mobile-rank">{String(rank).padStart(2, '0')}</span>
         {identity}
         <span className="leaderboard-mobile-stats">
-          <span><strong>{player.rating}</strong> Elo</span>
-          <span><strong>{player.wins}</strong> wins</span>
-          <span><strong>{player.losses}</strong> losses</span>
-          <span><strong>{formatWinRate(player)}</strong> win rate</span>
-          <span><strong>{player.matchesPlayed}</strong> games</span>
-          <span><strong>{player.winStreak}</strong> streak</span>
+          <span style={{ color: '#f5f0e8' }}><strong>{player.rating}</strong> Elo</span>
+          <span style={{ color: '#f5f0e8' }}><strong>{player.wins}</strong> wins</span>
+          <span style={{ color: '#f5f0e8' }}><strong>{player.losses}</strong> losses</span>
+          <span style={{ color: '#f5f0e8' }}><strong>{formatWinRate(player)}</strong> win rate</span>
+          <span style={{ color: '#f5f0e8' }}><strong>{player.matchesPlayed}</strong> games</span>
+          <span style={{ color: '#f5f0e8' }}><strong>{player.winStreak}</strong> streak</span>
         </span>
       </article>
     )
   }
 
   return (
-    <tr className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}>
+    <tr
+      id={isViewer ? 'leaderboard-self-row' : undefined}
+      className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}
+    >
       <td className="rank-cell">{String(rank).padStart(2, '0')}</td>
       <td>{identity}</td>
-      <td className="number-cell" style={{ fontWeight: 700, color: '#f3bd61' }}>{player.rating}</td>
-      <td className="number-cell">{player.wins}</td>
-      <td className="number-cell">{player.losses}</td>
-      <td className="number-cell">{formatWinRate(player)}</td>
-      <td className="number-cell">{player.matchesPlayed}</td>
-      <td className="number-cell">{player.winStreak}</td>
+      <td className="number-cell" style={{ fontWeight: 700, color: tier.color }}>{player.rating}</td>
+      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.wins}</td>
+      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.losses}</td>
+      <td className="number-cell" style={{ color: '#f5f0e8' }}>{formatWinRate(player)}</td>
+      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.matchesPlayed}</td>
+      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.winStreak}</td>
     </tr>
   )
 }
@@ -222,15 +243,28 @@ export default function LeaderboardPage() {
     return () => { active = false }
   }, [])
 
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 220)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   const defaultRanked = [...players].sort(compareDefault)
   const viewer = currentUser ? players.find((player) => player.uid === currentUser.uid) : undefined
   const viewerRank = viewer ? defaultRanked.findIndex((player) => player.uid === viewer.uid) + 1 : 0
   const visiblePlayers = sortForTab(
     activeTab === 'winRate'
-      ? defaultRanked.filter((player) => player.matchesPlayed >= 5)
+      ? defaultRanked.filter((player) => player.matchesPlayed >= 10)
       : defaultRanked,
     activeTab,
   )
+
+  const jumpToMyRank = () => {
+    const el = document.getElementById('leaderboard-self-row')
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 
   return (
     <main className="whot-leaderboard-page">
@@ -274,7 +308,7 @@ export default function LeaderboardPage() {
               className={activeTab === tab.id ? 'is-active' : ''}
               onClick={() => setActiveTab(tab.id)}
             >
-              {tab.label}{tab.id === 'winRate' && <span>5+ games</span>}
+              {tab.label}{tab.id === 'winRate' && <span>10+ games</span>}
             </button>
           ))}
         </div>
@@ -336,6 +370,16 @@ export default function LeaderboardPage() {
           )}
         </div>
       </section>
+      {viewer && viewerRank > 0 && scrolled && (
+        <button
+          type="button"
+          className="leaderboard-jump-btn"
+          onClick={jumpToMyRank}
+          aria-label="Jump to my rank"
+        >
+          Jump to my rank (#{viewerRank})
+        </button>
+      )}
     </main>
   )
 }

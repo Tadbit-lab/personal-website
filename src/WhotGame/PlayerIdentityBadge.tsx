@@ -5,14 +5,8 @@ import BadgeMark from './badges/BadgeMark'
 import { ACHIEVEMENTS } from './profile/cosmeticsCatalog'
 import './playerIdentity.css'
 
-// Tier bands: Slate(0-999) | Teal(1000-1299) | Amber(1300-1599) | Gold(1600-1899) | Ivory(1900+)
-export function getRankTierFromRating(rating: number = 1200) {
-  if (rating >= 1900) return { title: 'Ivory', color: '#f0ede4', bg: 'rgba(240, 237, 228, 0.12)', border: 'rgba(200, 195, 176, 0.40)' }
-  if (rating >= 1600) return { title: 'Gold',  color: '#D4AF37', bg: 'rgba(212, 175, 55, 0.15)',  border: 'rgba(168, 138, 34, 0.45)'  }
-  if (rating >= 1300) return { title: 'Amber', color: '#d4863a', bg: 'rgba(212, 134, 58, 0.15)',  border: 'rgba(168, 98, 42, 0.40)'   }
-  if (rating >= 1000) return { title: 'Teal',  color: '#52cdb0', bg: 'rgba(82, 205, 176, 0.12)',  border: 'rgba(58, 158, 133, 0.40)'  }
-  return { title: 'Slate', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.10)', border: 'rgba(100, 116, 139, 0.35)' }
-}
+import { getRankTier, getRankTierFromRating } from './rankTiers'
+export { getRankTier, getRankTierFromRating }
 
 export function AdminMark() {
   return (
@@ -76,10 +70,9 @@ export function PlayerIdentity({
         <span className="player-identity-name-row">
           {isAdmin && <AdminMark />}
           <span className="player-identity-name">{name}</span>
-          {suffix && <span className="player-identity-suffix">{suffix}</span>}
-          {isAdmin && <span className="player-admin-badge">ADMIN</span>}
-          <span className="player-admin-badge" style={{ color: tier.color, background: tier.bg, borderColor: tier.border }}>
-            {tier.title.toUpperCase()} · {rating}
+          {isAdmin && <span className="player-admin-badge is-slate-tag">ADMIN</span>}
+          <span className="player-rank-hero-tag" style={{ color: tier.color, background: tier.bg, border: `1px solid ${tier.border}` }}>
+            {tier.title} · {rating}
           </span>
           {title && <span className={`player-title-badge is-${titleTone}`}>{title}</span>}
           {!title && titleId && <span className="player-title-badge is-teal">{titleId.replaceAll('_', ' ').toUpperCase()}</span>}

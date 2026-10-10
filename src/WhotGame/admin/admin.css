@@ -586,3 +586,47 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+
+/* ── Telemetry Top Bar & Hero Latency ── */
+.admin-telemetry-wrapper {
+  margin-bottom: 24px;
+}
+.admin-telemetry-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+.admin-telemetry-window-badge {
+  font: 700 10px 'DM Mono', monospace;
+  color: #94a3b8;
+  letter-spacing: 0.12em;
+}
+.admin-telemetry-card.is-hero-metric {
+  border-color: rgba(45, 212, 191, 0.4);
+  box-shadow: 0 0 16px rgba(45, 212, 191, 0.12);
+}
+
+/* ── Terminal Card Styling ── */
+.admin-console .admin-cli {
+  border-radius: 12px;
+  background: #171d1c;
+  box-shadow: 8px 8px 18px #0b0e0d, -8px -8px 18px #1f2624;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.admin-terminal-tag {
+  display: inline-block;
+  font: 800 9px 'DM Mono', monospace;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-right: 8px;
+}
+.admin-cli-output {
+  font-family: 'DM Mono', monospace !important;
+  font-size: 11px;
+}

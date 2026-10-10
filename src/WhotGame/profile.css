@@ -17,8 +17,8 @@
   color: #f2f0e9;
   background-color: #0b1210;
   background-image: 
-    radial-gradient(ellipse at 50% 12%, rgba(22, 98, 70, .25), transparent 60%),
-    linear-gradient(180deg, rgba(11, 18, 16, 0.60) 0%, rgba(11, 18, 16, 0.78) 100%),
+    radial-gradient(ellipse at 50% 12%, rgba(22, 98, 70, .09), transparent 60%),
+    linear-gradient(180deg, rgba(11, 18, 16, 0.82) 0%, rgba(11, 18, 16, 0.94) 100%),
     var(--profile-bg-image, url("/profile-bg.jpg"));
   background-size: cover;
   background-position: center;
@@ -366,10 +366,11 @@
   box-shadow: 3px 3px 7px #0c100f, -3px -3px 7px #222927;
 }
 .leaderboard-tabs button.is-active {
-  border-color: #35423e;
-  background: #141a19;
-  color: var(--teal);
-  box-shadow: inset 3px 3px 7px #0c100f, inset -3px -3px 7px #222927;
+  border-color: rgba(245, 158, 11, 0.45);
+  border-bottom: 2px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+  box-shadow: inset 3px 3px 7px #0c100f, inset -3px -3px 7px #222927, 0 0 12px rgba(245, 158, 11, 0.15);
 }
 .leaderboard-self-summary {
   border-color: #35423e;
@@ -439,4 +440,157 @@
   .whot-leaderboard-panel { border-radius: 12px; }
   .whot-badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .whot-badge-option { min-height: 64px; padding: 8px; }
+}
+
+/* ── Hero Elo Card & Secondary Stats ── */
+.profile-hero-elo-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px 20px;
+  margin: 12px 0 16px;
+  background: #171d1c;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  box-shadow: 8px 8px 18px #0b0e0d, -8px -8px 18px #1f2624;
+}
+
+.profile-hero-elo-eyebrow {
+  color: #94a3b8;
+  font: 700 10px 'DM Mono', monospace;
+  letter-spacing: 0.16em;
+  margin-bottom: 4px;
+}
+
+.profile-hero-elo-val {
+  font: 800 48px/1 'DM Mono', monospace;
+  letter-spacing: -0.02em;
+}
+
+.profile-hero-tier-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 6px;
+  border: 1px solid;
+  font: 800 11px 'DM Mono', monospace;
+  letter-spacing: 0.12em;
+  margin-top: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.profile-secondary-stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+  width: 100%;
+  max-width: 380px;
+}
+
+.profile-mini-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.profile-mini-stat strong {
+  font: 700 16px 'DM Mono', monospace;
+  color: #f5f0e8;
+}
+
+.profile-mini-stat span {
+  font: 500 11px 'DM Mono', monospace;
+  color: #94a3b8;
+}
+
+/* ── Playstyle Compact Chip ── */
+.profile-playstyle-compact-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(23, 29, 28, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  box-shadow: 4px 4px 10px #0b0e0d, -4px -4px 10px #1f2624;
+  margin-top: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  cursor: help;
+}
+
+.profile-playstyle-label {
+  font: 700 10px 'DM Mono', monospace;
+  color: #94a3b8;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+
+.profile-playstyle-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font: 800 10px 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+.profile-playstyle-summary {
+  font: 500 11px 'Manrope', sans-serif;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Leaderboard Refinements ── */
+.whot-leaderboard-table .number-cell {
+  color: #f5f0e8 !important;
+  font-family: 'DM Mono', monospace;
+}
+
+.leaderboard-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font: 800 9px 'DM Mono', monospace;
+  letter-spacing: 0.08em;
+  margin-left: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.leaderboard-jump-btn {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 99;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 30px;
+  background: #171d1c;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #f59e0b;
+  font: 700 11px 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  box-shadow: 8px 8px 18px #0b0e0d, -8px -8px 18px #1f2624, 0 0 16px rgba(245, 158, 11, 0.15);
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.leaderboard-jump-btn:hover {
+  transform: translateY(-2px);
+  border-color: #f59e0b;
+  box-shadow: 8px 8px 22px #0b0e0d, -8px -8px 22px #1f2624, 0 0 20px rgba(245, 158, 11, 0.3);
 }
