@@ -20,6 +20,7 @@ const ProfilePage = lazy(() => import('./WhotGame/ProfilePage'))
 const LeaderboardPage = lazy(() => import('./WhotGame/leaderboard/LeaderboardPage'))
 const ReplayPage = lazy(() => import('./WhotGame/replay/MatchReplayPage'))
 const TournamentPage = lazy(() => import('./WhotGame/TournamentPage'))
+const PlayerVotingHub = lazy(() => import('./WhotGame/PlayerVotingHub'))
 
 function PageFallback() {
   return (
@@ -69,6 +70,7 @@ function App() {
             <Route path="/whot/leaderboard" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
             <Route path="/whot/replay/:matchId" element={<ProtectedRoute><ReplayPage /></ProtectedRoute>} />
             <Route path="/whot/tournament" element={<ProtectedRoute><TournamentPage /></ProtectedRoute>} />
+            <Route path="/whot/roadmap" element={<ProtectedRoute><PlayerVotingHub /></ProtectedRoute>} />
 
             {/* Admin Dashboard — protected admin console */}
             <Route

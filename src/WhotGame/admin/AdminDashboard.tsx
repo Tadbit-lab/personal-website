@@ -128,6 +128,156 @@ function formatDate(value: AdminMatch['createdAt'] | AuditEntry['timestamp'] | S
   return '—'
 }
 
+function AdminFirstVisitGuide({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="admin-guide-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <div className="admin-guide-modal">
+        <div className="admin-guide-header">
+          <span className="admin-access-badge"><AdminMark /> OPERATOR BRIEFING</span>
+          <h2 id="guide-title">Command Center 2.0 Quick Guide</h2>
+        </div>
+        <p className="admin-guide-intro">
+          Whot operations deck guide for monitoring matches, investigating security anomalies, and executing interventions.
+        </p>
+        <div className="admin-guide-grid">
+          <div className="admin-guide-card">
+            <strong>Command Palette</strong>
+            <p>Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (or <kbd>Cmd</kbd> + <kbd>K</kbd>) to quickly run actions like inspecting rooms, banning players, or triggering happy hour.</p>
+          </div>
+          <div className="admin-guide-card">
+            <strong>Room Pod Matrix &amp; Live Spectate</strong>
+            <p>Every active multiplayer match displays current seats, turn clock, and draw counts. Click <em>Spectate</em> to enter live ghost inspection.</p>
+          </div>
+          <div className="admin-guide-card">
+            <strong>Operations Terminal</strong>
+            <p>Use the <code>whot&gt;</code> prompt to execute room controls (<code>pause</code>, <code>skip</code>, <code>draw</code>, <code>nuke</code>, <code>smite</code>, and <code>kick</code>).</p>
+          </div>
+          <div className="admin-guide-card">
+            <strong>Live Threat Feed &amp; Presence</strong>
+            <p>Telemetry monitors disconnect patterns and security alerts. Moderate players directly from the presence and threat logs.</p>
+          </div>
+        </div>
+        <div className="admin-guide-actions">
+          <button type="button" className="admin-control-button" onClick={onDismiss}>
+            Acknowledge &amp; Dismiss
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface PresencePanelProps {
+  rooms: AdminRoom[]
+  queue: Array<{ uid: string; name: string; joinedAt: string }>
+  onInspectRoom: (roomId: string) => void
+  onKickPlayer: (roomId: string, uid: string, name: string) => void
+  onToggleBan: (uid: string, name: string, banned: boolean) => void
+  bannedUids: Set<string>
+  working: boolean
+}
+
+function AdminLivePresencePanel({
+  rooms,
+  queue,
+  onInspectRoom,
+  onKickPlayer,
+  onToggleBan,
+  bannedUids,
+  working,
+}: PresencePanelProps) {
+  const [copiedUid, setCopiedUid] = useState<string | null>(null)
+
+  const handleCopy = (uid: string) => {
+    void navigator.clipboard.writeText(uid)
+    setCopiedUid(uid)
+    window.setTimeout(() => setCopiedUid(null), 2000)
+  }
+
+  const inRoomPlayers = rooms.flatMap((r) =>
+    (r.players || []).map((p) => ({
+      uid: p.uid,
+      name: p.name,
+      status: 'in_room' as const,
+      roomId: r.roomId,
+    }))
+  )
+
+  const queuedPlayers = (queue || []).map((q) => ({
+    uid: q.uid,
+    name: q.name,
+    status: 'in_queue' as const,
+    roomId: null,
+  }))
+
+  const allActive = [...inRoomPlayers, ...queuedPlayers]
+
+  return (
+    <section className="admin-rooms-section" aria-label="Live player presence">
+      <div className="admin-section-heading">
+        <h2 className="admin-section-title">Live Player Presence</h2>
+        <span className="admin-muted">
+          {allActive.length} active · {inRoomPlayers.length} in match · {queuedPlayers.length} in queue
+        </span>
+      </div>
+
+      <div className="admin-presence-grid">
+        {allActive.map((p) => {
+          const isBanned = bannedUids.has(p.uid)
+          return (
+            <div key={`${p.uid}-${p.roomId ?? 'q'}`} className="admin-presence-card">
+              <div className="admin-presence-info">
+                <span className="admin-presence-name">{p.name}</span>
+                <span className="admin-presence-uid" onClick={() => handleCopy(p.uid)} role="button" tabIndex={0} title="Click to copy UID">
+                  <code>{p.uid.slice(0, 10)}…</code>
+                  <small>{copiedUid === p.uid ? 'Copied' : 'Copy'}</small>
+                </span>
+                <span className={`admin-presence-pill ${p.status === 'in_room' ? 'is-room' : 'is-queue'}`}>
+                  {p.status === 'in_room' ? `Room ${p.roomId}` : 'In Queue'}
+                </span>
+              </div>
+              <div className="admin-presence-actions">
+                {p.status === 'in_room' && p.roomId && (
+                  <>
+                    <button
+                      type="button"
+                      className="admin-control-button"
+                      onClick={() => onInspectRoom(p.roomId!)}
+                      title="Inspect match"
+                    >
+                      Inspect
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-control-button is-danger"
+                      onClick={() => onKickPlayer(p.roomId!, p.uid, p.name)}
+                      disabled={working}
+                      title="Kick from seat"
+                    >
+                      Kick
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className={`admin-control-button ${isBanned ? '' : 'is-danger'}`}
+                  onClick={() => onToggleBan(p.uid, p.name, isBanned)}
+                  disabled={working}
+                >
+                  {isBanned ? 'Unban' : 'Restrict'}
+                </button>
+              </div>
+            </div>
+          )
+        })}
+        {!allActive.length && (
+          <p className="admin-muted">No players currently in active rooms or queue.</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
 export default function AdminDashboard() {
 // Admin CLI Help Guide
   // @ts-ignore
@@ -177,6 +327,20 @@ TIP
   const [snapshot, setSnapshot] = useState(initialSnapshot)
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState(false)
+  const [showGuide, setShowGuide] = useState(() => {
+    try {
+      return !localStorage.getItem('whot_admin_guide_dismissed')
+    } catch {
+      return false
+    }
+  })
+
+  const dismissGuide = () => {
+    try {
+      localStorage.setItem('whot_admin_guide_dismissed', 'true')
+    } catch {}
+    setShowGuide(false)
+  }
   const [authFailed, setAuthFailed] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -663,6 +827,7 @@ OPERATOR FLOW
       </nav>
       <div className="admin-container admin-dashboard-container">
         <CommandPalette onExecute={executePaletteCommand} />
+        {showGuide && <AdminFirstVisitGuide onDismiss={dismissGuide} />}
         <header className="admin-header-row">
           <div className="admin-title-wrap">
             <span className="admin-eyebrow">LIVE OPERATIONS</span>
@@ -670,6 +835,7 @@ OPERATOR FLOW
             <p className="admin-subtitle">Live telemetry, room operations, traffic controls and match records.</p>
           </div>
           <div className="admin-header-actions">
+            <button className="admin-control-button" type="button" onClick={() => setShowGuide(true)}>Operator guide</button>
             <button className="admin-control-button" type="button" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}>Command palette <kbd>Ctrl K</kbd></button>
             <button className="admin-control-button" type="button" onClick={handleManualRefresh} disabled={loading || working}>
               {loading ? 'Refreshing…' : 'Refresh now'}
@@ -788,6 +954,37 @@ OPERATOR FLOW
             </div>
           </article>
         </section>
+
+        <AdminLivePresencePanel
+          rooms={ensureArray<AdminRoom>(snapshot.rooms)}
+          queue={snapshot.queue}
+          onInspectRoom={(roomId) => {
+            void gameSocket.spectateAdminRoom(roomId)
+              .then(() => setNotice(`Inspecting private game state for ${roomId}.`))
+              .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Spectator connection failed.'))
+          }}
+          onKickPlayer={(roomId, uid, name) => {
+            if (!window.confirm(`Kick ${name} from room ${roomId}?`)) return
+            void perform(
+              () => adminRequest(`/api/admin/rooms/${encodeURIComponent(roomId)}/action`, {
+                method: 'POST',
+                body: JSON.stringify({ action: 'kick', uid }),
+              }),
+              `${name} removed from ${roomId}.`
+            )
+          }}
+          onToggleBan={(uid, name, isBanned) => {
+            void perform(
+              () => adminRequest(`/api/admin/players/${encodeURIComponent(uid)}/ban`, {
+                method: 'PATCH',
+                body: JSON.stringify({ banned: !isBanned, reason: 'Live presence moderation' }),
+              }),
+              isBanned ? `Restored online access for ${name}.` : `${name} restricted from online play.`
+            )
+          }}
+          bannedUids={new Set(snapshot.bannedUsers.map((b) => b.uid))}
+          working={working}
+        />
 
         <section className="admin-rooms-section" aria-label="Active rooms">
           <div className="admin-section-heading"><h2 className="admin-section-title">Active rooms</h2><span className="admin-muted">{snapshot.rooms.length} live</span></div>

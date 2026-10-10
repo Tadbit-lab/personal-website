@@ -1,4 +1,5 @@
 import React from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import Card, { ShapeIcon } from './Card'
 import { Card as CardType, PenaltyType, Suit } from './whotDeck'
 
@@ -35,10 +36,13 @@ const TableCenter: React.FC<TableCenterProps> = ({
   return (
     <div className="whot-center-arena">
       {/* Draw Market Pile with 4 visible deck thickness slivers */}
-      <div
+      <motion.div
         className="whot-deck-area"
         onClick={isPlayerTurn ? onDrawDeck : undefined}
         title={isPlayerTurn ? 'Click to draw card from Market' : 'Draw Market pile'}
+        whileHover={isPlayerTurn ? { scale: 1.05, y: -4 } : undefined}
+        whileTap={isPlayerTurn ? { scale: 0.94, y: 1 } : undefined}
+        transition={{ type: 'spring', stiffness: 420, damping: 22 }}
       >
         <div className={`whot-deck-stack card-back-${cardBackId}`}>
           {deckCount > 20 && <div className={`whot-deck-layer whot-deck-layer-4 card-back-${cardBackId}`} />}
@@ -50,7 +54,7 @@ const TableCenter: React.FC<TableCenterProps> = ({
           </div>
         </div>
         <span className="whot-deck-label">{deckCount} in Market</span>
-      </div>
+      </motion.div>
 
       {/* Discard Pile with Faint Felt Play Zone Outline */}
       <div className="whot-discard-felt-zone">
@@ -70,11 +74,19 @@ const TableCenter: React.FC<TableCenterProps> = ({
               <Card card={underDiscard1} isPlayable={false} />
             </div>
           )}
-          {topDiscard && (
-            <div key={topDiscard.id} className="whot-discard-top whot-discard-card">
-              <Card card={topDiscard} isPlayable={false} />
-            </div>
-          )}
+          <AnimatePresence mode="popLayout">
+            {topDiscard && (
+              <motion.div
+                key={topDiscard.id}
+                className="whot-discard-top whot-discard-card"
+                initial={{ opacity: 0, scale: 0.82, y: -30, rotate: -4 }}
+                animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+              >
+                <Card card={topDiscard} isPlayable={false} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         <span className="whot-deck-label">Played Card</span>
       </div>

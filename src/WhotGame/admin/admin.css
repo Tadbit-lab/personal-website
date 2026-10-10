@@ -448,3 +448,141 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-room-pod,.admin-room-node.is-active { animation: none; transition: none; }
 }
+
+/* ── Admin First-Visit Guide Modal ── */
+.admin-guide-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: rgba(8, 12, 14, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.admin-guide-modal {
+  width: min(640px, 100%);
+  background: #141c1a;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  display: grid;
+  gap: 16px;
+  color: #e2ebe6;
+}
+.admin-guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-guide-header h2 {
+  margin: 0;
+  font: 700 16px 'DM Mono', monospace;
+  color: #e8c872;
+}
+.admin-guide-intro {
+  margin: 0;
+  color: #9eb1a8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.admin-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.admin-guide-card {
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+.admin-guide-card strong {
+  display: block;
+  font: 600 12px 'DM Mono', monospace;
+  color: #63d6ad;
+  margin-bottom: 6px;
+}
+.admin-guide-card p {
+  margin: 0;
+  font-size: 11px;
+  color: #c2d1cb;
+  line-height: 1.45;
+}
+.admin-guide-card kbd {
+  background: rgba(0, 0, 0, 0.5);
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  font: 9px 'DM Mono', monospace;
+}
+.admin-guide-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+/* ── Live Presence Section ── */
+.admin-presence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.admin-presence-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  gap: 10px;
+}
+.admin-presence-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-presence-name {
+  font: 700 13px 'Manrope', sans-serif;
+  color: #f1f5f3;
+}
+.admin-presence-uid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 10px 'DM Mono', monospace;
+  color: #8fa097;
+  cursor: pointer;
+}
+.admin-presence-uid small {
+  color: #63d6ad;
+}
+.admin-presence-pill {
+  display: inline-block;
+  align-self: flex-start;
+  font: 700 9px 'DM Mono', monospace;
+  padding: 2px 7px;
+  border-radius: 4px;
+  margin-top: 2px;
+}
+.admin-presence-pill.is-room {
+  background: rgba(99, 214, 173, 0.12);
+  color: #63d6ad;
+  border: 1px solid rgba(99, 214, 173, 0.3);
+}
+.admin-presence-pill.is-queue {
+  background: rgba(209, 170, 78, 0.12);
+  color: #d1aa4e;
+  border: 1px solid rgba(209, 170, 78, 0.3);
+}
+.admin-presence-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

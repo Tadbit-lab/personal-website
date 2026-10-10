@@ -242,6 +242,7 @@ export default function WhotMenu() {
             <Link to="/whot/profile">Player Profile</Link>
             <Link to="/whot/leaderboard">Leaderboard</Link>
             <Link to="/whot/tournament">Tournament</Link>
+            <Link to="/whot/roadmap">Roadmap</Link>
           </nav>
         )}
 

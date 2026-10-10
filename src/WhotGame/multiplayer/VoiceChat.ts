@@ -88,12 +88,19 @@ export class VoiceChat {
           this.clearDisconnectedTimeout()
           this.disconnectedTimeout = window.setTimeout(() => {
             if (this.pc !== pc || pc.connectionState !== 'disconnected') return
+            this.cleanupConnection()
             this.setStatus('error', 'Voice connection is unstable. Retry to reconnect.')
           }, 5000)
         }
         if (pc.connectionState === 'failed') {
           this.setStatus('connecting', 'Restarting the voice connection…')
           void this.restartIceAndRenegotiate(initiator)
+          this.clearDisconnectedTimeout()
+          this.disconnectedTimeout = window.setTimeout(() => {
+            if (this.pc !== pc || pc.connectionState !== 'failed') return
+            this.cleanupConnection()
+            this.setStatus('error', 'Voice connection failed. Retry to reconnect.')
+          }, 4000)
         }
       }
 

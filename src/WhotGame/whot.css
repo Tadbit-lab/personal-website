@@ -2040,3 +2040,41 @@
 @media (prefers-reduced-motion: reduce) {
   .game-table.is-last-card-panic, .game-table.has-pending-penalty, .whot-discard-card { animation: none; }
 }
+
+
+/* ── Mobile Hand Bottom Sheet (< 768px) ────────────────────────────────────── */
+.whot-hand-mobile-sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 120;
+  background: linear-gradient(to top, #0b1210 70%, transparent);
+  padding: 14px 0 env(safe-area-inset-bottom, 12px);
+  display: none; /* shown by media query */
+}
+@media (max-width: 767px) {
+  .whot-hand-mobile-sheet { display: block; }
+  .whot-hand-container { display: none; }
+}
+.whot-hand-scroll-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 8px 16px 6px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.whot-hand-scroll-row::-webkit-scrollbar { display: none; }
+.whot-hand-scroll-row .whot-card-wrapper {
+  scroll-snap-align: center;
+  touch-action: pan-x;
+  transform-origin: bottom center;
+}
+.whot-hand-scroll-row .whot-card-wrapper.selected {
+  transform: translateY(-14px);
+}
