@@ -2241,3 +2241,159 @@
     grid-template-columns: 48px 1fr;
   }
 }
+
+/* =========================================================
+   Threats Hero Card & Blip Strip Styles
+   ========================================================= */
+
+.admin-threat-card {
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.15s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.admin-threat-card:hover {
+  transform: translateY(-2px);
+}
+
+.admin-stat-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.admin-threat-jump-hint {
+  font: 600 9px var(--font-mono, 'JetBrains Mono', monospace);
+  color: var(--admin-muted);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.admin-threat-card:hover .admin-threat-jump-hint {
+  opacity: 1;
+  transform: translateY(0);
+  color: var(--admin-teal);
+}
+
+/* Card States */
+.admin-threat-card.is-clear-threat {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.admin-threat-card.is-warning-threat {
+  border-color: rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.12), var(--admin-shadow-flat);
+}
+
+.admin-threat-card.is-critical-threat {
+  border-color: rgba(239, 68, 68, 0.55);
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.18), var(--admin-shadow-flat);
+  animation: admin-critical-card-pulse 2s ease-in-out infinite;
+}
+
+@keyframes admin-critical-card-pulse {
+
+  0%,
+  100% {
+    border-color: rgba(239, 68, 68, 0.55);
+  }
+
+  50% {
+    border-color: rgba(239, 68, 68, 0.85);
+    box-shadow: 0 0 28px rgba(239, 68, 68, 0.3);
+  }
+}
+
+/* Body & Pills */
+.admin-threat-card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0;
+}
+
+.admin-threat-clear-badge {
+  font: 700 13px var(--font-mono, 'JetBrains Mono', monospace);
+  color: var(--admin-muted);
+  letter-spacing: 0.1em;
+}
+
+.admin-threat-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.admin-pill {
+  font: 700 8px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  padding: 3px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.admin-pill.is-critical {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.admin-pill.is-warning {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--admin-amber);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.admin-pill.is-info {
+  background: rgba(45, 212, 191, 0.12);
+  color: var(--admin-teal);
+  border: 1px solid rgba(45, 212, 191, 0.3);
+}
+
+/* Radar Blip Strip */
+.admin-threat-blip-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.admin-threat-blip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--admin-muted);
+  transition: transform 0.15s ease;
+}
+
+.admin-threat-blip:hover {
+  transform: scale(1.4);
+}
+
+.admin-threat-blip.is-critical {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+}
+
+.admin-threat-blip.is-warning {
+  background: var(--admin-amber);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+}
+
+.admin-threat-blip.is-info {
+  background: var(--admin-teal);
+  box-shadow: 0 0 6px rgba(45, 212, 191, 0.3);
+}
+
+.admin-threat-subtext {
+  font: 500 10px var(--font-mono, 'JetBrains Mono', monospace);
+  color: var(--admin-muted);
+  margin-top: 4px;
+}

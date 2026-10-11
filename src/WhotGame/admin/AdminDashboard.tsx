@@ -867,26 +867,94 @@ OPERATOR FLOW
 
         <LiveTelemetryChart />
 
-        <section className="admin-stats-grid admin-integrity-grid" aria-label="Server integrity">
-          <article className={`admin-stat-card ${threatDetected ? 'is-threat' : ''}`}>
-            <span className="admin-stat-label">Threats</span>
-            <strong className="admin-stat-value">
-              <AnimatedNumber value={snapshot.securityLogs.length} />
-            </strong>
-          </article>
-          <article className={`admin-stat-card ${snapshot.alerts24h > 0 ? 'is-warning' : ''}`}>
-            <span className="admin-stat-label">Alerts · 24 hours</span>
-            <strong className="admin-stat-value">
-              <AnimatedNumber value={snapshot.alerts24h} />
-            </strong>
-          </article>
-          <article className={`admin-stat-card ${snapshot.activeBans > 0 ? 'is-active' : ''}`}>
-            <span className="admin-stat-label">Active bans</span>
-            <strong className="admin-stat-value">
-              <AnimatedNumber value={snapshot.activeBans} />
-            </strong>
-          </article>
-        </section>
+        {/* SERVER INTEGRITY BLOCK */}
+        {(() => {
+          const logs = snapshot.securityLogs || []
+          const criticalCount = logs.filter((e) => e.severity === 'CRITICAL').length
+          const warningCount = logs.filter((e) => e.severity === 'WARNING').length
+          const infoCount = logs.filter((e) => e.severity === 'INFO').length
+          const totalThreats = logs.length
+          const recentBlips = logs.slice(-10)
+
+          const scrollToThreatFeed = () => {
+            document.querySelector('[aria-label="Live threat feed"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+
+          return (
+            <section className="admin-stats-grid admin-integrity-grid" aria-label="Server integrity">
+              {/* THREATS HERO CARD */}
+              <article
+                className={`admin-stat-card admin-threat-card ${criticalCount > 0 ? 'is-critical-threat' : warningCount > 0 ? 'is-warning-threat' : 'is-clear-threat'
+                  }`}
+                onClick={scrollToThreatFeed}
+                role="button"
+                tabIndex={0}
+                title="Click to jump to Live Threat Feed"
+              >
+                <div className="admin-stat-card-header">
+                  <span className="admin-stat-label">Threats</span>
+                  <span className="admin-threat-jump-hint">Jump to feed ↓</span>
+                </div>
+
+                <div className="admin-threat-card-body">
+                  <strong className="admin-stat-value">
+                    {totalThreats === 0 ? (
+                      <span className="admin-threat-clear-badge">ALL CLEAR</span>
+                    ) : (
+                      <AnimatedNumber value={totalThreats} />
+                    )}
+                  </strong>
+
+                  {/* Severity Composition Pills */}
+                  {totalThreats > 0 && (
+                    <div className="admin-threat-pills">
+                      {criticalCount > 0 && <span className="admin-pill is-critical">{criticalCount} CRIT</span>}
+                      {warningCount > 0 && <span className="admin-pill is-warning">{warningCount} WARN</span>}
+                      {infoCount > 0 && <span className="admin-pill is-info">{infoCount} INFO</span>}
+                    </div>
+                  )}
+                </div>
+
+                {/* Radar Blip Strip */}
+                {totalThreats > 0 ? (
+                  <div className="admin-threat-blip-strip" aria-label="Recent security event severity blips">
+                    {recentBlips.map((blip, idx) => (
+                      <span
+                        key={blip.id || idx}
+                        className={`admin-threat-blip is-${blip.severity.toLowerCase()}`}
+                        title={`${blip.type} (${blip.severity}) · ${formatDate(blip.timestamp)}`}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <span className="admin-threat-subtext">Session telemetry secure</span>
+                )}
+              </article>
+
+              {/* ALERTS 24H CARD */}
+              <article className={`admin-stat-card ${snapshot.alerts24h > 0 ? 'is-warning' : ''}`}>
+                <div className="admin-stat-card-header">
+                  <span className="admin-stat-label">Alerts · 24 Hours</span>
+                </div>
+                <strong className="admin-stat-value">
+                  <AnimatedNumber value={snapshot.alerts24h} />
+                </strong>
+                <span className="admin-threat-subtext">Rolling daily volume</span>
+              </article>
+
+              {/* ACTIVE BANS CARD */}
+              <article className={`admin-stat-card ${snapshot.activeBans > 0 ? 'is-active' : ''}`}>
+                <div className="admin-stat-card-header">
+                  <span className="admin-stat-label">Active Bans</span>
+                </div>
+                <strong className="admin-stat-value">
+                  <AnimatedNumber value={snapshot.activeBans} />
+                </strong>
+                <span className="admin-threat-subtext">Restricted accounts</span>
+              </article>
+            </section>
+          )
+        })()}
 
         {/* TERMINAL */}
         <section className="admin-cli admin-card-wrapper" aria-label="Admin command line">
