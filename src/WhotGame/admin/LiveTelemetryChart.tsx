@@ -20,47 +20,74 @@ interface MetricPoint {
 }
 
 interface Series {
-  id: 'ccu' | 'rooms' | 'latency' | 'cards'
+  id: 'latency' | 'ccu' | 'rooms' | 'cards'
   label: string
   color: string
   unit: string
   values: MetricPoint[]
 }
 
-const EMPTY: Series[] = [
-  { id: 'ccu', label: 'Concurrent players', color: '#63d6ad', unit: '', values: [] },
-  { id: 'rooms', label: 'Active game rooms', color: '#51c6d8', unit: '', values: [] },
-  { id: 'latency', label: 'Socket latency', color: '#e8c872', unit: ' ms', values: [] },
-  { id: 'cards', label: 'Cards played / min', color: '#8ba7ff', unit: '', values: [] },
+const TACTICAL_SERIES: Series[] = [
+  { id: 'latency', label: 'Socket latency', color: '#f5f0e8', unit: ' ms', values: [] },
+  { id: 'ccu', label: 'Concurrent players', color: '#2dd4bf', unit: '', values: [] },
+  { id: 'rooms', label: 'Active game rooms', color: '#f59e0b', unit: '', values: [] },
+  { id: 'cards', label: 'Cards played / min', color: '#d4a017', unit: '', values: [] },
 ]
 
+function getLatencyColor(ms: number): string {
+  if (ms > 500) return '#ef4444' // Muted Red
+  if (ms > 200) return '#f59e0b' // Amber
+  return '#f5f0e8'               // Ivory
+}
+
+function getLatencyClass(ms: number): string {
+  if (ms > 500) return 'is-danger-glow'
+  if (ms > 200) return 'is-warning-glow'
+  return 'is-good-glow'
+}
+
 function Sparkline({ values, color }: { values: number[]; color: string }) {
+  if (values.length < 5) {
+    return (
+      <div className="admin-sparkline-placeholder">
+        <span>collecting data...</span>
+      </div>
+    )
+  }
+
   const width = 300
   const height = 58
   const max = Math.max(1, ...values)
   const min = Math.min(0, ...values)
   const spread = Math.max(1, max - min)
+
   const points = values.map((value, index) => {
     const x = values.length <= 1 ? width : (index / (values.length - 1)) * width
-    const y = height - 4 - ((value - min) / spread) * (height - 8)
+    const y = height - 6 - ((value - min) / spread) * (height - 12)
     return `${x},${y}`
-  }).join(' ')
+  })
+
+  const pointsString = points.join(' ')
+  const areaPoints = `0,${height} ${pointsString} ${width},${height}`
+  const gradientId = `sparkline-grad-${color.replace('#', '')}`
+
   return (
-    <svg className="admin-sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="Last 15 minutes">
-      <line x1="0" y1={height - 1} x2={width} y2={height - 1} stroke="rgba(148,163,184,.14)" />
-      <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    <svg className="admin-sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="Last 15 minutes telemetry">
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.2" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <line x1="0" y1={height - 1} x2={width} y2={height - 1} stroke="rgba(148, 163, 184, 0.12)" />
+      <polygon points={areaPoints} fill={`url(#${gradientId})`} />
+      <polyline points={pointsString} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
 }
 
-function getLatencyColor(ms: number): string {
-  if (ms > 500) return '#ef4444'
-  if (ms > 200) return '#f59e0b'
-  return '#2dd4bf'
-}
-
 export default function LiveTelemetryChart() {
-  const [series, setSeries] = useState<Series[]>(EMPTY)
+  const [series, setSeries] = useState<Series[]>(TACTICAL_SERIES)
   const [error, setError] = useState('')
   const [lastUpdated, setLastUpdated] = useState<number | null>(null)
   const seriesRef = useRef(series)
@@ -79,11 +106,12 @@ export default function LiveTelemetryChart() {
         latencyPoints.push({ timestamp: Date.now(), value: latency })
         const cutoff = Date.now() - 15 * 60_000
         const retainedLatency = latencyPoints.filter((point) => point.timestamp >= cutoff).slice(-180)
+
         const nextSeries: Series[] = [
-          { ...EMPTY[0], values: history.map((item) => ({ timestamp: item.timestamp, value: Number(item.concurrentPlayers) || 0 })) },
-          { ...EMPTY[1], values: history.map((item) => ({ timestamp: item.timestamp, value: Number(item.activeRooms) || 0 })) },
-          { ...EMPTY[2], values: retainedLatency },
-          { ...EMPTY[3], values: history.map((item) => ({ timestamp: item.timestamp, value: Number(item.cardsPlayedPerMinute) || 0 })) },
+          { ...TACTICAL_SERIES[0], values: retainedLatency },
+          { ...TACTICAL_SERIES[1], values: history.map((item) => ({ timestamp: item.timestamp, value: Number(item.concurrentPlayers) || 0 })) },
+          { ...TACTICAL_SERIES[2], values: history.map((item) => ({ timestamp: item.timestamp, value: Number(item.activeRooms) || 0 })) },
+          { ...TACTICAL_SERIES[3], values: history.map((item) => ({ timestamp: item.timestamp, value: Number(item.cardsPlayedPerMinute) || 0 })) },
         ]
         seriesRef.current = nextSeries
         setSeries(nextSeries)
@@ -93,39 +121,59 @@ export default function LiveTelemetryChart() {
         if (active) setError(requestError instanceof Error ? requestError.message : 'Telemetry could not be loaded.')
       }
     }
+
     void refresh()
     const timer = window.setInterval(() => {
       void refresh()
     }, 5000)
+
     return () => {
       active = false
       window.clearInterval(timer)
     }
   }, [])
 
-  const orderedSeries = [...series].sort((a, b) => (a.id === 'latency' ? -1 : b.id === 'latency' ? 1 : 0))
   const sampleCount = series[0]?.values.length ?? 0
 
   return (
     <div className="admin-telemetry-wrapper">
       <div className="admin-telemetry-top-bar">
-        <span className="admin-telemetry-window-badge">15 MIN WINDOW / {sampleCount} SAMPLES</span>
+        <span className="admin-telemetry-window-badge">15 MIN WINDOW · {sampleCount} SAMPLES</span>
         <span className="admin-telemetry-status" aria-live="polite">
           {error ? `Telemetry delayed: ${error}` : lastUpdated ? `Updated ${new Date(lastUpdated).toLocaleTimeString()}` : 'Connecting to telemetry…'}
         </span>
       </div>
 
       <section className="admin-telemetry-grid" aria-label="Live telemetry · last 15 minutes">
-        {orderedSeries.map((metric) => {
+        {series.map((metric) => {
           const value = metric.values[metric.values.length - 1]?.value ?? 0
           const isLatency = metric.id === 'latency'
+          const isRooms = metric.id === 'rooms'
           const valueColor = isLatency ? getLatencyColor(value) : metric.color
+          const heroClass = isLatency ? `is-hero-metric ${getLatencyClass(value)}` : ''
+
           return (
-            <article className={`admin-telemetry-card${isLatency ? ' is-hero-metric' : ''}`} key={metric.id}>
+            <article className={`admin-telemetry-card ${heroClass}`} key={metric.id}>
               <div className="admin-telemetry-heading">
-                <span>{metric.label}</span>
-                <strong style={{ color: valueColor }}>{Math.round(value)}{metric.unit}</strong>
+                <span className="admin-metric-label">{metric.label}</span>
+                <strong className="admin-metric-value" style={{ color: valueColor }}>
+                  {value === 0 && !isLatency ? (
+                    <span className="admin-muted">—</span>
+                  ) : (
+                    <>{Math.round(value)}{metric.unit}</>
+                  )}
+                </strong>
               </div>
+
+              {isRooms && value > 0 && (
+                <div className="admin-room-dots" aria-label={`${value} active rooms`}>
+                  {Array.from({ length: Math.min(value, 10) }).map((_, i) => (
+                    <span className="admin-room-dot" key={i} />
+                  ))}
+                  {value > 10 && <small className="admin-muted">+{value - 10}</small>}
+                </div>
+              )}
+
               <Sparkline values={metric.values.map((point) => point.value)} color={valueColor} />
             </article>
           )
