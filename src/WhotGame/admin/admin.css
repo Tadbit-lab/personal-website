@@ -1933,3 +1933,112 @@
     transition: none !important;
   }
 }
+
+/* =========================================================
+   Latency KPI Ring (LiveTelemetryChart hero metric)
+   ========================================================= */
+
+.admin-telemetry-card.is-hero-metric {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding-bottom: 16px;
+}
+
+.admin-telemetry-card.is-hero-metric .admin-telemetry-heading {
+  width: 100%;
+  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.admin-kpi-ring-container {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  margin: 6px auto 2px;
+}
+
+.admin-kpi-ring-container svg {
+  display: block;
+  width: 110px;
+  height: 110px;
+  overflow: visible;
+}
+
+.admin-kpi-ring-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0;
+  pointer-events: none;
+  line-height: 1;
+}
+
+.admin-kpi-ring-center strong {
+  font: 700 22px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  letter-spacing: -0.02em;
+}
+
+.admin-kpi-ring-unit {
+  margin-top: 3px;
+  font: 600 10px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  color: var(--admin-muted);
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+}
+
+.admin-kpi-ring-status {
+  margin-top: 6px;
+  font: 700 8px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Critical / poor latency pulse on the SVG stroke */
+.admin-kpi-ring-pulse {
+  animation: admin-kpi-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes admin-kpi-pulse {
+
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+
+  50% {
+    filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.55));
+  }
+}
+
+/* Optional: tiny trend sparkline under the ring later
+   .admin-telemetry-card.is-hero-metric .admin-sparkline {
+     height: 28px;
+     margin-top: 8px;
+     opacity: 0.85;
+   }
+*/
+
+@media (max-width: 700px) {
+
+  .admin-kpi-ring-container,
+  .admin-kpi-ring-container svg {
+    width: 100px;
+    height: 100px;
+  }
+
+  .admin-kpi-ring-center strong {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-kpi-ring-pulse {
+    animation: none !important;
+  }
+}

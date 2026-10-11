@@ -46,6 +46,61 @@ function getLatencyClass(ms: number): string {
   return 'is-good-glow'
 }
 
+function LatencyKpiRing({ ms }: { ms: number }) {
+  const size = 110
+  const stroke = 8
+  const r = (size - stroke) / 2
+  const circumference = 2 * Math.PI * r
+
+  // Map ms -> 0..1 fill ratio (capped at 1200ms)
+  const fillRatio = Math.min(ms / 1200, 1)
+  const offset = circumference * (1 - fillRatio)
+
+  const color = getLatencyColor(ms)
+
+  const label =
+    ms > 1000 ? 'CRITICAL' :
+      ms > 500 ? 'POOR' :
+        ms > 200 ? 'ELEVATED' :
+          ms > 100 ? 'GOOD' : 'EXCELLENT'
+
+  return (
+    <div className="admin-kpi-ring-container" aria-label={`Socket latency ${Math.round(ms)} milliseconds`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        {/* Track */}
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="rgba(148, 163, 184, 0.12)"
+          strokeWidth={stroke}
+        />
+        {/* Fill Arc */}
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          style={{ transition: 'stroke-dashoffset 0.4s ease, stroke 0.4s ease' }}
+          className={ms > 500 ? 'admin-kpi-ring-pulse' : undefined}
+        />
+      </svg>
+      <div className="admin-kpi-ring-center">
+        <strong style={{ color }}>{Math.round(ms)}</strong>
+        <span className="admin-kpi-ring-unit">ms</span>
+        <small className="admin-kpi-ring-status" style={{ color }}>{label}</small>
+      </div>
+    </div>
+  )
+}
+
 function Sparkline({ values, color }: { values: number[]; color: string }) {
   if (values.length < 5) {
     return (
@@ -156,25 +211,32 @@ export default function LiveTelemetryChart() {
             <article className={`admin-telemetry-card ${heroClass}`} key={metric.id}>
               <div className="admin-telemetry-heading">
                 <span className="admin-metric-label">{metric.label}</span>
-                <strong className="admin-metric-value" style={{ color: valueColor }}>
-                  {value === 0 && !isLatency ? (
-                    <span className="admin-muted">—</span>
-                  ) : (
-                    <>{Math.round(value)}{metric.unit}</>
-                  )}
-                </strong>
+                {!isLatency && (
+                  <strong className="admin-metric-value" style={{ color: valueColor }}>
+                    {value === 0 ? (
+                      <span className="admin-muted">—</span>
+                    ) : (
+                      <>{Math.round(value)}{metric.unit}</>
+                    )}
+                  </strong>
+                )}
               </div>
 
-              {isRooms && value > 0 && (
-                <div className="admin-room-dots" aria-label={`${value} active rooms`}>
-                  {Array.from({ length: Math.min(value, 10) }).map((_, i) => (
-                    <span className="admin-room-dot" key={i} />
-                  ))}
-                  {value > 10 && <small className="admin-muted">+{value - 10}</small>}
-                </div>
+              {isLatency ? (
+                <LatencyKpiRing ms={value} />
+              ) : (
+                <>
+                  {isRooms && value > 0 && (
+                    <div className="admin-room-dots" aria-label={`${value} active rooms`}>
+                      {Array.from({ length: Math.min(value, 10) }).map((_, i) => (
+                        <span className="admin-room-dot" key={i} />
+                      ))}
+                      {value > 10 && <small className="admin-muted">+{value - 10}</small>}
+                    </div>
+                  )}
+                  <Sparkline values={metric.values.map((point) => point.value)} color={valueColor} />
+                </>
               )}
-
-              <Sparkline values={metric.values.map((point) => point.value)} color={valueColor} />
             </article>
           )
         })}
