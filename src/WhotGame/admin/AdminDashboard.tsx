@@ -23,7 +23,10 @@ import {
   Trash2,
   Play,
   Square,
-  EyeOff
+  EyeOff,
+  Cpu,
+  Bot,
+  X
 } from 'lucide-react'
 import './admin.css'
 
@@ -104,6 +107,28 @@ interface Notice {
   message: string
   priority: string
   expiresAt: string | null
+}
+
+interface ReplayTurn {
+  turnNumber?: number
+  actionType?: string
+  type?: string
+  actorName?: string
+  actorUid?: string
+  timestamp?: string
+  [key: string]: unknown
+}
+
+interface ReplayPayload {
+  match?: {
+    id?: string
+    roomId?: string
+    status?: string
+    winnerUid?: string
+    totalMoves?: number
+    [key: string]: unknown
+  }
+  turns?: ReplayTurn[]
 }
 
 function ensureArray<T>(value: unknown): T[] {
@@ -361,6 +386,33 @@ export default function AdminDashboard() {
   const [packets, setPackets] = useState<AdminPacket[]>([])
   const packetListRef = useRef<HTMLDivElement>(null)
   const packetPausedRef = useRef(packetPaused)
+
+  // In-dashboard replay drawer state
+  const [replayOpen, setReplayOpen] = useState(false)
+  const [replayLoading, setReplayLoading] = useState(false)
+  const [replayData, setReplayData] = useState<ReplayPayload | null>(null)
+  const [replayError, setReplayError] = useState('')
+
+  const openMatchReplay = async (matchId: string) => {
+    setReplayOpen(true)
+    setReplayLoading(true)
+    setReplayError('')
+    setReplayData(null)
+    try {
+      const data = await adminRequest<ReplayPayload>(`/api/admin/matches/${encodeURIComponent(matchId)}/replay`)
+      setReplayData(data)
+    } catch (err) {
+      setReplayError(err instanceof Error ? err.message : 'Could not load replay.')
+    } finally {
+      setReplayLoading(false)
+    }
+  }
+
+  const closeMatchReplay = () => {
+    setReplayOpen(false)
+    setReplayData(null)
+    setReplayError('')
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -833,6 +885,28 @@ OPERATOR FLOW
 
   const pulseState = error ? 'is-red' : authFailed ? 'is-amber' : 'is-teal'
 
+  // Node heap gauge derivation
+  const heapUsed = Number(snapshot.metrics.memory?.heapUsed) || 0
+  const heapTotal = Number(snapshot.metrics.memory?.heapTotal) || 0
+  const heapPct = heapTotal > 0 ? Math.min(100, Math.round((heapUsed / heapTotal) * 100)) : 0
+  const heapColor = heapPct >= 90 ? '#ef4444' : heapPct >= 75 ? '#f59e0b' : '#2dd4bf'
+  const heapUsedMb = heapUsed / (1024 * 1024)
+  const heapTotalMb = heapTotal / (1024 * 1024)
+
+  // Bot performance derivation
+  const botNames = ['Amaka', 'Kofi', 'Tunde'] as const
+  const botStats = botNames.map((bot) => {
+    const botMatches = snapshot.matches.filter((match) =>
+      (match.players || []).some((p) => p.name === bot)
+    )
+    const wins = botMatches.filter((match) =>
+      (match.players || []).some((p) => p.uid === match.winnerUid && p.name === bot)
+    ).length
+    const played = botMatches.length
+    const winRate = played ? Math.round((wins / played) * 100) : 0
+    return { bot, played, wins, winRate }
+  })
+
   return (
     <main className="admin-page admin-console">
       <nav className="admin-nav">
@@ -905,7 +979,6 @@ OPERATOR FLOW
                     )}
                   </strong>
 
-                  {/* Severity Composition Pills */}
                   {totalThreats > 0 && (
                     <div className="admin-threat-pills">
                       {criticalCount > 0 && <span className="admin-pill is-critical">{criticalCount} CRIT</span>}
@@ -915,7 +988,6 @@ OPERATOR FLOW
                   )}
                 </div>
 
-                {/* Radar Blip Strip */}
                 {totalThreats > 0 ? (
                   <div className="admin-threat-blip-strip" aria-label="Recent security event severity blips">
                     {recentBlips.map((blip, idx) => (
@@ -931,7 +1003,6 @@ OPERATOR FLOW
                 )}
               </article>
 
-              {/* ALERTS 24H CARD */}
               <article className={`admin-stat-card ${snapshot.alerts24h > 0 ? 'is-warning' : ''}`}>
                 <div className="admin-stat-card-header">
                   <span className="admin-stat-label">Alerts · 24 Hours</span>
@@ -942,7 +1013,6 @@ OPERATOR FLOW
                 <span className="admin-threat-subtext">Rolling daily volume</span>
               </article>
 
-              {/* ACTIVE BANS CARD */}
               <article className={`admin-stat-card ${snapshot.activeBans > 0 ? 'is-active' : ''}`}>
                 <div className="admin-stat-card-header">
                   <span className="admin-stat-label">Active Bans</span>
@@ -1080,7 +1150,6 @@ OPERATOR FLOW
             )}
           </section>
 
-          {/* PRIVATE GHOST SPECTATOR PANEL */}
           {ghostSnapshot && (
             <section className="admin-rooms-section admin-ghost-panel" aria-label="Private ghost spectator">
               <div className="admin-section-heading">
@@ -1124,6 +1193,60 @@ OPERATOR FLOW
         {/* CONTROLS GROUP */}
         <div className="admin-section-group">
           <h3 className="admin-group-title">CONTROLS</h3>
+
+          {/* NEW: HEAP + BOT GRID */}
+          <section className="admin-control-grid">
+            <article className="admin-rooms-section">
+              <div className="admin-section-heading">
+                <h2 className="admin-section-title"><Cpu size={14} style={{ marginRight: 6, verticalAlign: '-2px' }} /> Node heap</h2>
+                <span className="admin-muted">{heapPct || 0}%</span>
+              </div>
+              <div className="admin-heap-readout">
+                <strong style={{ color: heapColor }}>
+                  {heapUsed > 0 ? `${heapUsedMb.toFixed(0)} MB` : '—'}
+                </strong>
+                <span className="admin-muted">
+                  / {heapTotal > 0 ? `${heapTotalMb.toFixed(0)} MB reserved` : 'metrics pending'}
+                </span>
+              </div>
+              <div className="admin-heap-track" aria-label="Heap usage">
+                <div
+                  className="admin-heap-fill"
+                  style={{
+                    width: `${heapPct}%`,
+                    background: heapColor,
+                    boxShadow: `0 0 12px ${heapColor}55`,
+                  }}
+                />
+              </div>
+              <p className="admin-muted" style={{ marginTop: 10 }}>
+                Live Node.js process memory from metrics payload. No Firestore reads.
+              </p>
+            </article>
+
+            <article className="admin-rooms-section">
+              <div className="admin-section-heading">
+                <h2 className="admin-section-title"><Bot size={14} style={{ marginRight: 6, verticalAlign: '-2px' }} /> Bot balance</h2>
+                <span className="admin-muted">derived from recent matches</span>
+              </div>
+              <div className="admin-bot-grid">
+                {botStats.map(({ bot, played, wins, winRate }) => (
+                  <div className="admin-bot-row" key={bot}>
+                    <div>
+                      <strong>{bot}</strong>
+                      <small>{wins}W / {played}G</small>
+                    </div>
+                    <span
+                      className="admin-bot-rate"
+                      style={{ color: winRate >= 55 ? '#2dd4bf' : winRate <= 40 ? '#f59e0b' : '#f5f0e8' }}
+                    >
+                      {played ? `${winRate}%` : '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </article>
+          </section>
 
           <section className="admin-control-grid">
             <article className="admin-rooms-section">
@@ -1414,7 +1537,15 @@ OPERATOR FLOW
                       <td>{match.players?.find((player) => player.uid === match.winnerUid)?.name || (match.status === 'ended' ? 'No winner' : 'In progress')}</td>
                       <td>{match.totalMoves ?? 0}</td>
                       <td>{formatDate(match.createdAt)}</td>
-                      <td><Link to={`/whot/replay/${encodeURIComponent(match.id)}`} className="admin-teal-link">Replay</Link></td>
+                      <td>
+                        <button
+                          type="button"
+                          className="admin-control-button"
+                          onClick={() => void openMatchReplay(match.id)}
+                        >
+                          Replay
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {!snapshot.matches.length && <tr><td colSpan={6} className="admin-empty-state">No match records yet.</td></tr>}
@@ -1448,6 +1579,62 @@ OPERATOR FLOW
         </div>
 
       </div>
+
+      {/* REPLAY DRAWER */}
+      {replayOpen && (
+        <div className="admin-replay-backdrop" role="dialog" aria-modal="true" aria-label="Match replay drawer">
+          <aside className="admin-replay-drawer">
+            <header className="admin-replay-drawer-head">
+              <div>
+                <span className="admin-eyebrow">GOD-MODE REPLAY</span>
+                <h2 className="admin-section-title">
+                  {replayData?.match?.roomId || replayData?.match?.id || 'Match inspection'}
+                </h2>
+              </div>
+              <button type="button" className="admin-control-button" onClick={closeMatchReplay}>
+                <X size={14} /> Close
+              </button>
+            </header>
+
+            {replayLoading && <p className="admin-muted">Loading replay payload…</p>}
+            {replayError && <p className="admin-feedback is-error">{replayError}</p>}
+
+            {!replayLoading && !replayError && replayData && (
+              <div className="admin-replay-drawer-body">
+                <p className="admin-muted">
+                  Turns: {Array.isArray(replayData.turns) ? replayData.turns.length : 0}
+                  {' · '}
+                  Status: {String(replayData.match?.status || '—')}
+                  {' · '}
+                  Winner: {String(replayData.match?.winnerUid || 'none')}
+                </p>
+
+                <div className="admin-replay-turn-list admin-panel-scroll">
+                  {(replayData.turns || []).slice(0, 200).map((turn, index) => (
+                    <article key={String(turn.turnNumber ?? index)} className="admin-replay-turn-row">
+                      <code>#{String(turn.turnNumber ?? index)}</code>
+                      <strong>{String(turn.actionType || turn.type || 'event')}</strong>
+                      <span>{String(turn.actorName || turn.actorUid || 'system')}</span>
+                    </article>
+                  ))}
+                  {!(replayData.turns || []).length && (
+                    <p className="admin-muted">No turn payload in this match record.</p>
+                  )}
+                </div>
+
+                <div className="admin-replay-drawer-footer">
+                  <Link
+                    className="admin-teal-link"
+                    to={`/whot/replay/${encodeURIComponent(String(replayData.match?.id || ''))}`}
+                  >
+                    Open full cinematic replay →
+                  </Link>
+                </div>
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
     </main>
   )
 }
