@@ -21,6 +21,7 @@ import OpponentBar from '../OpponentBar'
 import RulesModal from '../RulesModal'
 import SuitPicker from '../SuitPicker'
 import TableCenter from '../TableCenter'
+import ChatDrawer from '../ChatDrawer'
 import { isMuted, playCardDrop, playDrawCard, playPenalty, playWhot, playWin } from '../soundEngine'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
 import useLiveUserRating from '../useLiveUserRating'
@@ -543,7 +544,7 @@ export default function OnlineWhotGame({
           {gameState.pendingPenalty > 0 && ` · Draw ${gameState.pendingPenalty} or defend with a ${gameState.penaltyType === 'two' ? '2' : '5'}`}
         </div>
 
-        <div className={`game-table online-bots-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${gameState.players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${gameState.pendingPenalty ? ' has-pending-penalty' : ''}`}>
+        <div className={`game-table online-bots-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${gameState.players.length >= 5 ? ' has-arc-layout' : ''}${gameState.players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${gameState.pendingPenalty ? ' has-pending-penalty' : ''}`}>
           <div className="zone-opp-top">
             <OpponentBar
               opponents={opponents}
@@ -572,6 +573,7 @@ export default function OnlineWhotGame({
                 <span>{gameState.turnLog[gameState.turnLog.length - 1]}</span>
               </span>
             </div>
+            <ChatDrawer messages={gameState.turnLog} />
           </div>
           <div className="zone-hand">
             <div className="online-local-player glass-panel">

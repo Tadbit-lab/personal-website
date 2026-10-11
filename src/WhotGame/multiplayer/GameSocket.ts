@@ -248,7 +248,7 @@ class GameSocket {
           publishAnnouncement({
             id: payload.id || `voice-${Date.now()}`,
             priority: payload.priority || 'urgent',
-            message: '🎙️ Admin Voice Announcement',
+            message: 'Admin Voice Announcement',
             sticky: true
           });
         }

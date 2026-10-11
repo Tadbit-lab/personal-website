@@ -78,9 +78,9 @@ const TableCenter: React.FC<TableCenterProps> = ({
             {topDiscard && (
               <motion.div
                 key={topDiscard.id}
-                className="whot-discard-top whot-discard-card"
-                initial={{ opacity: 0, scale: 0.82, y: -30, rotate: -4 }}
-                animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
+                className="whot-discard-top whot-discard-card whot-discard-hero"
+                initial={{ opacity: 0, scale: 0.85, y: -28, rotate: -3 }}
+                animate={{ opacity: 1, scale: 1.15, y: 0, rotate: 0 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 24 }}
               >
                 <Card card={topDiscard} isPlayable={false} />

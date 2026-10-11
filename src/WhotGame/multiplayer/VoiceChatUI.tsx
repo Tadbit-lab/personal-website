@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Mic, MicOff } from 'lucide-react'
 import { voiceChat, type VoiceChatStatus } from './VoiceChat'
 import './voicechat.css'
 
@@ -16,26 +17,24 @@ const statusLabels: Record<VoiceChatStatus, string> = {
   off: 'Voice off',
 }
 
-function MicIcon({ size = 13 }: { size?: number }) {
+function NeumorphicSpinner({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: 'middle', marginRight: 4 }}>
-      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-      <line x1="12" x2="12" y1="19" y2="22" />
-    </svg>
-  )
-}
-
-function MicOffIcon({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: 'middle', marginRight: 4 }}>
-      <line x1="2" x2="22" y1="2" y2="22" />
-      <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
-      <path d="M5 10v2a7 7 0 0 0 12 5" />
-      <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
-      <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
-      <line x1="12" x2="12" y1="19" y2="22" />
-    </svg>
+    <div className="neumorphic-spinner-wrap" role="status" aria-label="Reconnecting voice">
+      <svg className="neumorphic-spinner-svg" width={size} height={size} viewBox="0 0 40 40">
+        <circle className="spinner-track" cx="20" cy="20" r="16" fill="none" strokeWidth="3.5" />
+        <circle
+          className="spinner-head"
+          cx="20"
+          cy="20"
+          r="16"
+          fill="none"
+          strokeWidth="3.5"
+          strokeDasharray="25 75"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="neumorphic-spinnerText">Reconnecting…</span>
+    </div>
   )
 }
 
@@ -89,26 +88,33 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
 
   return (
     <aside className={`vc-container${speaking ? ' is-speaking' : ''}`} role="region" aria-label="Voice chat controls">
-      <span className={`vc-status-dot is-${status}`} aria-hidden="true" />
-      {speaking && <span className="vc-speaking-label">Speaking</span>}
-      <span className="vc-status-text" role="status" title={errorMessage || undefined}>
-        {(status === 'error' || status === 'mic-denied') && errorMessage ? errorMessage : statusLabels[status]}
-      </span>
-      {status === 'off' || status === 'error' || status === 'mic-denied' ? (
-        <button type="button" className="vc-action-btn" onClick={() => void start()}>
-          {status === 'off' ? 'Enable' : 'Retry'}
-        </button>
+      {status === 'connecting' ? (
+        <NeumorphicSpinner />
       ) : (
         <>
-          <button
-            type="button"
-            className={`vc-action-btn${muted ? ' is-muted' : ''}`}
-            onClick={toggleMute}
-            aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
-          >
-            {muted ? <><MicOffIcon />Unmute</> : <><MicIcon />Mute</>}
-          </button>
-          <button type="button" className="vc-stop-btn" onClick={stop} aria-label="Turn voice chat off">Off</button>
+          <span className={`vc-status-dot is-${status}`} aria-hidden="true" />
+          <span className="vc-status-text" role="status" title={errorMessage || undefined}>
+            {(status === 'error' || status === 'mic-denied') && errorMessage ? errorMessage : statusLabels[status]}
+          </span>
+          {status === 'off' || status === 'error' || status === 'mic-denied' ? (
+            <button type="button" className="vc-action-btn" onClick={() => void start()}>
+              {status === 'off' ? 'Enable' : 'Retry'}
+            </button>
+          ) : (
+            <div className="vc-controls-group">
+              <button
+                type="button"
+                className={`vc-mic-circle-btn${muted ? ' is-muted' : ''}${speaking ? ' is-speaking' : ''}`}
+                onClick={toggleMute}
+                aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+                title={muted ? 'Unmute microphone' : 'Mute microphone'}
+              >
+                {muted ? <MicOff size={18} /> : <Mic size={18} />}
+                {speaking && <span className="vc-speaking-pulse-ring" aria-hidden="true" />}
+              </button>
+              <button type="button" className="vc-stop-btn" onClick={stop} aria-label="Turn voice chat off">Off</button>
+            </div>
+          )}
         </>
       )}
     </aside>

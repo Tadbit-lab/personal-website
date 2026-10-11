@@ -3,6 +3,19 @@ import { Player } from './whotDeck'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
 import { isPickableBadgeId } from './badges/badgeCatalog'
 import { EmoteGlyph, type EmoteId } from './multiplayer/EmoteWheel'
+import { getRankTier } from './rankTiers'
+
+interface EmptySeatProps {
+  label?: string
+  className?: string
+}
+
+export const EmptySeat: React.FC<EmptySeatProps> = ({ label = 'OPEN SEAT', className = '' }) => (
+  <div className={`whot-empty-seat ${className}`} role="status" aria-label={label}>
+    <span className="whot-empty-seat-dot" aria-hidden="true" />
+    <span className="whot-empty-seat-label">{label}</span>
+  </div>
+)
 
 interface OpponentSeatProps {
   player: Player
@@ -19,8 +32,14 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
   const status = eliminated ? 'ELIMINATED' : isCurrentTurn ? 'THINKING...' : 'PLAYING...'
   const stackCount = Math.min(Math.max(cardCount, 3), 6)
 
+  const botRating = tier === 'ruthless' ? 1650 : tier === 'sharp' ? 1350 : 1050
+  const rankTier = getRankTier(player.rating || botRating)
+
   return (
-    <div className={`whot-opponent-seat glass-panel ${isCurrentTurn ? 'active-turn' : ''} ${eliminated ? 'eliminated' : ''} ${className}`}>
+    <div
+      className={`whot-opponent-seat glass-panel ${isCurrentTurn ? 'active-turn' : ''} ${eliminated ? 'eliminated' : ''} ${className}`}
+      style={{ borderLeft: `4px solid ${rankTier.color}` }}
+    >
       {emote && <span className="whot-player-emote" aria-label={`Opponent emote: ${emote}`}><EmoteGlyph id={emote} /></span>}
       {thought && !eliminated && <div className="whot-opponent-thought">{thought}</div>}
       <div className="whot-opponent-header">
@@ -38,8 +57,23 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
             showcaseBadgeIds={player.showcaseBadgeIds}
             className="whot-opponent-identity"
           />
-        ) : <span>{player.name}</span>}
-        <span className={`whot-bot-tier-tag ${tier}`}>{player.isHuman ? 'PLAYER' : tier}</span>
+        ) : (
+          <div className="whot-opponent-info-inline">
+            <div className="whot-opponent-avatar-circle" style={{ borderColor: rankTier.color }}>
+              {player.photoURL ? (
+                <img src={player.photoURL} alt={player.name} className="whot-opponent-avatar-img" />
+              ) : (
+                <span className="whot-opponent-avatar-initial" style={{ color: rankTier.color }}>
+                  {player.name.charAt(0).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <span className="whot-opponent-name">{player.name}</span>
+          </div>
+        )}
+        <span className={`whot-bot-tier-tag ${tier}`} style={{ borderColor: rankTier.border, color: rankTier.color }}>
+          {player.isHuman ? 'PLAYER' : tier}
+        </span>
       </div>
 
       <div className="whot-opponent-hand-preview">
@@ -57,10 +91,19 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
         {cardCount} {cardCount === 1 ? 'card' : 'cards'}
       </div>
 
-      <span className={`whot-opponent-status ${eliminated ? 'eliminated' : isCurrentTurn ? 'thinking' : ''}`}>
-        <span className="whot-status-dot" />
+      <div
+        className={`whot-opponent-status-chip ${eliminated ? 'is-eliminated' : isCurrentTurn ? 'is-turn' : 'is-idle'}`}
+        style={{
+          borderColor: isCurrentTurn ? rankTier.color : undefined,
+          color: isCurrentTurn ? rankTier.color : undefined,
+        }}
+      >
+        <span
+          className="whot-status-dot"
+          style={{ background: isCurrentTurn ? rankTier.color : undefined }}
+        />
         {status}
-      </span>
+      </div>
 
       {eliminated ? (
         <span className="whot-eliminated-badge">ELIMINATED - 1ST PLACE</span>
@@ -77,11 +120,21 @@ interface OpponentBarProps {
   allPlayers: Player[]
   botThoughts?: Record<string, string>
   emotes?: Record<string, EmoteId>
+  className?: string
 }
 
-const OpponentBar: React.FC<OpponentBarProps> = ({ opponents, currentTurnIndex, allPlayers, botThoughts = {}, emotes = {} }) => {
+const OpponentBar: React.FC<OpponentBarProps> = ({
+  opponents,
+  currentTurnIndex,
+  allPlayers,
+  botThoughts = {},
+  emotes = {},
+  className = '',
+}) => {
+  const isArc = opponents.length >= 4 || allPlayers.length >= 5
+
   return (
-    <div className="whot-opponents-row-mobile">
+    <div className={`whot-opponents-row-mobile ${isArc ? 'has-arc-layout' : ''} ${className}`}>
       {opponents.map((opponent) => {
         const playerIndex = allPlayers.findIndex((p) => p.id === opponent.id)
         const isCurrentTurn = playerIndex === currentTurnIndex
@@ -101,3 +154,4 @@ const OpponentBar: React.FC<OpponentBarProps> = ({ opponents, currentTurnIndex, 
 }
 
 export default OpponentBar
+

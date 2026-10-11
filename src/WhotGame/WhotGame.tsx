@@ -26,8 +26,9 @@ import {
   playWhot,
   isMuted,
 } from './soundEngine'
-import { OpponentSeat } from './OpponentBar'
+import { OpponentSeat, EmptySeat } from './OpponentBar'
 import OpponentBar from './OpponentBar'
+import ChatDrawer from './ChatDrawer'
 import Card from './Card'
 import TableCenter from './TableCenter'
 import Hand from './Hand'
@@ -754,7 +755,7 @@ const WhotGame: React.FC = () => {
         </div>
 
         {/* Actual Felt Card Table Grid Layout */}
-        <div className={`game-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${pendingPenalty ? ' has-pending-penalty' : ''}`}>
+        <div className={`game-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${players.length >= 5 ? ' has-arc-layout' : ''}${players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${pendingPenalty ? ' has-pending-penalty' : ''}`}>
           <OpponentBar
             opponents={opponents}
             currentTurnIndex={currentTurnIndex}
@@ -771,7 +772,7 @@ const WhotGame: React.FC = () => {
                 thought={botThoughts[opponents[0].id]}
               />
             ) : (
-              <div className="reserved-seat-chip">Waiting for player...</div>
+              <EmptySeat label="Seat 2 (Open)" />
             )}
           </div>
 
@@ -784,7 +785,7 @@ const WhotGame: React.FC = () => {
                 thought={botThoughts[opponents[1].id]}
               />
             ) : (
-              <div className="reserved-seat-chip">Waiting for player...</div>
+              <EmptySeat label="Seat 3 (Open)" />
             )}
           </div>
 
@@ -797,18 +798,18 @@ const WhotGame: React.FC = () => {
                 thought={botThoughts[opponents[2].id]}
               />
             ) : (
-              <div className="reserved-seat-chip">Waiting for player...</div>
+              <EmptySeat label="Seat 4 (Open)" />
             )}
           </div>
 
           {/* Reserved Side Seat Placeholders */}
           <div className="whot-seat-row">
             <div className="zone-seat-left">
-              <div className="reserved-seat-chip">Seat 4 (Open)</div>
+              <EmptySeat label="Seat 5 (Open)" />
             </div>
 
             <div className="zone-seat-right">
-              <div className="reserved-seat-chip">Seat 5 (Open)</div>
+              <EmptySeat label="Seat 6 (Open)" />
             </div>
           </div>
 
@@ -834,20 +835,21 @@ const WhotGame: React.FC = () => {
             </TableCenter>
           </div>
 
-          {latestMessage && (
-            <div className="zone-actionlog">
+          <div className="zone-actionlog">
+            {latestMessage && (
               <div key={latestMessage} className="whot-action-log-strip glass-panel">
                 <span className="whot-action-log-caret">&gt;</span>
                 <span className="whot-action-log-messages">
-                  {turnLog.slice(-3).map((message, index) => (
+                  {turnLog.slice(-2).map((message, index) => (
                     <span key={`${message}-${index}`} className={message.includes(': ') ? 'bot-reaction' : ''}>
                       {message}
                     </span>
                   ))}
                 </span>
               </div>
-            </div>
-          )}
+            )}
+            <ChatDrawer messages={turnLog} />
+          </div>
 
           {/* Player Hand & Docked Control Bar */}
           <div className="zone-hand">

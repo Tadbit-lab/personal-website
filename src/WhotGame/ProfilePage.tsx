@@ -91,19 +91,7 @@ function ProfileForm({
     Balanced: 'You maintain a well-rounded tactical balance between offense, defense, and control.'
   };
 
-  interface PlaystyleBadgeItem {
-    id: string;
-    name: string;
-    desc: string;
-    unlocked: boolean;
-  }
 
-  const playstyleBadges: PlaystyleBadgeItem[] = [
-    { id: 'market_terror', name: 'Market Terror', desc: 'Force opponents to draw 10+ cards', unlocked: wins >= 1 },
-    { id: 'iron_defense', name: 'Iron Defense', desc: 'Defend 3+ penalty chains', unlocked: wins >= 2 },
-    { id: 'last_card_surgeon', name: 'Last Card Surgeon', desc: 'Checkout under single-card pressure', unlocked: wins >= 3 },
-    { id: 'chaos_agent', name: 'Chaos Agent', desc: 'Manipulate active suits 4+ times', unlocked: wins >= 5 }
-  ];
 
   
   const xp = profile.xp ?? 0
@@ -241,14 +229,6 @@ function ProfileForm({
               {playstyleDescriptions[primaryPlaystyle] || playstyleDescriptions['Balanced']}
             </span>
           </div>
-        </header>
-
-
-        
-
-
-        
-
         </header>
 
         <form className="whot-profile-form" onSubmit={handleSave}>

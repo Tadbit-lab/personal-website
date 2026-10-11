@@ -5,35 +5,157 @@
   z-index: 100;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   max-width: min(440px, calc(100vw - 24px));
-  padding: 9px 11px;
-  border: 1px solid rgba(148, 163, 184, .22);
-  border-radius: 10px;
-  background: rgba(15, 23, 42, .96);
-  box-shadow: 0 10px 30px rgba(0,0,0,.38);
-  color: #dce5df;
-  backdrop-filter: blur(12px);
+  padding: 10px 14px;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 14px;
+  background: #171d1c;
+  box-shadow: 8px 8px 18px #0b0e0d, -8px -8px 18px #1f2624;
+  color: #f5f0e8;
+  backdrop-filter: blur(14px);
 }
 
-.vc-status-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #81918a; }
-.vc-status-dot.is-connecting { background: #d1aa4e; }
-.vc-status-dot.is-connected { background: #63d6ad; }
-.vc-status-dot.is-muted { background: #91a09a; }
-.vc-status-dot.is-error, .vc-status-dot.is-mic-denied { background: #e77676; }
-.vc-status-dot.is-off { background: #64736c; }
-.vc-status-text { overflow: hidden; flex: 1; color: #aebbb5; font: 500 10px/1.35 'DM Mono', monospace; text-overflow: ellipsis; white-space: nowrap; }
-.vc-action-btn, .vc-stop-btn { min-height: 34px; padding: 0 10px; border: 1px solid rgba(99,214,173,.3); border-radius: 6px; background: rgba(99,214,173,.1); color: #bfe9d7; font: 600 10px 'DM Mono', monospace; cursor: pointer; }
-.vc-action-btn:hover { border-color: rgba(99,214,173,.55); background: rgba(99,214,173,.16); }
-.vc-action-btn.is-muted { border-color: rgba(148,163,184,.26); background: rgba(148,163,184,.08); color: #c4cec9; }
-.vc-stop-btn { border-color: rgba(231,118,118,.3); background: rgba(231,118,118,.08); color: #e8a0a0; }
-.vc-stop-btn:hover { border-color: rgba(231,118,118,.56); background: rgba(231,118,118,.15); }
+.vc-status-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #94a3b8; }
+.vc-status-dot.is-connecting { background: #f59e0b; }
+.vc-status-dot.is-connected { background: #2dd4bf; }
+.vc-status-dot.is-muted { background: #94a3b8; }
+.vc-status-dot.is-error, .vc-status-dot.is-mic-denied { background: #ef4444; }
+.vc-status-dot.is-off { background: #64748b; }
+
+.vc-status-text {
+  overflow: hidden;
+  flex: 1;
+  color: #94a3b8;
+  font: 500 11px/1.35 'DM Mono', monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-controls-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vc-mic-circle-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #171d1c;
+  box-shadow: 4px 4px 10px #0b0e0d, -4px -4px 10px #1f2624;
+  border: 1px solid rgba(45, 212, 191, .32);
+  color: #2dd4bf;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.vc-mic-circle-btn:hover {
+  border-color: #2dd4bf;
+  box-shadow: 0 0 12px rgba(45, 212, 191, .35), 4px 4px 10px #0b0e0d;
+}
+
+.vc-mic-circle-btn.is-muted {
+  border-color: rgba(148, 163, 184, .24);
+  color: #94a3b8;
+  box-shadow: inset 2px 2px 5px #0b0e0d, inset -2px -2px 5px #1f2624;
+}
+
+.vc-mic-circle-btn.is-speaking {
+  border-color: #2dd4bf;
+  box-shadow: 0 0 16px rgba(45, 212, 191, .5), 4px 4px 10px #0b0e0d;
+}
+
+.vc-speaking-pulse-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid #2dd4bf;
+  animation: vcSpeakingPulse 1.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes vcSpeakingPulse {
+  0% { transform: scale(0.95); opacity: 0.85; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+.neumorphic-spinner-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px;
+}
+
+.neumorphic-spinner-svg {
+  animation: vcRotate 1.4s linear infinite;
+  flex: 0 0 auto;
+}
+
+.spinner-track {
+  stroke: rgba(148, 163, 184, .18);
+}
+
+.spinner-head {
+  stroke: #2dd4bf;
+}
+
+@keyframes vcRotate {
+  100% { transform: rotate(360deg); }
+}
+
+.neumorphic-spinnerText {
+  font: 600 11px/1.3 'DM Mono', monospace;
+  color: #2dd4bf;
+  letter-spacing: 0.04em;
+}
+
+.vc-action-btn, .vc-stop-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font: 600 11px 'DM Mono', monospace;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.vc-action-btn {
+  border: 1px solid rgba(45, 212, 191, .3);
+  background: #171d1c;
+  box-shadow: 3px 3px 8px #0b0e0d, -3px -3px 8px #1f2624;
+  color: #2dd4bf;
+}
+
+.vc-action-btn:hover {
+  border-color: #2dd4bf;
+  box-shadow: 0 0 10px rgba(45, 212, 191, .3);
+}
+
+.vc-stop-btn {
+  border: 1px solid rgba(239, 68, 68, .3);
+  background: #171d1c;
+  box-shadow: 3px 3px 8px #0b0e0d, -3px -3px 8px #1f2624;
+  color: #fca5a5;
+}
+
+.vc-stop-btn:hover {
+  border-color: #ef4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, .3);
+}
 
 @media (max-width: 480px) {
-  .vc-container { right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); gap: 7px; padding: 8px; }
-  .vc-status-text { font-size: 9px; }
-  .vc-action-btn, .vc-stop-btn { min-height: 38px; padding: 0 8px; }
+  .vc-container { right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); gap: 8px; padding: 8px 10px; }
+  .vc-status-text { font-size: 10px; }
+  .vc-action-btn, .vc-stop-btn { min-height: 38px; padding: 0 10px; }
+  .vc-mic-circle-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 }
-.vc-speaking-label { color: #72e0ae; font: 600 10px 'DM Mono', monospace; }
-.vc-container.is-speaking .vc-status-dot { background: #52e3a1; box-shadow: 0 0 0 4px rgba(82,227,161,.12), 0 0 12px rgba(82,227,161,.4); }
-html.whot-voice-speaking .online-local-player .player-identity-avatar { box-shadow: 0 0 0 2px rgba(82,227,161,.48), 0 0 13px rgba(82,227,161,.25); }
+
+.vc-speaking-label { color: #2dd4bf; font: 600 10px 'DM Mono', monospace; }
+.vc-container.is-speaking .vc-status-dot { background: #2dd4bf; box-shadow: 0 0 0 4px rgba(45, 212, 191, .15), 0 0 12px rgba(45, 212, 191, .5); }
+html.whot-voice-speaking .online-local-player .player-identity-avatar { box-shadow: 0 0 0 2px rgba(45, 212, 191, .48), 0 0 13px rgba(45, 212, 191, .25); }

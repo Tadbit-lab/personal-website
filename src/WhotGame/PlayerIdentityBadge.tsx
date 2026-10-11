@@ -70,6 +70,7 @@ export function PlayerIdentity({
         <span className="player-identity-name-row">
           {isAdmin && <AdminMark />}
           <span className="player-identity-name">{name}</span>
+          {suffix && <span className="player-identity-suffix">{suffix}</span>}
           {isAdmin && <span className="player-admin-badge is-slate-tag">ADMIN</span>}
           <span className="player-rank-hero-tag" style={{ color: tier.color, background: tier.bg, border: `1px solid ${tier.border}` }}>
             {tier.title} · {rating}
