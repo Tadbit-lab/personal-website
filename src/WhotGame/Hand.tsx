@@ -106,6 +106,17 @@ function MobileHandSheet({
   )
 }
 
+// ── Fan geometry helpers ──────────────────────────────────────────────────────
+function fanLayout(index: number, total: number) {
+  const maxSpread = Math.min(total * 3.5, 28) // degrees total arc
+  const half = (total - 1) / 2
+  const t = total <= 1 ? 0 : (index - half) / half // -1 to 1
+  const rotation = t * (maxSpread / 2)
+  // Parabolic lift so edges dip, center stays highest
+  const yOffset = t * t * 18
+  return { rotation, yOffset }
+}
+
 // ── Desktop fanned hand ───────────────────────────────────────────────────────
 function DesktopHand({
   hand,
@@ -121,30 +132,45 @@ function DesktopHand({
   return (
     <div className="whot-hand-container">
       <div className="whot-hand-fanned">
-        {hand.map((card, index) => {
-          const playable =
-            isPlayerTurn &&
-            isCardPlayable(card, topDiscard, activeSuit, pendingPenalty, penaltyType)
+        <AnimatePresence initial={false}>
+          {hand.map((card, index) => {
+            const playable =
+              isPlayerTurn &&
+              isCardPlayable(card, topDiscard, activeSuit, pendingPenalty, penaltyType)
+            const { rotation, yOffset } = fanLayout(index, hand.length)
+            const isSelected = selectedCardId === card.id
 
-          return (
-            <div
-              key={card.id}
-              className={`whot-card-wrapper ${playable ? 'playable' : 'not-playable'} ${selectedCardId === card.id ? 'selected' : ''}`}
-              style={{ zIndex: index + 1 }}
-              onClick={(e) => {
-                e.stopPropagation()
-                if (selectedCardId === card.id && playable) {
-                  onPlayCard(card)
-                  onSelectCard(null)
-                } else {
-                  onSelectCard(card.id)
-                }
-              }}
-            >
-              <Card card={card} isPlayable={playable} className={selectedCardId === card.id ? 'selected' : ''} />
-            </div>
-          )
-        })}
+            return (
+              <motion.div
+                key={card.id}
+                className={`whot-card-wrapper ${playable ? 'playable' : 'not-playable'} ${isSelected ? 'selected' : ''}`}
+                style={{ zIndex: isSelected ? 999 : index + 1, transformOrigin: 'bottom center' }}
+                initial={{ opacity: 0, y: 40, scale: 0.8, rotate: 0 }}
+                animate={{
+                  opacity: 1,
+                  rotate: isSelected ? 0 : rotation,
+                  y: isSelected ? -22 : yOffset,
+                  scale: isSelected ? 1.08 : 1,
+                }}
+                exit={{ opacity: 0, y: 50, scale: 0.7, rotate: rotation * 1.5 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                whileHover={playable && !isSelected ? { y: yOffset - 18, scale: 1.06, zIndex: 998 } : undefined}
+                whileTap={playable ? { scale: 0.96 } : undefined}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (isSelected && playable) {
+                    onPlayCard(card)
+                    onSelectCard(null)
+                  } else {
+                    onSelectCard(card.id)
+                  }
+                }}
+              >
+                <Card card={card} isPlayable={playable} className={isSelected ? 'selected' : ''} />
+              </motion.div>
+            )
+          })}
+        </AnimatePresence>
       </div>
       <p className="taps-hint">Tap to select · tap again to play</p>
     </div>

@@ -634,8 +634,8 @@ export default function OnlineWhotGame({
           <MatchSummaryModal
             summary={{
               matchId: matchData.matchId,
-              oldRating: 1200,
-              newRating: winnerUid === localPlayerUid ? 1220 : 1188,
+              oldRating: userRating,
+              newRating: winnerUid === localPlayerUid ? userRating + 20 : Math.max(800, userRating - 12),
               ratingDelta: winnerUid === localPlayerUid ? 20 : -12,
               rankTierTitle: winnerUid === localPlayerUid ? 'HUSTLE' : 'AREA',
               rankTierColor: winnerUid === localPlayerUid ? '#f3bd61' : '#52cdb0',

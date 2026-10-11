@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  font-family: var(--font-body, 'Manrope', sans-serif);
+  font-family: var(--font-body, var(--font-body));
   padding-bottom: 2.5rem;
 }
 
@@ -37,7 +37,7 @@
   gap: 6px;
   color: #cbd5e1;
   font-size: 12px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-decoration: none;
@@ -62,7 +62,7 @@
 }
 
 .menu-brand-badge {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -89,7 +89,7 @@
   padding: 4px 10px 4px 6px;
   border-radius: 6px;
   font-size: 12px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
@@ -113,7 +113,7 @@
   background: #10b981;
   color: #0f172a;
   font-size: 12px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   padding: 6px 14px;
   border-radius: 6px;
@@ -130,7 +130,7 @@
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #cbd5e1;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   padding: 3px 8px;
   border-radius: 4px;
@@ -172,7 +172,7 @@
 .menu-eyebrow {
   display: inline-block;
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   letter-spacing: 0.14em;
   color: #34d399;
@@ -285,7 +285,7 @@
   align-items: center;
   gap: 6px;
   font-size: 10px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -367,7 +367,7 @@
 }
 
 .mode-feature-check {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 800;
   color: #34d399;
@@ -448,7 +448,7 @@
 }
 
 .menu-rules-badge {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -479,7 +479,7 @@
 }
 
 .menu-rule-key {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 800;
   color: #ffffff;
@@ -505,7 +505,7 @@
   border-radius: 7px;
   background: rgba(8, 16, 14, .56);
   color: #cbd5d1;
-  font: 600 11px 'DM Mono', monospace;
+  font: 600 11px var(--font-mono);
   transition: border-color .18s ease, color .18s ease, background .18s ease;
 }
 

@@ -101,7 +101,7 @@ export default function RoomPodMatrix({ rooms, working, onInspect, onAction, onC
                 <button type="button" onClick={() => onAction(room, 'reverse_direction')} disabled={working || !playing} style={{ color: '#fbbf24', borderColor: 'rgba(251,191,36,0.3)' }}>
                   Reverse Dir
                 </button>
-                <button type="button" onClick={() => onAction(room, 'force_star')} disabled={working || !playing} style={{ color: '#c084fc', borderColor: 'rgba(192,132,252,0.3)' }}>
+                <button type="button" onClick={() => onAction(room, 'force_star')} disabled={working || !playing} style={{ color: '#f59e0b', borderColor: 'rgba(245,158,11,0.3)' }}>
                   Force Star
                 </button>
                 <button type="button" onClick={() => onAction(room, 'pause_room')} disabled={working}>

@@ -15,7 +15,7 @@
   background-color: #f2ede4;
   background-image: none;
   color: #1a1e1d;
-  border-radius: 8px;
+  border-radius: var(--radius-card, 8px);
   opacity: 1;
   isolation: isolate;
   will-change: transform;
@@ -23,17 +23,19 @@
   -webkit-backdrop-filter: none !important;
   filter: none;
   mix-blend-mode: normal;
-  box-shadow:
-    inset 0 0 0 1px rgba(0,0,0,0.08),
-    inset 1px 1px 0 rgba(255,255,255,0.8),
-    0 4px 10px rgba(0,0,0,0.45),
-    0 6px 14px rgba(0,0,0,0.35);
+  box-shadow: var(--shadow-flat);
+  transition: transform 200ms ease, box-shadow 200ms ease;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 6px;
   position: relative;
   box-sizing: border-box;
+}
+
+.whot-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-raised);
 }
 
 /* Legacy alias */
@@ -121,7 +123,7 @@
   align-items: center;
   line-height: 1;
   font-weight: 800;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.6875rem;
   padding: 2px 3px;
   border-radius: 4px;
@@ -257,46 +259,34 @@
 /* ─── 2. FROSTED GLASS CHROME ─────────────────────────────────────────────── */
 
 .glass-panel {
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
-  border-radius: var(--radius);
-  box-shadow:
-    10px 10px 28px rgba(0,0,0,0.45),
-    -8px -8px 20px rgba(255,255,255,0.035),
-    inset 0 1px 0 rgba(255,255,255,0.14);
+  background: var(--panel);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel, 16px);
+  box-shadow: var(--shadow-raised);
 }
 
 .glass-panel--pressed {
-  box-shadow:
-    inset 6px 6px 14px rgba(0,0,0,0.5),
-    inset -6px -6px 14px rgba(255,255,255,0.04);
+  box-shadow: var(--shadow-inset);
 }
 
 .glass-btn,
 .whot-btn {
-  background: color-mix(in srgb, var(--panel) 65%, transparent);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--panel);
   color: var(--text-primary);
-  border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
-  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-btn, 10px);
   padding: 10px 18px;
   min-height: 44px;
+  font-family: var(--font-body);
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-  box-shadow:
-    6px 6px 16px rgba(0,0,0,0.4),
-    -4px -4px 12px rgba(255,255,255,0.03),
-    inset 0 1px 0 rgba(255,255,255,0.12);
+  transition: transform 100ms ease, box-shadow 100ms ease, border-color 100ms ease;
+  box-shadow: var(--shadow-raised);
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.45);
   text-decoration: none;
 }
 
@@ -304,7 +294,14 @@
 .whot-btn:hover:not(:disabled) {
   border-color: var(--teal);
   color: var(--teal);
-  transform: translateY(-1px);
+  box-shadow: var(--shadow-flat);
+  transform: translateY(1px);
+}
+
+.glass-btn:active:not(:disabled),
+.whot-btn:active:not(:disabled) {
+  box-shadow: var(--shadow-inset);
+  transform: translateY(2px);
 }
 
 .glass-btn:active:not(:disabled),
@@ -497,7 +494,7 @@
   background: rgba(0,0,0,0.2);
   color: var(--text-muted);
   font-size: 0.625rem;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.05em;
   display: flex;
   align-items: center;
@@ -507,7 +504,7 @@
 /* ─── 6. OPPONENT SEATS ──────────────────────────────────────────────────── */
 
 .whot-opponent-seat {
-  padding: 8px 14px;
+  padding: 10px 14px;
   min-width: 140px;
   max-width: 170px;
   display: flex;
@@ -515,6 +512,10 @@
   align-items: center;
   gap: 4px;
   position: relative;
+  background: var(--panel);
+  border-radius: var(--radius-panel, 16px);
+  box-shadow: var(--shadow-raised);
+  border: 1px solid var(--border-color);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
@@ -535,7 +536,7 @@
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--panel) 82%, transparent);
   color: var(--text-primary);
-  font: 0.6875rem/1.25 'DM Mono', monospace;
+  font: 0.6875rem/1.25 var(--font-mono);
   text-align: center;
   z-index: 8;
   animation: thoughtBubble 0.2s ease-out;
@@ -616,7 +617,7 @@
 }
 
 .whot-opponent-avatar-initial {
-  font: 700 10px/1 'DM Mono', monospace;
+  font: 700 10px/1 var(--font-mono);
   color: var(--text-primary);
 }
 
@@ -631,7 +632,7 @@
 
 .whot-bot-tier-tag {
   font-size: 0.5625rem;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   text-transform: uppercase;
   padding: 1px 4px;
   border-radius: 3px;
@@ -650,7 +651,7 @@
   gap: 5px;
   padding: 2px 8px;
   border-radius: 999px;
-  font: 600 9px/1.2 'DM Mono', monospace;
+  font: 600 9px/1.2 var(--font-mono);
   letter-spacing: 0.05em;
   background: rgba(11, 18, 16, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -677,7 +678,7 @@
 .whot-opponent-status {
   color: var(--teal);
   font-size: 0.6875rem;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   text-transform: uppercase;
   display: inline-flex;
   align-items: center;
@@ -701,7 +702,7 @@
 
 .whot-eliminated-badge {
   color: var(--red);
-  font: 0.5625rem/1.2 'DM Mono', monospace;
+  font: 0.5625rem/1.2 var(--font-mono);
   letter-spacing: 0.04em;
 }
 
@@ -718,7 +719,7 @@
   background: rgba(23, 29, 28, 0.45);
   box-shadow: inset 2px 2px 8px #0b0e0d, inset -2px -2px 8px #1f2624;
   color: #94a3b8;
-  font: 600 10px/1.4 'DM Mono', monospace;
+  font: 600 10px/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   animation: emptySeatPulse 3.5s ease-in-out infinite;
@@ -776,7 +777,7 @@
 .whot-opponent-badge {
   font-size: 0.75rem;
   color: var(--text-secondary);
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   margin-top: 2px;
 }
 
@@ -800,8 +801,11 @@
   justify-content: center;
   align-items: flex-end;
   gap: var(--gap-lg);
-  padding: 12px 20px;
-  border-radius: var(--radius);
+  padding: 14px 22px;
+  border-radius: var(--radius-panel, 16px);
+  box-shadow: var(--shadow-inset);
+  background: #0b1210;
+  border: 1px solid rgba(148, 163, 184, 0.12);
   position: relative;
   overflow: visible;
 }
@@ -896,7 +900,7 @@
 
 .whot-deck-label {
   font-size: 0.75rem;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--text-secondary);
 }
 
@@ -930,7 +934,7 @@
 .whot-penalty-alert {
   color: var(--red);
   font-weight: 700;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   animation: pulse 1s infinite alternate;
   padding: 3px 8px;
   border-radius: 4px;
@@ -947,7 +951,7 @@
   padding: 5px 14px;
   border-radius: var(--radius);
   font-size: 0.75rem;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--text-secondary);
   display: flex;
   align-items: center;
@@ -1034,7 +1038,7 @@
   border: 1px solid rgba(148, 163, 184, 0.22);
   box-shadow: 3px 3px 8px #0b0e0d, -3px -3px 8px #1f2624;
   color: #94a3b8;
-  font: 600 11px/1 'DM Mono', monospace;
+  font: 600 11px/1 var(--font-mono);
   cursor: pointer;
   position: relative;
   transition: all 0.18s ease;
@@ -1062,7 +1066,7 @@
   border-radius: 999px;
   background: #f59e0b;
   color: #0b1210;
-  font: 700 9px/1 'DM Mono', monospace;
+  font: 700 9px/1 var(--font-mono);
 }
 
 .whot-chat-backdrop {
@@ -1079,9 +1083,12 @@
   right: 0;
   bottom: 0;
   width: min(380px, 92vw);
-  background: #171d1c;
+  background: rgba(23, 29, 28, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-left: 1px solid rgba(148, 163, 184, 0.2);
-  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.65);
+  border-radius: 16px 0 0 16px;
+  box-shadow: var(--shadow-floating);
   z-index: 999;
   display: flex;
   flex-direction: column;
@@ -1117,13 +1124,13 @@
 }
 
 .whot-chat-drawer-title {
-  font: 700 12px/1 'DM Mono', monospace;
+  font: 700 12px/1 var(--font-mono);
   letter-spacing: 0.08em;
   color: #f5f0e8;
 }
 
 .whot-chat-drawer-count {
-  font: 500 10px/1 'DM Mono', monospace;
+  font: 500 10px/1 var(--font-mono);
   color: #94a3b8;
   padding: 2px 6px;
   border-radius: 4px;
@@ -1155,7 +1162,7 @@
 }
 
 .whot-chat-empty {
-  font: 500 11px/1.5 'DM Mono', monospace;
+  font: 500 11px/1.5 var(--font-mono);
   color: #94a3b8;
   text-align: center;
   padding: 40px 10px;
@@ -1178,7 +1185,7 @@
   border-radius: 8px;
   background: rgba(11, 18, 16, 0.6);
   border: 1px solid rgba(148, 163, 184, 0.12);
-  font: 500 11px/1.4 'DM Mono', monospace;
+  font: 500 11px/1.4 var(--font-mono);
   color: #f5f0e8;
 }
 
@@ -1251,17 +1258,12 @@
 
 .whot-hand-fanned .whot-card-wrapper {
   margin-left: clamp(-36px, -3vw, -22px);
-  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   position: relative;
   overflow: visible;
+  /* transform/hover handled by Framer Motion spring */
 }
 
 .whot-hand-fanned .whot-card-wrapper:first-child { margin-left: 0; }
-
-.whot-hand-fanned .whot-card-wrapper:hover {
-  transform: translateY(-16px) scale(1.06);
-  z-index: 999 !important;
-}
 
 .whot-docked-controls {
   display: flex;
@@ -1286,7 +1288,7 @@
   border-radius: var(--radius);
   font-size: 0.8125rem;
   font-weight: 700;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   text-align: center;
   display: flex;
   align-items: center;
@@ -1326,7 +1328,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   font-weight: 700;
   color: var(--red);
@@ -1399,7 +1401,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--teal);
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   margin-top: 6px;
   letter-spacing: 0.05em;
 }
@@ -1450,7 +1452,7 @@
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 0.8125rem;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   outline: none;
 }
 
@@ -1532,7 +1534,7 @@
 .whot-stats-summary { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-sm); margin-top: 8px; }
 
 .whot-stat-item { padding: 8px 12px; display: flex; flex-direction: column; align-items: center; }
-.whot-stat-number { font-size: 1.125rem; font-weight: 800; font-family: 'DM Mono', monospace; color: var(--text-primary); }
+.whot-stat-number { font-size: 1.125rem; font-weight: 800; font-family: var(--font-mono); color: var(--text-primary); }
 .whot-stat-label  { font-size: 0.6875rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
 
 /* ─── 12. FOOTER & ANIMATIONS ────────────────────────────────────────────── */
@@ -1542,7 +1544,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 8px 16px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.6875rem;
   color: var(--text-secondary);
   position: relative;
@@ -2360,7 +2362,6 @@
   }
   .whot-hand-fanned .whot-card-wrapper,
   .whot-hand-fanned .whot-card-wrapper:first-child { flex: 0 0 auto; margin-left: 0; }
-  .whot-hand-fanned .whot-card-wrapper:hover { transform: translateY(-5px) scale(1.02); }
 }
 
 .game-table.is-last-card-panic { animation: last-card-pulse 1.7s ease-in-out infinite; }
@@ -2385,9 +2386,21 @@
   left: 0;
   right: 0;
   z-index: 120;
-  background: linear-gradient(to top, #0b1210 70%, transparent);
-  padding: 14px 0 env(safe-area-inset-bottom, 12px);
+  background: linear-gradient(to top, #0b1210 80%, rgba(11,18,16,0.92) 95%, transparent);
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  padding: 6px 0 env(safe-area-inset-bottom, 12px);
   display: none; /* shown by media query */
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.5);
+}
+.whot-hand-mobile-sheet::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 6px;
+  border-radius: 2px;
+  background: rgba(255,255,255,0.18);
 }
 @media (max-width: 767px) {
   .whot-hand-mobile-sheet { display: block; }

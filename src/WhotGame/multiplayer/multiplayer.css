@@ -2,7 +2,7 @@
    Multiplayer / Matchmaking Styles — Site Dark Design System
    Uses tokens from index.css:
    bg: #0f172a / #101414, panel: #1e293b / rgba(255,255,255,0.05)
-   border: rgba(255,255,255,0.08) / #334155, accent: #10b981 / #22c55e
+   border: rgba(255,255,255,0.08) / #334155, accent: #2dd4bf
    text: #f8fafc / #f2f0e9, muted: #94a3b8 / #91a09a
    ========================================================= */
 
@@ -15,7 +15,7 @@
   justify-content: center;
   padding: 5.5rem 1.5rem 2.5rem;
   box-sizing: border-box;
-  font-family: var(--font-body, 'Manrope', sans-serif);
+  font-family: var(--font-body, var(--font-body));
   color: #f8fafc;
 }
 
@@ -48,7 +48,7 @@
   gap: 6px;
   color: var(--muted, #94a3b8);
   font-size: 12px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 500;
   text-decoration: none;
   padding: 5px 10px;
@@ -64,7 +64,7 @@
 }
 
 .mm-logo-badge {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -80,7 +80,7 @@
   border: 1px solid rgba(100, 116, 139, 0.35);
   border-radius: 6px;
   color: var(--muted, #94a3b8);
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   padding: 4px 10px;
   cursor: pointer;
@@ -155,7 +155,7 @@
 
 .mm-player-status {
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--teal, #10b981);
   display: flex;
   align-items: center;
@@ -243,7 +243,7 @@
   width: 100%;
   color: var(--muted, #94a3b8);
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -293,7 +293,7 @@
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 8px;
   color: #ffffff;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -361,7 +361,7 @@
 
 .mm-code-hero-label {
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   letter-spacing: 0.1em;
   color: #94a3b8;
@@ -370,7 +370,7 @@
 
 .mm-code-hero-val {
   font-size: 24px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #34d399;
@@ -388,7 +388,7 @@
   background: rgba(0, 0, 0, 0.4);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #e2e8f0;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
   padding: 7px 12px;
@@ -421,7 +421,7 @@
 }
 
 .mm-instructions-num {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 800;
   color: #34d399;
 }
@@ -511,14 +511,14 @@
 
 .mm-room-label {
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 500;
   color: var(--muted, #94a3b8);
   text-transform: uppercase;
 }
 
 .mm-room-code {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
   color: var(--teal, #10b981);
@@ -530,7 +530,7 @@
 
 .mm-room-count-badge {
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
   color: #a5b4fc;
   background: rgba(99, 102, 241, 0.12);
@@ -545,7 +545,7 @@
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 500;
   color: var(--muted, #94a3b8);
   text-transform: uppercase;
@@ -606,7 +606,7 @@
 
 .mm-badge-self {
   font-size: 10px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   color: var(--teal, #10b981);
   background: rgba(16, 185, 129, 0.15);
@@ -625,7 +625,7 @@
   align-items: center;
   gap: 3px;
   font-size: 10px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #fbbf24;
@@ -637,7 +637,7 @@
 
 .mm-badge-ready {
   font-size: 11px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--teal, #10b981);
 }
 
@@ -651,7 +651,7 @@
   padding: 8px 12px;
   color: var(--text-muted, #64736c);
   font-size: 12px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 .mm-slot-empty-circle {
@@ -705,7 +705,7 @@
   background: rgba(8, 15, 28, 0.54);
 }
 .online-deal-table { margin: 20px 0; padding: 18px; border: 1px solid rgba(148,163,184,.2); border-radius: 14px; background: radial-gradient(ellipse at center, rgba(16,185,129,.12), rgba(4,12,18,.8) 70%); }
-.online-table-meta { display: flex; justify-content: space-between; color: #aab8c8; font: 600 10px 'DM Mono', monospace; letter-spacing: .1em; }
+.online-table-meta { display: flex; justify-content: space-between; color: #aab8c8; font: 600 10px var(--font-mono); letter-spacing: .1em; }
 .online-discard-card { display: grid; place-items: center; width: 62px; height: 86px; margin: 14px auto 22px; border: 2px solid #d4af37; border-radius: 8px; background: #f8fafc; color: #172033; font-weight: 800; font-size: 11px; }
 .online-deal-table h2 { display: flex; justify-content: space-between; color: #e2e8f0; font-size: 14px; text-align: left; }
 .online-deal-table h2 span { color: #94a3b8; font-size: 11px; font-weight: 500; }
@@ -719,7 +719,7 @@
 .online-game-header h1 { margin: 4px 0 0; color: #f8fafc; font-size: clamp(17px, 3vw, 24px); }
 .online-game-header-meta { display: flex; align-items: center; gap: 14px; color: #9aa9bc; font-size: 12px; }
 .online-game-header .mm-btn-cancel { width: auto; min-height: 42px; }
-.online-game-eyebrow { color: #6ee7b7; font: 700 10px 'DM Mono', monospace; letter-spacing: .15em; }
+.online-game-eyebrow { color: #6ee7b7; font: 700 10px var(--font-mono); letter-spacing: .15em; }
 .online-table { display: flex; flex-direction: column; gap: 14px; width: min(1180px, 100%); min-height: min(720px, calc(100vh - 140px)); padding: clamp(12px, 2vw, 24px); border: 1px solid rgba(148,163,184,.18); border-radius: 24px; background: radial-gradient(ellipse at center, rgba(6,76,54,.65), rgba(8,32,30,.92) 57%, rgba(15,23,42,.98)); box-shadow: inset 0 0 75px rgba(0,0,0,.32), 0 26px 70px rgba(0,0,0,.36); box-sizing: border-box; }
 .online-opponents { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .online-seat { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px; border: 1px solid rgba(148,163,184,.16); border-radius: 12px; background: rgba(15,23,42,.58); transition: border-color .18s ease, box-shadow .18s ease; }
@@ -730,7 +730,7 @@
 .online-opponent-cards { display: flex; min-height: 29px; justify-content: center; }
 .online-card-back { width: 20px; height: 28px; margin-left: -7px; border: 1px solid rgba(110,231,183,.55); border-radius: 4px; background: repeating-linear-gradient(135deg, rgba(16,185,129,.22) 0 3px, rgba(15,23,42,.9) 3px 6px); box-shadow: 0 2px 5px #07110f; }
 .online-card-back:first-child { margin-left: 0; }
-.online-turn-label { color: #6ee7b7; font: 700 9px 'DM Mono', monospace; letter-spacing: .12em; }
+.online-turn-label { color: #6ee7b7; font: 700 9px var(--font-mono); letter-spacing: .12em; }
 .online-center-table { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 13px; min-height: 220px; text-align: center; }
 .online-game-status { display: flex; flex-direction: column; gap: 5px; color: #dbeafe; font-size: 13px; }
 .online-game-status strong { color: #fbbf24; font-size: 12px; }
@@ -887,7 +887,7 @@
   background: #0f172a;
   display: grid;
   place-items: center;
-  font-family: var(--font-body, 'Manrope', sans-serif);
+  font-family: var(--font-body, var(--font-body));
   color: #f8fafc;
 }
 

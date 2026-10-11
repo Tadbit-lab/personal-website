@@ -20,7 +20,7 @@ export default function EvalBar({ probabilities, players, turnNumber }: EvalBarP
       <div style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", background: "#0b1210", border: "1px solid rgba(255,255,255,0.08)" }}>
         {players.map((p, idx) => {
           const pct = Math.max(1, probabilities[p.uid] || Math.round(100 / players.length));
-          const themeColors = ["#34d399", "#f3bd61", "#c084fc", "#52cdb0", "#f87171"];
+          const themeColors = ["#2dd4bf", "#f59e0b", "#d4a017", "#94a3b8", "#ef4444"];
           return (
             <div
               key={p.uid}
