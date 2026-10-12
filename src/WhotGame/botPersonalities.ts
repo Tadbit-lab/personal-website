@@ -223,7 +223,7 @@ export type ReactionEvent = keyof BotPersonality['reactions']
 export function getRandomReaction(
   botName: string,
   event: ReactionEvent,
-  namedSuit?: Suit
+  namedSuit?: Suit | null
 ): BotReaction | null {
   const bot = BOTS.find((candidate) => candidate.name.toLowerCase() === botName.toLowerCase())
   if (!bot) return null

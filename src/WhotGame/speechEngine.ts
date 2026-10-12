@@ -1,5 +1,5 @@
 import { BOTS, getRandomReaction, type BotReaction, type ReactionEvent } from './botPersonalities'
-import type { BotTier } from './whotDeck'
+import type { BotTier, Suit } from './whotDeck'
 
 type LegacyReaction = string | (BotReaction & string) | BotReaction
 
@@ -79,7 +79,7 @@ export class SpeechEngine {
     }
   }
 
-  private play(reaction: BotReaction): void {
+  play(reaction: BotReaction): void {
     if (this.isMuted()) return
     const buffer = this.buffers.get(reaction.audioFile)
     if (!buffer) {
@@ -113,15 +113,24 @@ export class SpeechEngine {
     source.start(0)
   }
 
-  speakEvent(botName: string, event: string): { subtitle: string; durationMs: number } | null {
-    const reaction = getRandomReaction(botName, event as ReactionEvent)
+  speakEvent(
+    botName: string,
+    event: string,
+    namedSuit?: Suit | null,
+    reactionOverride?: BotReaction | null
+  ): { subtitle: string; durationMs: number } | null {
+    // Prefer exact reaction override if provided, else query getRandomReaction with suit awareness
+    const reaction = reactionOverride || getRandomReaction(botName, event as ReactionEvent, namedSuit ?? undefined)
     if (!reaction) return null
+
     const durationMs = this.isMuted()
       ? 1800
       : Math.round((this.buffers.get(reaction.audioFile)?.duration ?? 1.8) * 1000)
+
     // Start loading on first use; already-decoded buffers play synchronously with no fetch wait.
     if (!this.buffers.has(reaction.audioFile)) void this.preload().then(() => this.play(reaction))
     else this.play(reaction)
+
     return { subtitle: reaction.subtitle, durationMs }
   }
 

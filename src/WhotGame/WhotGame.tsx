@@ -14,8 +14,7 @@ import {
   BotTier,
   GameMode,
   PendingPlay,
-  selectBotCard,
-  botShouldChallenge,
+    botShouldChallenge,
   resolveChallenge,
 } from './whotDeck'
 import {
@@ -43,7 +42,15 @@ import SuitPicker from './SuitPicker'
 import SetupScreen from './SetupScreen'
 import ChallengeWindow from './ChallengeWindow'
 import RulesModal from './RulesModal'
-import { getBot, getRandomMessage, getRandomTrashTalk } from './botPersonalities'
+import {
+  getBot,
+  getRandomMessage,
+  getRandomTrashTalk,
+  getCardActionReaction,
+  ReactionEvent,
+  BotReaction,
+} from './botPersonalities'
+import { selectBotCard } from './botAI'
 import { speechEngine } from './speechEngine'
 import './whot.css'
 import { useAuth } from '../auth/AuthContext'
@@ -235,8 +242,14 @@ const WhotGame: React.FC = () => {
     return { ...state, currentTurnIndex: actingIndex }
   }
 
-  const speakBotEvent = (botId: string, botName: string, event: string) => {
-    const speech = speechEngine.speakEvent(botName, event)
+  const speakBotEvent = (
+    botId: string,
+    botName: string,
+    event: ReactionEvent,
+    namedSuit?: Suit | null,
+    reactionOverride?: BotReaction | null
+  ) => {
+    const speech = speechEngine.speakEvent(botName, event, namedSuit, reactionOverride)
     if (!speech) return null
     showBotThought(botId, speech.subtitle, speech.durationMs)
     holdHumanTurn(speech.durationMs)
@@ -247,14 +260,13 @@ const WhotGame: React.FC = () => {
     return speech
   }
 
-
-  const reactionEventForCard = (value: number, isDefending: boolean) => {
-    if (isDefending) return 'whenDefends' as const
-    if (value === 2 || value === 5) return 'whenPenalizesPlayer' as const
-    if (value === 8) return 'whenSuspendsPlayer' as const
-    if (value === 14) return 'whenGeneralMarket' as const
-    if (value === 20) return 'whenPlaysWhot' as const
-    return 'whenPlaysCard' as const
+  const reactionEventForCard = (value: number, isDefending: boolean): ReactionEvent => {
+    if (isDefending) return 'whenDefends'
+    if (value === 2 || value === 5) return 'whenPenalizesPlayer'
+    if (value === 8) return 'whenSuspendsPlayer'
+    if (value === 14) return 'whenGeneralMarket'
+    if (value === 20) return 'whenPlaysWhot'
+    return 'whenPlaysCard'
   }
 
   /* =========================================================
@@ -324,7 +336,6 @@ const WhotGame: React.FC = () => {
     })
   }
 
-  // Handle Bot Automated Challenges during Challenge Window
   useEffect(() => {
     if (mode !== 'brutality' || status !== 'challenge-window' || !pendingPlay) return
 
@@ -398,7 +409,7 @@ const WhotGame: React.FC = () => {
       const play: PendingPlay = {
         playerIndex,
         card,
-        namedSuit,
+        namedSuit: namedSuit ?? null,
         wasLegal,
         timestamp: Date.now(),
         previousTopDiscard,
@@ -427,19 +438,13 @@ const WhotGame: React.FC = () => {
     const reactingBot = opponents.find((bot) => bot.hand.length > 0)
     if (reactingBot) {
       const personality = getBot(reactingBot.botTier)
-      const event = humanPlayer.hand.length === 3
+      const event: ReactionEvent = humanPlayer.hand.length === 3
         ? 'whenPlayerHasTwoCards'
         : 'whenPlayerPlaysCard'
-      const reaction = getRandomMessage(personality, event)
-      const speech = speechEngine.speakEvent(reactingBot.name, event)
-      if (speech) {
-        showBotThought(reactingBot.id, speech.subtitle, speech.durationMs)
-        holdHumanTurn(speech.durationMs)
-        botNextActionAtRef.current = Math.max(botNextActionAtRef.current, Date.now() + speech.durationMs + BOT_SPEECH_GAP_MS)
-      } else showBotThought(reactingBot.id, reaction)
+      const speech = speakBotEvent(reactingBot.id, reactingBot.name, event)
+      if (!speech) showBotThought(reactingBot.id, getRandomMessage(personality, event))
     }
 
-    // Check Last Card rule
     if (humanPlayer.hand.length === 2 && !humanPlayer.calledLastCard) {
       setGameState((prev) => {
         const state = {
@@ -539,98 +544,105 @@ const WhotGame: React.FC = () => {
       const aiDelay = BOT_TURN_DELAYS[currentPlayer.botTier] || AI_TURN_DELAY_MS
       const pacingDelay = Math.max(aiDelay, botNextActionAtRef.current - Date.now())
       timer = window.setTimeout(() => {
-      setGameState((prev) => {
-        if (prev.currentTurnIndex !== aiPlayerIndex || prev.status !== 'playing') {
-          isProcessingAi.current = false
-          return prev
-        }
+        setGameState((prev) => {
+          if (prev.currentTurnIndex !== aiPlayerIndex || prev.status !== 'playing') {
+            isProcessingAi.current = false
+            return prev
+          }
 
-        const state = {
-          ...prev,
-          deck: [...prev.deck],
-          discardPile: [...prev.discardPile],
-          players: prev.players.map((p) => ({ ...p, hand: [...p.hand] })),
-          turnLog: [...prev.turnLog],
-        }
+          const state = {
+            ...prev,
+            deck: [...prev.deck],
+            discardPile: [...prev.discardPile],
+            players: prev.players.map((p) => ({ ...p, hand: [...p.hand] })),
+            turnLog: [...prev.turnLog],
+          }
 
-        const ai = state.players[aiPlayerIndex]
-        const top = state.discardPile[state.discardPile.length - 1] || null
+          const ai = state.players[aiPlayerIndex]
+          const top = state.discardPile[state.discardPile.length - 1] || null
 
-        // Bot card selection
-        const { card, namedSuit } = selectBotCard(
-          ai,
-          top,
-          state.activeSuit,
-          state.pendingPenalty,
-          state.penaltyType,
-          state.players
-        )
+          // Bot card selection
+          const botDecision = selectBotCard({
+            botName: ai.name,
+            botHand: ai.hand,
+            topCard: top,
+            activeSuit: state.activeSuit,
+            opponentHandCount: state.players.find((p) => p.isHuman)?.hand.length || 4,
+            pendingPenalty: state.pendingPenalty,
+            penaltyType: state.penaltyType,
+          })
 
-        if (card) {
-          if (card.isWild || card.value === 20) {
-            playWhot()
+          if (botDecision && botDecision.card) {
+            const { card, namedSuit } = botDecision
+
+            if (card.isWild || card.value === 20) {
+              playWhot()
+            } else {
+              playCardSlap()
+            }
+
+            if (ai.hand.length === 2) {
+              ai.calledLastCard = true
+              state.turnLog.push(`Notice: ${ai.name} called "Last Card"`)
+            }
+
+            const cardIdx = ai.hand.findIndex((c) => c.id === card.id)
+            ai.hand.splice(cardIdx, 1)
+
+            const personality = getBot(ai.botTier)
+            const isDefending = state.pendingPenalty > 0 &&
+              ((state.penaltyType === 'two' && card.value === 2) ||
+                (state.penaltyType === 'three' && card.value === 5))
+
+            // Use getCardActionReaction to pick the EXACT matching voice reaction and suit callout!
+            const reaction = getCardActionReaction(ai.name, card, isDefending, namedSuit)
+
+            if (Math.random() < 0.20 && !isDefending && card.value !== 20) {
+              const speech = speakBotEvent(ai.id, ai.name, 'randomTrashTalk')
+              state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomTrashTalk(personality)}`)
+            } else {
+              const event = reactionEventForCard(card.value, isDefending)
+              const speech = speakBotEvent(ai.id, ai.name, event, namedSuit ?? undefined, reaction)
+              state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? reaction?.subtitle ?? getRandomMessage(personality, event)}`)
+            }
+
+            const previousTopDiscard = state.discardPile[state.discardPile.length - 1] || null
+            state.discardPile.push(card)
+
+            const play: PendingPlay = {
+              playerIndex: aiPlayerIndex,
+              card,
+              namedSuit: namedSuit ?? null,
+              wasLegal: true,
+              timestamp: Date.now(),
+              previousTopDiscard,
+              previousActiveSuit: state.activeSuit,
+              previousPendingPenalty: state.pendingPenalty,
+              previousPenaltyType: state.penaltyType,
+            }
+
+            if (state.mode === 'brutality') {
+              playChallenge()
+              state.status = 'challenge-window'
+              state.pendingPlay = play
+              return state
+            } else {
+              return deferTurnAdvanceUntilDialogueEnds(
+                commitPendingPlay(state, play),
+                aiPlayerIndex
+              )
+            }
           } else {
-            playCardSlap()
+            // Draw from Market
+            playCardDraw()
+            const wasPenaltyDraw = state.pendingPenalty > 0
+            resolveTurnDraw(state, aiPlayerIndex, true)
+            if (wasPenaltyDraw) playPenaltyHit()
+            const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
+            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
+            return deferTurnAdvanceUntilDialogueEnds(state, aiPlayerIndex)
           }
-
-          if (ai.hand.length === 2) {
-            ai.calledLastCard = true
-            state.turnLog.push(`Notice: ${ai.name} called "Last Card"`)
-          }
-
-          const cardIdx = ai.hand.findIndex((c) => c.id === card.id)
-          ai.hand.splice(cardIdx, 1)
-
-          const personality = getBot(ai.botTier)
-          const isDefending = state.pendingPenalty > 0 &&
-            ((state.penaltyType === 'two' && card.value === 2) ||
-              (state.penaltyType === 'three' && card.value === 5))
-          if (Math.random() < 0.25) {
-            const speech = speakBotEvent(ai.id, ai.name, 'randomTrashTalk')
-            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomTrashTalk(personality)}`)
-          } else {
-            const event = reactionEventForCard(card.value, isDefending)
-            const speech = speakBotEvent(ai.id, ai.name, event)
-            state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(personality, event)}`)
-          }
-
-          const previousTopDiscard = state.discardPile[state.discardPile.length - 1] || null
-          state.discardPile.push(card)
-
-          const play: PendingPlay = {
-            playerIndex: aiPlayerIndex,
-            card,
-            namedSuit,
-            wasLegal: true,
-            timestamp: Date.now(),
-            previousTopDiscard,
-            previousActiveSuit: state.activeSuit,
-            previousPendingPenalty: state.pendingPenalty,
-            previousPenaltyType: state.penaltyType,
-          }
-
-          if (state.mode === 'brutality') {
-            playChallenge()
-            state.status = 'challenge-window'
-            state.pendingPlay = play
-            return state
-          } else {
-            return deferTurnAdvanceUntilDialogueEnds(
-              commitPendingPlay(state, play),
-              aiPlayerIndex
-            )
-          }
-        } else {
-          // Draw from Market
-          playCardDraw()
-          const wasPenaltyDraw = state.pendingPenalty > 0
-          resolveTurnDraw(state, aiPlayerIndex, true)
-          if (wasPenaltyDraw) playPenaltyHit()
-          const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
-          state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
-          return deferTurnAdvanceUntilDialogueEnds(state, aiPlayerIndex)
-        }
-      })
+        })
 
         isProcessingAi.current = false
       }, pacingDelay)
@@ -659,354 +671,340 @@ const WhotGame: React.FC = () => {
   return (
     <div className="whot-page">
       <main className="whot-wrapper">
-      {/* Header */}
-      <header className="whot-header glass-panel">
-        <div className="whot-header-left">
-          <h1>
-            Whot Card Game
-            <span className={`whot-mode-badge ${mode}`}>{mode}</span>
-          </h1>
-          <p>54-card deck · General Market · Hold On · Pick 2/3 · Suspension · Wild 20</p>
-        </div>
-        <div className="whot-header-actions">
-          <button
-            type="button"
-            className={`whot-btn whot-audio-toggle-btn ${muted ? 'is-muted' : ''}`}
-            onClick={() => {
-              const next = toggleMute()
-              setMutedState(next)
-            }}
-            aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
-            title={muted ? 'Unmute game audio' : 'Mute game audio'}
-          >
-            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-          </button>
-          <button type="button" className="whot-btn" onClick={() => setShowSetup(true)}>
-            Setup
-          </button>
-          <button
-            type="button"
-            className="whot-btn"
-            onClick={() => handleStartCustomGame(configuredMode, configuredBotTiers)}
-          >
-            Restart
-          </button>
-          <Link to="/whot/menu" className="whot-btn">
-            Menu
-          </Link>
-        </div>
-      </header>
-
-      {startingNotice && (
-        <div className="whot-banner-alert glass-panel info" role="status">{startingNotice}</div>
-      )}
-
-      {/* Banner Notifications */}
-      {bannerMessage && (
-        <div className={`whot-banner-alert glass-panel ${bannerMessage.type}`}>
-          <span>{bannerMessage.text}</span>
-        </div>
-      )}
-
-      {showSetup ? (
-        <SetupScreen
-          initialMode={configuredMode}
-          initialBotTiers={configuredBotTiers}
-          onBack={() => setShowSetup(false)}
-          onStartGame={handleStartCustomGame}
-        />
-      ) : (
-        <>
-        <div className="whot-mobile-layout">
-          <div className="whot-game-panel">
-            <div className="player-rail">
-              {opponents.map((opponent) => (
-                <div
-                  className={`player-slot panel-opponent ${
-                    players.findIndex((p) => p.id === opponent.id) === currentTurnIndex ? 'is-active' : ''
-                  } ${opponent.hand.length === 0 ? 'is-eliminated' : ''}`}
-                  key={`mobile-${opponent.id}`}
-                >
-                  <OpponentSeat
-                    player={opponent}
-                    isCurrentTurn={players.findIndex((p) => p.id === opponent.id) === currentTurnIndex}
-                    thought={botThoughts[opponent.id]}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="table-center">
-              <div className="pile-group panel-draw-market">
-              <div className={`whot-deck-stack card-back-${profile?.cardBackId ?? 'classic'}`}>
-                  {deck.length > 20 && <div className={`whot-deck-layer whot-deck-layer-4 card-back-${profile?.cardBackId ?? 'classic'}`} />}
-                  {deck.length > 12 && <div className={`whot-deck-layer whot-deck-layer-3 card-back-${profile?.cardBackId ?? 'classic'}`} />}
-                  {deck.length > 6 && <div className={`whot-deck-layer whot-deck-layer-2 card-back-${profile?.cardBackId ?? 'classic'}`} />}
-                  {deck.length > 1 && <div className={`whot-deck-layer whot-deck-layer-1 card-back-${profile?.cardBackId ?? 'classic'}`} />}
-                  <div className={`whot-deck-top card-back-${profile?.cardBackId ?? 'classic'}`}><span>WHOT</span></div>
-                </div>
-                <div className="panel-center-label">{deck.length} in Market</div>
-              </div>
-              <div className="pile-group panel-discard-pile">
-                {topDiscard && <Card card={topDiscard} isPlayable={false} />}
-                <div className="panel-center-label">Played Card</div>
-              </div>
-              <div className="suit-info">
-                <div className="active-suit-pill">
-                  <span>Active Suit:</span>
-                  <span>{activeSuit && activeSuit !== 'whot' ? activeSuit : (topDiscard?.suit || 'Any')}</span>
-                </div>
-                {pendingPenalty > 0 && (
-                  <div className="penalty-pill">Draw {pendingPenalty}</div>
-                )}
-              </div>
-            </div>
-
-            <div className="action-log panel-action-log">
-              <div className="system-msg">{mobileSystemMessage}</div>
-              {mobileBotMessage && <div className="bot-msg">{mobileBotMessage}</div>}
-            </div>
-
-            <div className="panel-hand">
-              <Hand
-                hand={humanPlayer.hand}
-                topDiscard={topDiscard}
-                activeSuit={activeSuit}
-                pendingPenalty={pendingPenalty}
-                penaltyType={penaltyType}
-                isPlayerTurn={isHumanTurn}
-                onPlayCard={handlePlayCard}
-                selectedCardId={selectedCardId}
-                onSelectCard={setSelectedCardId}
-              />
-            </div>
+        {/* Header */}
+        <header className="whot-header glass-panel">
+          <div className="whot-header-left">
+            <h1>
+              Whot Card Game
+              <span className={`whot-mode-badge ${mode}`}>{mode}</span>
+            </h1>
+            <p>54-card deck · General Market · Hold On · Pick 2/3 · Suspension · Wild 20</p>
           </div>
-
-          <div className="whot-control-bar glass-panel">
-            <GameControls
-              isPlayerTurn={isHumanTurn}
-              hasDrawnThisTurn={hasDrawnThisTurn}
-              pendingPenalty={pendingPenalty}
-              playerHandCount={humanPlayer.hand.length}
-              calledLastCard={humanPlayer.calledLastCard}
-              muted={muted}
-              onDrawCard={handleDrawCard}
-              onPassTurn={handlePassTurn}
-              onToggleLastCard={handleToggleLastCard}
-              onMuteChange={setMutedState}
-              onOpenRules={() => setShowRules(true)}
-            />
-          </div>
-        </div>
-
-        {/* Actual Felt Card Table Grid Layout */}
-        <div className={`game-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${players.length >= 5 ? ' has-arc-layout' : ''}${players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${pendingPenalty ? ' has-pending-penalty' : ''}`}>
-          <OpponentBar
-            opponents={opponents}
-            currentTurnIndex={currentTurnIndex}
-            allPlayers={players}
-            botThoughts={botThoughts}
-          />
-
-          {/* Opponent Left Seat */}
-          <div className="zone-opp-left">
-            {opponents[0] ? (
-              <OpponentSeat
-                player={opponents[0]}
-                isCurrentTurn={players.findIndex((p) => p.id === opponents[0].id) === currentTurnIndex}
-                thought={botThoughts[opponents[0].id]}
-              />
-            ) : (
-              <EmptySeat label="Seat 2 (Open)" />
-            )}
-          </div>
-
-          {/* Opponent Top Seat */}
-          <div className="zone-opp-top">
-            {opponents[1] ? (
-              <OpponentSeat
-                player={opponents[1]}
-                isCurrentTurn={players.findIndex((p) => p.id === opponents[1].id) === currentTurnIndex}
-                thought={botThoughts[opponents[1].id]}
-              />
-            ) : (
-              <EmptySeat label="Seat 3 (Open)" />
-            )}
-          </div>
-
-          {/* Opponent Right Seat */}
-          <div className="zone-opp-right">
-            {opponents[2] ? (
-              <OpponentSeat
-                player={opponents[2]}
-                isCurrentTurn={players.findIndex((p) => p.id === opponents[2].id) === currentTurnIndex}
-                thought={botThoughts[opponents[2].id]}
-              />
-            ) : (
-              <EmptySeat label="Seat 4 (Open)" />
-            )}
-          </div>
-
-          {/* Reserved Side Seat Placeholders */}
-          <div className="whot-seat-row">
-            <div className="zone-seat-left">
-              <EmptySeat label="Seat 5 (Open)" />
-            </div>
-
-            <div className="zone-seat-right">
-              <EmptySeat label="Seat 6 (Open)" />
-            </div>
-          </div>
-
-          {/* Table Center (Draw Market, Discard Felt Zone, Status & Challenge) */}
-          <div className="zone-center">
-            <TableCenter
-              deckCount={deck.length}
-              discardPile={discardPile}
-              activeSuit={activeSuit}
-              pendingPenalty={pendingPenalty}
-              penaltyType={penaltyType}
-              isPlayerTurn={isHumanTurn}
-              onDrawDeck={handleDrawCard}
-            >
-              {status === 'challenge-window' && pendingPlay && (
-                <ChallengeWindow
-                  pendingPlay={pendingPlay}
-                  playerName={players[pendingPlay.playerIndex].name}
-                  onChallenge={handleHumanChallenge}
-                  onTimeout={handleChallengeTimeout}
-                />
-              )}
-            </TableCenter>
-          </div>
-
-          <div className="zone-actionlog">
-            {latestMessage && (
-              <div key={latestMessage} className="whot-action-log-strip glass-panel">
-                <span className="whot-action-log-caret">&gt;</span>
-                <span className="whot-action-log-messages">
-                  {turnLog.slice(-2).map((message, index) => (
-                    <span key={`${message}-${index}`} className={message.includes(': ') ? 'bot-reaction' : ''}>
-                      {message}
-                    </span>
-                  ))}
-                </span>
-              </div>
-            )}
-            <ChatDrawer messages={turnLog} />
-          </div>
-
-          {/* Player Hand & Docked Control Bar */}
-          <div className="zone-hand">
-            <PlayerIdentityBadge
-              rating={userRating}
-              name={profile?.displayName || 'You'}
-              isAdmin={isAdmin}
-              className="single-player-identity"
-              photoURL={profile?.photoURL}
-              avatarId={profile?.avatarId}
-              avatarType={profile?.avatarStyle}
-              avatarFrameId={profile?.avatarFrameId}
-              titleId={profile?.titleId}
-              badgeId={profile?.badgeId}
-              showcaseBadgeIds={profile?.showcaseBadgeIds}
-            />
-            <Hand
-              hand={humanPlayer.hand}
-              topDiscard={topDiscard}
-              activeSuit={activeSuit}
-              pendingPenalty={pendingPenalty}
-              penaltyType={penaltyType}
-              isPlayerTurn={isHumanTurn}
-              onPlayCard={handlePlayCard}
-              selectedCardId={selectedCardId}
-              onSelectCard={setSelectedCardId}
-            />
-
-            <div className="whot-docked-controls glass-panel">
-              <GameControls
-                isPlayerTurn={isHumanTurn}
-                hasDrawnThisTurn={hasDrawnThisTurn}
-                pendingPenalty={pendingPenalty}
-                playerHandCount={humanPlayer.hand.length}
-                calledLastCard={humanPlayer.calledLastCard}
-                muted={muted}
-                onDrawCard={handleDrawCard}
-                onPassTurn={handlePassTurn}
-                onToggleLastCard={handleToggleLastCard}
-                onMuteChange={setMutedState}
-                onOpenRules={() => setShowRules(true)}
-              />
-            </div>
-          </div>
-        </div>
-        </>
-      )}
-
-      {/* Wild Suit Picker Modal */}
-      <SuitPicker isOpen={showSuitPicker} onSelectSuit={handleSelectWildSuit} />
-
-      {/* Rules Modal */}
-      <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
-
-      {/* Winner Overlay Modal */}
-      {status === 'game-over' && (
-        <div className="whot-modal-backdrop">
-          <div className="whot-modal-card glass-panel">
-            <h2 className="whot-winner-banner">WHOT!</h2>
-            <p>
-              {winner?.isHuman
-                ? `Congratulations! You cleared your hand and won the match.`
-                : `${winner?.name} has cleared their hand and won the match.`}
-            </p>
-
-            <div className="whot-stats-summary">
-              <div className="whot-stat-item glass-panel">
-                <span className="whot-stat-number">{cardsPlayedCount}</span>
-                <span className="whot-stat-label">Cards Played</span>
-              </div>
-              <div className="whot-stat-item glass-panel">
-                <span className="whot-stat-number">{sessionWins.user} - {sessionWins.bots}</span>
-                <span className="whot-stat-label">Session Score (You - Bots)</span>
-              </div>
-            </div>
-
-            <div className="whot-stats-summary" style={{ marginTop: 12 }}>
-              <div className="whot-stat-item glass-panel" style={{ width: '100%' }}>
-                <span className="whot-stat-label" style={{ marginBottom: 6, fontWeight: 700 }}>Remaining Hand Points</span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', fontSize: '0.85rem' }}>
-                  {players.map((p) => {
-                    const pts = calculateHandPoints(p.hand)
-                    return (
-                      <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                        <span>{p.name} ({p.hand.length} cards)</span>
-                        <span style={{ fontWeight: 600, color: pts === 0 ? '#2dd4bf' : '#94a3b8' }}>
-                          {pts === 0 ? '0 pts (Winner)' : `${pts} pts`}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-
+          <div className="whot-header-actions">
             <button
               type="button"
-              className="whot-btn primary"
-              onClick={() => handleStartCustomGame(configuredMode, configuredBotTiers)}
-              style={{ marginTop: 16, justifyContent: 'center' }}
+              className={`whot-btn whot-audio-toggle-btn ${muted ? 'is-muted' : ''}`}
+              onClick={() => {
+                const next = toggleMute()
+                setMutedState(next)
+              }}
+              aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
+              title={muted ? 'Unmute game audio' : 'Mute game audio'}
             >
-              Play Again
+              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
             </button>
+            <button type="button" className="whot-btn" onClick={() => setShowSetup(true)}>
+              Setup
+            </button>
+            <button
+              type="button"
+              className="whot-btn"
+              onClick={() => handleStartCustomGame(configuredMode, configuredBotTiers)}
+            >
+              Restart
+            </button>
+            <Link to="/whot/menu" className="whot-btn">
+              Menu
+            </Link>
           </div>
-        </div>
-      )}
+        </header>
 
-      {/* Footer & Session Meta */}
-      <footer className="whot-footer glass-panel">
-        <span>SESSION: {sessionId} • {sessionDate}</span>
-        <span className="whot-footer-version">WHOT - NAIJA VARIANT - v1.0</span>
-      </footer>
+        {startingNotice && (
+          <div className="whot-banner-alert glass-panel info" role="status">{startingNotice}</div>
+        )}
+
+        {bannerMessage && (
+          <div className={`whot-banner-alert glass-panel ${bannerMessage.type}`}>
+            <span>{bannerMessage.text}</span>
+          </div>
+        )}
+
+        {showSetup ? (
+          <SetupScreen
+            initialMode={configuredMode}
+            initialBotTiers={configuredBotTiers}
+            onBack={() => setShowSetup(false)}
+            onStartGame={handleStartCustomGame}
+          />
+        ) : (
+          <>
+            <div className="whot-mobile-layout">
+              <div className="whot-game-panel">
+                <div className="player-rail">
+                  {opponents.map((opponent) => (
+                    <div
+                      className={`player-slot panel-opponent ${players.findIndex((p) => p.id === opponent.id) === currentTurnIndex ? 'is-active' : ''
+                        } ${opponent.hand.length === 0 ? 'is-eliminated' : ''}`}
+                      key={`mobile-${opponent.id}`}
+                    >
+                      <OpponentSeat
+                        player={opponent}
+                        isCurrentTurn={players.findIndex((p) => p.id === opponent.id) === currentTurnIndex}
+                        thought={botThoughts[opponent.id]}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="table-center">
+                  <div className="pile-group panel-draw-market">
+                    <div className={`whot-deck-stack card-back-${profile?.cardBackId ?? 'classic'}`}>
+                      {deck.length > 20 && <div className={`whot-deck-layer whot-deck-layer-4 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                      {deck.length > 12 && <div className={`whot-deck-layer whot-deck-layer-3 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                      {deck.length > 6 && <div className={`whot-deck-layer whot-deck-layer-2 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                      {deck.length > 1 && <div className={`whot-deck-layer whot-deck-layer-1 card-back-${profile?.cardBackId ?? 'classic'}`} />}
+                      <div className={`whot-deck-top card-back-${profile?.cardBackId ?? 'classic'}`}><span>WHOT</span></div>
+                    </div>
+                    <div className="panel-center-label">{deck.length} in Market</div>
+                  </div>
+                  <div className="pile-group panel-discard-pile">
+                    {topDiscard && <Card card={topDiscard} isPlayable={false} />}
+                    <div className="panel-center-label">Played Card</div>
+                  </div>
+                  <div className="suit-info">
+                    <div className="active-suit-pill">
+                      <span>Active Suit:</span>
+                      <span>{activeSuit && activeSuit !== 'whot' ? activeSuit : (topDiscard?.suit || 'Any')}</span>
+                    </div>
+                    {pendingPenalty > 0 && (
+                      <div className="penalty-pill">Draw {pendingPenalty}</div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="action-log panel-action-log">
+                  <div className="system-msg">{mobileSystemMessage}</div>
+                  {mobileBotMessage && <div className="bot-msg">{mobileBotMessage}</div>}
+                </div>
+
+                <div className="panel-hand">
+                  <Hand
+                    hand={humanPlayer.hand}
+                    topDiscard={topDiscard}
+                    activeSuit={activeSuit}
+                    pendingPenalty={pendingPenalty}
+                    penaltyType={penaltyType}
+                    isPlayerTurn={isHumanTurn}
+                    onPlayCard={handlePlayCard}
+                    selectedCardId={selectedCardId}
+                    onSelectCard={setSelectedCardId}
+                  />
+                </div>
+              </div>
+
+              <div className="whot-control-bar glass-panel">
+                <GameControls
+                  isPlayerTurn={isHumanTurn}
+                  hasDrawnThisTurn={hasDrawnThisTurn}
+                  pendingPenalty={pendingPenalty}
+                  playerHandCount={humanPlayer.hand.length}
+                  calledLastCard={humanPlayer.calledLastCard}
+                  muted={muted}
+                  onDrawCard={handleDrawCard}
+                  onPassTurn={handlePassTurn}
+                  onToggleLastCard={handleToggleLastCard}
+                  onMuteChange={setMutedState}
+                  onOpenRules={() => setShowRules(true)}
+                />
+              </div>
+            </div>
+
+            <div className={`game-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${players.length >= 5 ? ' has-arc-layout' : ''}${players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${pendingPenalty ? ' has-pending-penalty' : ''}`}>
+              <OpponentBar
+                opponents={opponents}
+                currentTurnIndex={currentTurnIndex}
+                allPlayers={players}
+                botThoughts={botThoughts}
+              />
+
+              <div className="zone-opp-left">
+                {opponents[0] ? (
+                  <OpponentSeat
+                    player={opponents[0]}
+                    isCurrentTurn={players.findIndex((p) => p.id === opponents[0].id) === currentTurnIndex}
+                    thought={botThoughts[opponents[0].id]}
+                  />
+                ) : (
+                  <EmptySeat label="Seat 2 (Open)" />
+                )}
+              </div>
+
+              <div className="zone-opp-top">
+                {opponents[1] ? (
+                  <OpponentSeat
+                    player={opponents[1]}
+                    isCurrentTurn={players.findIndex((p) => p.id === opponents[1].id) === currentTurnIndex}
+                    thought={botThoughts[opponents[1].id]}
+                  />
+                ) : (
+                  <EmptySeat label="Seat 3 (Open)" />
+                )}
+              </div>
+
+              <div className="zone-opp-right">
+                {opponents[2] ? (
+                  <OpponentSeat
+                    player={opponents[2]}
+                    isCurrentTurn={players.findIndex((p) => p.id === opponents[2].id) === currentTurnIndex}
+                    thought={botThoughts[opponents[2].id]}
+                  />
+                ) : (
+                  <EmptySeat label="Seat 4 (Open)" />
+                )}
+              </div>
+
+              <div className="whot-seat-row">
+                <div className="zone-seat-left">
+                  <EmptySeat label="Seat 5 (Open)" />
+                </div>
+
+                <div className="zone-seat-right">
+                  <EmptySeat label="Seat 6 (Open)" />
+                </div>
+              </div>
+
+              <div className="zone-center">
+                <TableCenter
+                  deckCount={deck.length}
+                  discardPile={discardPile}
+                  activeSuit={activeSuit}
+                  pendingPenalty={pendingPenalty}
+                  penaltyType={penaltyType}
+                  isPlayerTurn={isHumanTurn}
+                  onDrawDeck={handleDrawCard}
+                >
+                  {status === 'challenge-window' && pendingPlay && (
+                    <ChallengeWindow
+                      pendingPlay={pendingPlay}
+                      playerName={players[pendingPlay.playerIndex].name}
+                      onChallenge={handleHumanChallenge}
+                      onTimeout={handleChallengeTimeout}
+                    />
+                  )}
+                </TableCenter>
+              </div>
+
+              <div className="zone-actionlog">
+                {latestMessage && (
+                  <div key={latestMessage} className="whot-action-log-strip glass-panel">
+                    <span className="whot-action-log-caret">&gt;</span>
+                    <span className="whot-action-log-messages">
+                      {turnLog.slice(-2).map((message, index) => (
+                        <span key={`${message}-${index}`} className={message.includes(': ') ? 'bot-reaction' : ''}>
+                          {message}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                )}
+                <ChatDrawer messages={turnLog} />
+              </div>
+
+              <div className="zone-hand">
+                <PlayerIdentityBadge
+                  rating={userRating}
+                  name={profile?.displayName || 'You'}
+                  isAdmin={isAdmin}
+                  className="single-player-identity"
+                  photoURL={profile?.photoURL}
+                  avatarId={profile?.avatarId}
+                  avatarType={profile?.avatarStyle}
+                  avatarFrameId={profile?.avatarFrameId}
+                  titleId={profile?.titleId}
+                  badgeId={profile?.badgeId}
+                  showcaseBadgeIds={profile?.showcaseBadgeIds}
+                />
+                <Hand
+                  hand={humanPlayer.hand}
+                  topDiscard={topDiscard}
+                  activeSuit={activeSuit}
+                  pendingPenalty={pendingPenalty}
+                  penaltyType={penaltyType}
+                  isPlayerTurn={isHumanTurn}
+                  onPlayCard={handlePlayCard}
+                  selectedCardId={selectedCardId}
+                  onSelectCard={setSelectedCardId}
+                />
+
+                <div className="whot-docked-controls glass-panel">
+                  <GameControls
+                    isPlayerTurn={isHumanTurn}
+                    hasDrawnThisTurn={hasDrawnThisTurn}
+                    pendingPenalty={pendingPenalty}
+                    playerHandCount={humanPlayer.hand.length}
+                    calledLastCard={humanPlayer.calledLastCard}
+                    muted={muted}
+                    onDrawCard={handleDrawCard}
+                    onPassTurn={handlePassTurn}
+                    onToggleLastCard={handleToggleLastCard}
+                    onMuteChange={setMutedState}
+                    onOpenRules={() => setShowRules(true)}
+                  />
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        <SuitPicker isOpen={showSuitPicker} onSelectSuit={handleSelectWildSuit} />
+        <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
+
+        {status === 'game-over' && (
+          <div className="whot-modal-backdrop">
+            <div className="whot-modal-card glass-panel">
+              <h2 className="whot-winner-banner">WHOT!</h2>
+              <p>
+                {winner?.isHuman
+                  ? `Congratulations! You cleared your hand and won the match.`
+                  : `${winner?.name} has cleared their hand and won the match.`}
+              </p>
+
+              <div className="whot-stats-summary">
+                <div className="whot-stat-item glass-panel">
+                  <span className="whot-stat-number">{cardsPlayedCount}</span>
+                  <span className="whot-stat-label">Cards Played</span>
+                </div>
+                <div className="whot-stat-item glass-panel">
+                  <span className="whot-stat-number">{sessionWins.user} - {sessionWins.bots}</span>
+                  <span className="whot-stat-label">Session Score (You - Bots)</span>
+                </div>
+              </div>
+
+              <div className="whot-stats-summary" style={{ marginTop: 12 }}>
+                <div className="whot-stat-item glass-panel" style={{ width: '100%' }}>
+                  <span className="whot-stat-label" style={{ marginBottom: 6, fontWeight: 700 }}>Remaining Hand Points</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', fontSize: '0.85rem' }}>
+                    {players.map((p) => {
+                      const pts = calculateHandPoints(p.hand)
+                      return (
+                        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+                          <span>{p.name} ({p.hand.length} cards)</span>
+                          <span style={{ fontWeight: 600, color: pts === 0 ? '#2dd4bf' : '#94a3b8' }}>
+                            {pts === 0 ? '0 pts (Winner)' : `${pts} pts`}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="whot-btn primary"
+                onClick={() => handleStartCustomGame(configuredMode, configuredBotTiers)}
+                style={{ marginTop: 16, justifyContent: 'center' }}
+              >
+                Play Again
+              </button>
+            </div>
+          </div>
+        )}
+
+        <footer className="whot-footer glass-panel">
+          <span>SESSION: {sessionId} • {sessionDate}</span>
+          <span className="whot-footer-version">WHOT - NAIJA VARIANT - v1.0</span>
+        </footer>
       </main>
     </div>
   )
