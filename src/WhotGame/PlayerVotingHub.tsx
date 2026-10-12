@@ -226,9 +226,13 @@ export default function PlayerVotingHub() {
 
   const vote = useCallback(
     async (proposalId: string) => {
-      if (!uid || busy) return
+      if (!uid) {
+        alert("Please sign in to vote on roadmap proposals!");
+        return
+      }
+      if (busy) return
       // Don't allow votes on pure local fallback IDs before seed exists in Firestore
-      if (proposalId.startsWith('seed-') && proposals.length === 0) return
+      
 
       const alreadyVoted = votedIds.includes(proposalId)
       setBusy(proposalId)
@@ -237,7 +241,18 @@ export default function PlayerVotingHub() {
         const voterRef = doc(db, VOTER_COLL, uid)
         await runTransaction(db, async (tx) => {
           const pSnap = await tx.get(proposalRef)
-          if (!pSnap.exists()) return
+          if (!pSnap.exists()) {
+            const fallback = SEED_PROPOSALS.find((s) => s.id === proposalId)
+            tx.set(proposalRef, {
+              title: fallback?.title || "Community Proposal",
+              description: fallback?.description || "",
+              tag: fallback?.tag || "Gameplay",
+              votes: 1,
+              createdAt: serverTimestamp(),
+            })
+            tx.set(voterRef, { votedIds: [...votedIds, proposalId] }, { merge: true })
+            return
+          }
           const current = (pSnap.data().votes as number) || 0
           if (alreadyVoted) {
             tx.update(proposalRef, { votes: Math.max(0, current - 1) })
