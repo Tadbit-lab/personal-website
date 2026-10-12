@@ -1,4 +1,4 @@
-import { BotTier } from './whotDeck'
+import { BotTier, Suit, Card as WhotCard } from './whotDeck'
 
 export interface BotReaction {
   audioFile: string
@@ -220,9 +220,60 @@ export function getRandomTrashTalk(personality: BotPersonality): BotReaction & s
 
 export type ReactionEvent = keyof BotPersonality['reactions']
 
-export function getRandomReaction(botName: string, event: ReactionEvent): BotReaction | null {
+export function getRandomReaction(
+  botName: string,
+  event: ReactionEvent,
+  namedSuit?: Suit
+): BotReaction | null {
   const bot = BOTS.find((candidate) => candidate.name.toLowerCase() === botName.toLowerCase())
   if (!bot) return null
+
+  // Special Suit-Accurate Dispatch for Whot (20) plays
+  if (event === 'whenPlaysWhot' && namedSuit) {
+    const suitName = namedSuit.toLowerCase() as Suit
+    if (bot.name.toLowerCase() === 'kofi') {
+      if (suitName === 'circles') return bot.reactions.whenPlaysWhot[0]
+      return bot.reactions.whenPlaysWhot[1] // Suit-neutral line ("Whot o! Make I change am.")
+    }
+    if (bot.name.toLowerCase() === 'amaka') {
+      if (suitName === 'crosses') return bot.reactions.whenPlaysWhot[0]
+      if (suitName === 'squares') return bot.reactions.whenPlaysWhot[1]
+      // Dynamic subtitle fix for other suits to match actual called suit
+      return makeReaction('amaka_plays_whot_2', `WHOT! I choose ${suitName}.`)
+    }
+    if (bot.name.toLowerCase() === 'tunde') {
+      if (suitName === 'stars') return bot.reactions.whenPlaysWhot[0]
+      return bot.reactions.whenPlaysWhot[1] // Suit-neutral line ("Big Whot! I don control am.")
+    }
+  }
+
   const reactions = bot.reactions[event]
   return reactions[Math.floor(Math.random() * reactions.length)] ?? null
+}
+
+/**
+ * Context-aware helper to get the exact matching bot reaction based on card played
+ */
+export function getCardActionReaction(
+  botName: string,
+  card: WhotCard,
+  isDefending = false,
+  namedSuit?: Suit
+): BotReaction | null {
+  const val = Number(card.value)
+
+  if (val === 20 || card.suit === 'whot' || card.isWild) {
+    return getRandomReaction(botName, 'whenPlaysWhot', namedSuit)
+  }
+  if (val === 2 || val === 5) {
+    return getRandomReaction(botName, isDefending ? 'whenDefends' : 'whenPenalizesPlayer')
+  }
+  if (val === 8) {
+    return getRandomReaction(botName, 'whenSuspendsPlayer')
+  }
+  if (val === 14) {
+    return getRandomReaction(botName, 'whenGeneralMarket')
+  }
+
+  return getRandomReaction(botName, 'whenPlaysCard')
 }
