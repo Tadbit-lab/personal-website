@@ -646,8 +646,8 @@ const WhotGame: React.FC = () => {
           >
             Restart
           </button>
-          <Link to="/" className="whot-btn">
-            Hub
+          <Link to="/whot/menu" className="whot-btn">
+            Menu
           </Link>
         </div>
       </header>

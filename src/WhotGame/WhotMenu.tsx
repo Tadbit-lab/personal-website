@@ -28,8 +28,8 @@ export default function WhotMenu() {
     <div className="whot-menu-page">
       {/* Navigation Bar */}
       <nav className="whot-menu-nav">
-        <Link to="/" className="menu-back-link" title="Return to Hub">
-          <span>Hub</span>
+        <Link to="/whot/menu" className="menu-back-link" title="Return to Menu">
+          <span>Menu</span>
         </Link>
 
         <div className="menu-brand">

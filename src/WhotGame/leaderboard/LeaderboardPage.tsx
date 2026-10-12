@@ -28,7 +28,7 @@ interface RankedPlayer {
 }
 
 type LeaderboardTab = 'elo' | 'wins' | 'winRate' | 'streak' | 'matches'
-type PlayerTitle = { label: string; tone: 'gold' | 'silver' | 'bronze' | 'amber' | 'teal' | 'cyan' }
+
 
 const tabs: Array<{ id: LeaderboardTab; label: string }> = [
   { id: 'elo', label: 'Elo Rating' },
@@ -78,17 +78,7 @@ function avatarColor(avatarId: string): string {
   return `hsl(${hue} 34% 34%)`
 }
 
-function performanceTitle(
-  player: RankedPlayer,
-  rank: number,
-): PlayerTitle | undefined {
-  if (rank === 1) return { label: 'CHAIRMAN', tone: 'gold' }
-  if (rank === 2) return { label: 'SENIOR MAN', tone: 'silver' }
-  if (rank === 3) return { label: 'TABLE KINGPIN', tone: 'bronze' }
-  if (player.winStreak >= 3) return { label: 'ON FIRE', tone: 'amber' }
-  if (player.matchesPlayed >= 15) return { label: 'TABLE REGULAR', tone: 'teal' }
-  return undefined
-}
+
 
 function sortForTab(players: RankedPlayer[], tab: LeaderboardTab): RankedPlayer[] {
   return [...players].sort((a, b) => {
@@ -103,50 +93,33 @@ function sortForTab(players: RankedPlayer[], tab: LeaderboardTab): RankedPlayer[
 function PlayerRow({
   player,
   rank,
-  title,
   isViewer,
   mobile = false,
   systemBadgeId,
 }: {
   player: RankedPlayer
   rank: number
-  title?: PlayerTitle
   isViewer: boolean
   mobile?: boolean
   systemBadgeId?: BadgeId
 }) {
-  const tier = getRankTier(player.rating)
-  const tierBadge = (
-    <span
-      className="leaderboard-tier-pill"
-      style={{ color: tier.color, background: tier.bg, border: `1px solid ${tier.border}` }}
-    >
-      {tier.title}
-    </span>
-  )
-
   const identity = (
-    <div style={{ display: 'inline-flex', alignItems: 'center' }}>
-      <PlayerIdentityBadge
-        name={player.displayName}
-        isAdmin={player.isAdmin}
-        className={mobile ? 'player-identity--compact leaderboard-player-identity' : 'leaderboard-player-identity'}
-        suffix={isViewer ? 'YOU' : undefined}
-        title={title?.label}
-        titleTone={title?.tone}
-        badgeId={player.badgeId}
-        photoURL={player.photoURL}
-        avatarId={player.avatarId}
-        avatarType={player.avatarStyle}
-        avatarFrameId={player.avatarFrameId}
-        titleId={player.titleId}
-        showcaseBadgeIds={player.showcaseBadgeIds}
-        systemBadgeId={systemBadgeId}
-        rating={player.rating}
-        avatarStyle={{ background: avatarColor(player.avatarId) }}
-      />
-      {tierBadge}
-    </div>
+    <PlayerIdentityBadge
+      name={player.displayName}
+      isAdmin={player.isAdmin}
+      className={mobile ? 'player-identity--compact leaderboard-player-identity' : 'leaderboard-player-identity'}
+      suffix={isViewer ? 'YOU' : undefined}
+      badgeId={player.badgeId}
+      photoURL={player.photoURL}
+      avatarId={player.avatarId}
+      avatarType={player.avatarStyle}
+      avatarFrameId={player.avatarFrameId}
+      titleId={player.titleId}
+      showcaseBadgeIds={player.showcaseBadgeIds}
+      systemBadgeId={systemBadgeId}
+      rating={player.rating}
+      avatarStyle={{ background: avatarColor(player.avatarId) }}
+    />
   )
 
   if (mobile) {
@@ -168,6 +141,8 @@ function PlayerRow({
       </article>
     )
   }
+
+  const tier = getRankTier(player.rating)
 
   return (
     <tr
@@ -346,7 +321,6 @@ export default function LeaderboardPage() {
                       key={player.uid}
                       player={player}
                       rank={index + 1}
-                      title={performanceTitle(player, index + 1)}
                       systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
                       isViewer={player.uid === currentUser?.uid}
                     />
@@ -359,7 +333,6 @@ export default function LeaderboardPage() {
                     key={player.uid}
                     player={player}
                     rank={index + 1}
-                    title={performanceTitle(player, index + 1)}
                     systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
                     isViewer={player.uid === currentUser?.uid}
                     mobile

@@ -73,10 +73,8 @@ export function PlayerIdentity({
           {suffix && <span className="player-identity-suffix">{suffix}</span>}
           {isAdmin && <span className="player-admin-badge is-slate-tag">ADMIN</span>}
           <span className="player-rank-hero-tag" style={{ color: tier.color, background: tier.bg, border: `1px solid ${tier.border}` }}>
-            {tier.title} · {rating}
+            {tier.title}
           </span>
-          {title && <span className={`player-title-badge is-${titleTone}`}>{title}</span>}
-          {!title && titleId && <span className="player-title-badge is-teal">{titleId.replaceAll('_', ' ').toUpperCase()}</span>}
           {systemBadge && (
             <span className="player-badge-tooltip" title={systemBadge.description} aria-label={systemBadge.label}>
               <BadgeMark badgeId={systemBadge.id} />
