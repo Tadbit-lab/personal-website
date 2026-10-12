@@ -192,21 +192,22 @@ export function isValidPlay(
   const topCardShape = String((topDiscard as Card & { shape?: unknown }).shape ?? topDiscard.suit).toLowerCase()
   const requestedShape = activeSuit ? String(activeSuit).toLowerCase() : null
 
-  if (card.isWild || cardNumber === 20) return true
-
-  // If there is an active stacked penalty (e.g. from 2 or 5)
+  // 1. If there is an active stacked penalty (e.g. from 2 or 5), only matching penalty card can counter
   if (pendingPenalty > 0 && penaltyType) {
-    if (penaltyType === 'two' && cardNumber === 2) return true
-    if (penaltyType === 'three' && cardNumber === 5) return true
+    if ((penaltyType === 'two' || (penaltyType as string) === 'PICK_TWO') && cardNumber === 2) return true
+    if ((penaltyType === 'three' || (penaltyType as string) === 'PICK_THREE') && cardNumber === 5) return true
     return false
   }
 
-  // If a wild suit was picked, card must match that suit or have same number
+  // 2. Whot (20) wildcard can be played on any card when no penalty is pending
+  if (card.isWild || cardNumber === 20 || cardShape === 'whot') return true
+
+  // 3. If a shape was called from Whot 20, card must match that shape or be another 20
   if (requestedShape && requestedShape !== 'whot') {
-    return cardShape === requestedShape || cardNumber === topCardNumber
+    return cardShape === requestedShape || cardNumber === 20 || card.isWild
   }
 
-  // Normal matching: suit or value
+  // 4. Normal matching: suit or value
   return cardShape === topCardShape || cardNumber === topCardNumber
 }
 
@@ -298,8 +299,7 @@ function applyInitialCardEffect(state: GameState, card: Card): void {
     state.penaltyType = 'three'
     state.turnLog.push(`Start card is PICK THREE! Player ${state.players[state.currentTurnIndex].name} must play 5 or draw 3.`)
   } else if (card.value === 8) {
-    const skipCount = card.suit === 'stars' ? 2 : 1
-    state.currentTurnIndex = (state.currentTurnIndex + skipCount) % state.players.length
+    state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length
     state.turnLog.push(`Start card is SUSPENSION! Turn moved to ${state.players[state.currentTurnIndex].name}.`)
   } else if (card.value === 14) {
     drawGeneralMarket(state, -1)
@@ -352,33 +352,36 @@ export function resolveCommittedPlay(state: GameState, play: PendingPlay): Playe
   }
 
   if (card.value === 1) {
+    state.activeSuit = null
     state.turnLog.push(`Action: ${player.name} played Hold On (1). Plays again immediately.`)
     return null
   }
 
   if (card.value === 2) {
+    state.activeSuit = null
     state.pendingPenalty += 2
     state.penaltyType = 'two'
     state.turnLog.push(`Action: ${player.name} played Pick Two (2). Pending penalty is ${state.pendingPenalty}.`)
   } else if (card.value === 5) {
+    state.activeSuit = null
     state.pendingPenalty += 3
     state.penaltyType = 'three'
     state.turnLog.push(`Action: ${player.name} played Pick Three (5). Pending penalty is ${state.pendingPenalty}.`)
   } else if (card.value === 8) {
-    const skip = card.suit === 'stars' ? 2 : 1
-    const suspendedNames = Array.from({ length: skip })
-      .map((_, index) => state.players[(playerIndex + 1 + index) % state.players.length].name)
-      .join(', ')
-    state.turnLog.push(`Action: ${player.name} played Suspension (8). Suspended: ${suspendedNames}.`)
-    state.currentTurnIndex = (playerIndex + 1 + skip) % state.players.length
+    state.activeSuit = null
+    const nextPlayerIndex = (playerIndex + 1) % state.players.length
+    const suspendedName = state.players[nextPlayerIndex].name
+    state.turnLog.push(`Action: ${player.name} played Suspension (8). ${suspendedName} is suspended.`)
+    state.currentTurnIndex = (playerIndex + 2) % state.players.length
     return null
   } else if (card.value === 14) {
+    state.activeSuit = null
     drawGeneralMarket(state, playerIndex)
     state.turnLog.push(`Action: ${player.name} played General Market (14). All other players drew 1 card.`)
   } else if (card.value === 20 || card.isWild) {
     if (namedSuit) {
       state.activeSuit = namedSuit
-      state.turnLog.push(`Action: ${player.name} played Whot (20) and called suit: ${namedSuit.toUpperCase()}.`)
+      state.turnLog.push(`Action: ${player.name} played Whot (20) and called shape: ${namedSuit.toUpperCase()}.`)
     }
   } else {
     state.activeSuit = null
@@ -389,7 +392,7 @@ export function resolveCommittedPlay(state: GameState, play: PendingPlay): Playe
 }
 
 /** Draw using the bots-mode market and penalty rules. */
-export function resolveTurnDraw(state: GameState, playerIndex: number, passAfterSingleDraw = false): number {
+export function resolveTurnDraw(state: GameState, playerIndex: number, passAfterSingleDraw = true): number {
   const player = state.players[playerIndex]
   const isPenaltyDraw = state.pendingPenalty > 0
   const drawCount = isPenaltyDraw ? state.pendingPenalty : 1
@@ -409,7 +412,7 @@ export function resolveTurnDraw(state: GameState, playerIndex: number, passAfter
     state.hasDrawnThisTurn = false
     state.currentTurnIndex = (playerIndex + 1) % state.players.length
   } else if (passAfterSingleDraw) {
-    state.turnLog.push(`${player.name} drew 1 card from Market and passed.`)
+    state.turnLog.push(`${player.name} drew 1 card from Market.`)
     state.hasDrawnThisTurn = false
     state.currentTurnIndex = (playerIndex + 1) % state.players.length
   } else {
@@ -418,6 +421,27 @@ export function resolveTurnDraw(state: GameState, playerIndex: number, passAfter
   }
 
   return drawn
+}
+
+/**
+ * Calculate card point value according to traditional Nigerian Whot rules:
+ * - Circle, Triangle, Cross, Square = Face value.
+ * - Star suit = DOUBLE face value (Star 1 = 2 pts, Star 8 = 16 pts).
+ * - Whot (20) = 20 points.
+ */
+export function calculateCardPoints(card: { value: number; suit?: string; isWild?: boolean }): number {
+  if (card.isWild || card.value === 20 || String(card.suit).toLowerCase() === 'whot') {
+    return 20
+  }
+  const suit = String(card.suit || '').toLowerCase()
+  if (suit === 'stars' || suit === 'star') {
+    return card.value * 2
+  }
+  return card.value
+}
+
+export function calculateHandPoints(hand: Array<{ value: number; suit?: string; isWild?: boolean }>): number {
+  return hand.reduce((total, card) => total + calculateCardPoints(card), 0)
 }
 
 export function resolvePassTurn(state: GameState, playerIndex: number): void {
@@ -526,6 +550,18 @@ export function selectBotCard(
 
   if (legalCards.length === 0) {
     return { card: null, namedSuit: null }
+  }
+
+  // Stacking / Counter Engine:
+  // If bot is under active penalty, counter immediately with matching penalty card
+  if (pendingPenalty > 0 && penaltyType) {
+    const counter = legalCards.find((c) =>
+      ((penaltyType === 'two' || (penaltyType as string) === 'PICK_TWO') && c.value === 2) ||
+      ((penaltyType === 'three' || (penaltyType as string) === 'PICK_THREE') && c.value === 5)
+    )
+    if (counter) {
+      return { card: counter, namedSuit: null }
+    }
   }
 
   const opponentLowOnCards = allPlayers.some((p) => p.id !== bot.id && p.hand.length <= 2)

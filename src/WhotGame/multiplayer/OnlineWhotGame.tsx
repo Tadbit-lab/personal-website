@@ -9,6 +9,7 @@ import {
   resolveCommittedPlay,
   resolvePassTurn,
   resolveTurnDraw,
+  calculateHandPoints,
   type Card,
   type GameState,
   type PendingPlay,
@@ -131,8 +132,12 @@ function stateFromSnapshot(
     players,
     currentTurnIndex: Math.max(0, players.findIndex((player) => player.id === currentTurnUid)),
     activeSuit: snapshot?.activeSuit ? String(snapshot.activeSuit).toLowerCase() as Suit : null,
-    pendingPenalty: snapshot?.pendingPenalty ?? 0,
-    penaltyType: snapshot?.penaltyType ?? null,
+    pendingPenalty: typeof snapshot?.pendingPenalty === 'object' && snapshot?.pendingPenalty !== null
+      ? ((snapshot as any)?.pendingPenaltyChain?.count ?? (snapshot as any)?.pendingPenalty ?? 0)
+      : (snapshot?.pendingPenalty ?? 0),
+    penaltyType: typeof snapshot?.pendingPenalty === 'object' && snapshot?.pendingPenalty !== null
+      ? ((snapshot as any)?.pendingPenaltyChain?.type === 'PICK_TWO' ? 'two' : (snapshot as any)?.pendingPenaltyChain?.type === 'PICK_THREE' ? 'three' : snapshot?.penaltyType ?? null)
+      : (snapshot?.penaltyType ?? null),
     hasDrawnThisTurn: Boolean(snapshot?.hasDrawnThisTurn),
     status: snapshot?.status === 'ended' ? 'game-over' : 'playing',
     winner,
@@ -694,7 +699,7 @@ export default function OnlineWhotGame({
               playstyleTags: ['Aggressor', 'Tactician'],
               coachTip: winnerUid === localPlayerUid
                 ? 'Excellent checkout sequence! Managing your penalty cards kept pressure on opponents.'
-                : 'Holding a Whot 20 wildcard for late-game control will increase your checkout rate.',
+                : `Hand valuation: ${calculateHandPoints(localHand)} pts remaining. Holding a Whot 20 wildcard for late-game control will increase your checkout rate.`,
               unlockedAchievements: winnerUid === localPlayerUid ? ['first_win'] : [],
               isWinner: winnerUid === localPlayerUid,
               isAdmin: localPlayerIsAdmin

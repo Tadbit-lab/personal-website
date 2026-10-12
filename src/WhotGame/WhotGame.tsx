@@ -9,6 +9,7 @@ import {
   resolveCommittedPlay,
   resolveTurnDraw,
   resolvePassTurn,
+  calculateHandPoints,
   Suit,
   BotTier,
   GameMode,
@@ -967,6 +968,25 @@ const WhotGame: React.FC = () => {
               <div className="whot-stat-item glass-panel">
                 <span className="whot-stat-number">{sessionWins.user} - {sessionWins.bots}</span>
                 <span className="whot-stat-label">Session Score (You - Bots)</span>
+              </div>
+            </div>
+
+            <div className="whot-stats-summary" style={{ marginTop: 12 }}>
+              <div className="whot-stat-item glass-panel" style={{ width: '100%' }}>
+                <span className="whot-stat-label" style={{ marginBottom: 6, fontWeight: 700 }}>Remaining Hand Points</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', fontSize: '0.85rem' }}>
+                  {players.map((p) => {
+                    const pts = calculateHandPoints(p.hand)
+                    return (
+                      <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+                        <span>{p.name} ({p.hand.length} cards)</span>
+                        <span style={{ fontWeight: 600, color: pts === 0 ? '#2dd4bf' : '#94a3b8' }}>
+                          {pts === 0 ? '0 pts (Winner)' : `${pts} pts`}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             </div>
 

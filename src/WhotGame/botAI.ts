@@ -1,4 +1,4 @@
-import type { Card as WhotCard, Suit } from './whotDeck';
+import type { Card as WhotCard, Suit, PenaltyType } from './whotDeck';
 
 export interface BotAIContext {
   botName: string;
@@ -6,16 +6,56 @@ export interface BotAIContext {
   topCard: WhotCard | null;
   activeSuit: Suit | null;
   opponentHandCount: number;
+  pendingPenalty?: number;
+  penaltyType?: PenaltyType | 'PICK_TWO' | 'PICK_THREE';
+}
+
+function selectBestSuitForHand(hand: WhotCard[]): Suit {
+  const suits: Suit[] = ['circles', 'triangles', 'crosses', 'squares', 'stars'];
+  const counts: Record<Suit, number> = { circles: 0, triangles: 0, crosses: 0, squares: 0, stars: 0, whot: 0 };
+  for (const c of hand) {
+    if (c.suit && c.suit !== 'whot') {
+      counts[c.suit] = (counts[c.suit] || 0) + 1;
+    }
+  }
+  suits.sort((a, b) => counts[b] - counts[a]);
+  return suits[0];
 }
 
 export function selectBotCard(ctx: BotAIContext): { card: WhotCard; namedSuit?: Suit } | null {
-  const { botName, botHand, topCard, activeSuit, opponentHandCount } = ctx;
+  const {
+    botName,
+    botHand,
+    topCard,
+    activeSuit,
+    opponentHandCount,
+    pendingPenalty = 0,
+    penaltyType = null,
+  } = ctx;
+
   if (!botHand.length || !topCard) return null;
+
+  // Stacking & Counter Engine:
+  // If there is an active penalty, ONLY a matching Pick 2 or Pick 3 card can counter and stack!
+  if (pendingPenalty > 0 && penaltyType) {
+    const isPickTwo = penaltyType === 'two' || penaltyType === 'PICK_TWO';
+    const isPickThree = penaltyType === 'three' || penaltyType === 'PICK_THREE';
+    const counterCard = botHand.find((c) =>
+      (isPickTwo && c.value === 2) || (isPickThree && c.value === 5)
+    );
+    if (counterCard) {
+      return { card: counterCard };
+    }
+    // Cannot counter, must take penalty from market
+    return null;
+  }
 
   // Check playability using card.value & card.suit
   const isPlayable = (card: WhotCard): boolean => {
-    if (card.value === 20 || card.suit === 'whot') return true;
-    if (activeSuit) return card.suit === activeSuit;
+    if (card.value === 20 || card.suit === 'whot' || card.isWild) return true;
+    if (activeSuit && activeSuit !== 'whot') {
+      return card.suit === activeSuit || card.value === 20 || card.isWild;
+    }
     return card.suit === topCard.suit || card.value === topCard.value;
   };
 
@@ -49,11 +89,15 @@ export function selectBotCard(ctx: BotAIContext): { card: WhotCard; namedSuit?: 
   if (normalizedBot.includes('tunde')) {
     const specialCard = playable.find(c => c.value === 1 || c.value === 8 || c.value === 20);
     if (specialCard) {
-      const suits: Suit[] = ['circles', 'triangles', 'crosses', 'squares', 'stars'];
-      const namedSuit = suits[Math.floor(Math.random() * suits.length)];
+      const namedSuit = selectBestSuitForHand(botHand);
       return { card: specialCard, namedSuit };
     }
   }
 
-  return { card: playable[0] };
+  const chosen = playable[0];
+  if (chosen.value === 20 || chosen.suit === 'whot' || chosen.isWild) {
+    return { card: chosen, namedSuit: selectBestSuitForHand(botHand) };
+  }
+
+  return { card: chosen };
 }
