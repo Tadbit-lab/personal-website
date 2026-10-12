@@ -19,6 +19,13 @@ import './roadmap.css'
 
 const SEED_PROPOSALS = [
   {
+    id: "seed-jackpot",
+    title: "Jackpot Variant (Teams)",
+    description: "4/6/8 player team Whot. Partner with opposite seats, pass cards to stack matching shapes, signal your teammate, and play for the jackpot pot.",
+    tag: "Gameplay",
+    votes: 0,
+  },
+  {
     id: 'seed-0',
     title: 'Spectator Mode',
     description: 'Watch live matches without affecting matchmaking or rankings.',
