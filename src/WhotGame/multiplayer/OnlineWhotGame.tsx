@@ -22,7 +22,19 @@ import RulesModal from '../RulesModal'
 import SuitPicker from '../SuitPicker'
 import TableCenter from '../TableCenter'
 import ChatDrawer from '../ChatDrawer'
-import { isMuted, playCardDrop, playDrawCard, playPenalty, playWhot, playWin } from '../soundEngine'
+import {
+  playCardSlap,
+  playCardDraw,
+  playTurnChime,
+  startHeartbeat,
+  stopHeartbeat,
+  playPenaltyHit,
+  playWhot,
+  playWin,
+  isMuted,
+  toggleMute,
+} from '../audio/soundEngine'
+import { Volume2, VolumeX } from 'lucide-react'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
 import useLiveUserRating from '../useLiveUserRating'
 import { isPickableBadgeId } from '../badges/badgeCatalog'
@@ -147,7 +159,7 @@ function resolveOnlinePlay(state: GameState, playerIndex: number, card: Card, na
   let cardIndex = player.hand.findIndex((handCard) => handCard.id === card.id)
   if (cardIndex < 0) cardIndex = player.hand.findIndex((handCard) => handCard.id.startsWith('hidden-'))
   if (cardIndex < 0) return state
-  if (applyLastCardPenalty(nextState, playerIndex) > 0) playPenalty()
+  if (applyLastCardPenalty(nextState, playerIndex) > 0) playPenaltyHit()
   const previousTopDiscard = nextState.discardPile[nextState.discardPile.length - 1] ?? null
   const previousActiveSuit = nextState.activeSuit
   const previousPendingPenalty = nextState.pendingPenalty
@@ -237,6 +249,31 @@ export default function OnlineWhotGame({
   )
   const topDiscard = gameState.discardPile[gameState.discardPile.length - 1] ?? null
   const currentTurnPlayer = gameState.players[gameState.currentTurnIndex]
+
+  const prevLocalTurnRef = useRef<boolean>(false)
+  useEffect(() => {
+    if (isLocalTurn && !prevLocalTurnRef.current) {
+      playTurnChime()
+    }
+    prevLocalTurnRef.current = isLocalTurn
+  }, [isLocalTurn])
+
+  useEffect(() => {
+    if (gameState.status === 'playing') {
+      const hasOneCard = gameState.players.some((p) => p.hand.length === 1)
+      if (hasOneCard) {
+        startHeartbeat()
+      } else {
+        stopHeartbeat()
+      }
+    } else {
+      stopHeartbeat()
+    }
+
+    return () => {
+      stopHeartbeat()
+    }
+  }, [gameState.players, gameState.status])
 
   useEffect(() => {
     if (gameState.status !== 'game-over' || !matchData.matchId) return
@@ -350,10 +387,13 @@ export default function OnlineWhotGame({
         return next
       })
       setPlayedCount((count) => count + 1)
+      if (card.isWild || card.value === 20) playWhot()
+      else playCardSlap()
       showNotice(`${gameSetup.players.find((player) => player.uid === payload.playerId)?.name ?? 'Opponent'} played ${card.label}.`)
     })
     const offDrew = gameSocket.onOpponentDrewCard((payload) => {
       if (payload.roomId !== gameSetup.roomId) return
+      playCardDraw()
       setGameState((previous) => {
         const playerIndex = previous.players.findIndex((player) => player.id === payload.playerId)
         if (playerIndex < 0) return previous
@@ -453,7 +493,7 @@ export default function OnlineWhotGame({
     }, 5000)
     setGameState(optimisticState)
     if (card.isWild || card.value === 20) playWhot()
-    else playCardDrop()
+    else playCardSlap()
     if (localHand.length === 1) playWin()
     gameSocket.playCard({
       roomId: gameSetup.roomId,
@@ -480,8 +520,8 @@ export default function OnlineWhotGame({
       resolveTurnDraw(next, localPlayerIndex)
       return next
     })
-    playDrawCard()
-    if (wasPenalty) playPenalty()
+    playCardDraw()
+    if (wasPenalty) playPenaltyHit()
     gameSocket.drawCard({ roomId: gameSetup.roomId, playerId: localPlayerUid, count: wasPenalty ? gameState.pendingPenalty : 1 })
   }
 
@@ -533,6 +573,18 @@ export default function OnlineWhotGame({
             <p>Room {matchData.roomId} · {gameState.players.length} players</p>
           </div>
           <div className="whot-header-actions">
+            <button
+              type="button"
+              className={`whot-btn whot-audio-toggle-btn ${muted ? 'is-muted' : ''}`}
+              onClick={() => {
+                const next = toggleMute()
+                setMuted(next)
+              }}
+              aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
+              title={muted ? 'Unmute game audio' : 'Mute game audio'}
+            >
+              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            </button>
             <button type="button" className="whot-btn" onClick={handleOpenRules}>Rules</button>
             <button type="button" className="whot-btn alert" onClick={onLeave}>Leave Match</button>
           </div>

@@ -18,14 +18,19 @@ import {
   resolveChallenge,
 } from './whotDeck'
 import {
-  playCardDrop,
-  playDrawCard,
+  playCardSlap,
+  playCardDraw,
+  playTurnChime,
+  startHeartbeat,
+  stopHeartbeat,
+  playPenaltyHit,
   playChallenge,
-  playPenalty,
   playWin,
   playWhot,
   isMuted,
-} from './soundEngine'
+  toggleMute,
+} from './audio/soundEngine'
+import { Volume2, VolumeX } from 'lucide-react'
 import { OpponentSeat, EmptySeat } from './OpponentBar'
 import OpponentBar from './OpponentBar'
 import ChatDrawer from './ChatDrawer'
@@ -163,6 +168,33 @@ const WhotGame: React.FC = () => {
     return () => window.clearTimeout(timer)
   }, [gameState])
 
+  const prevTurnRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (gameState.status === 'playing') {
+      if (gameState.currentTurnIndex === 0 && prevTurnRef.current !== 0) {
+        playTurnChime()
+      }
+    }
+    prevTurnRef.current = gameState.currentTurnIndex
+  }, [gameState.currentTurnIndex, gameState.status])
+
+  useEffect(() => {
+    if (gameState.status === 'playing') {
+      const hasOneCard = gameState.players.some((p) => p.hand.length === 1)
+      if (hasOneCard) {
+        startHeartbeat()
+      } else {
+        stopHeartbeat()
+      }
+    } else {
+      stopHeartbeat()
+    }
+
+    return () => {
+      stopHeartbeat()
+    }
+  }, [gameState.players, gameState.status])
+
   useEffect(() => {
     setSelectedCardId(null)
   }, [currentTurnIndex])
@@ -283,7 +315,7 @@ const WhotGame: React.FC = () => {
       }
 
       const outcome = resolveChallenge(state, 0)
-      playPenalty()
+      playPenaltyHit()
       if (!outcome.wasIllegal && state.pendingPlay) {
         return commitPendingPlay(state, state.pendingPlay)
       }
@@ -314,7 +346,7 @@ const WhotGame: React.FC = () => {
             turnLog: [...prev.turnLog],
           }
           const outcome = resolveChallenge(state, botIdx)
-          playPenalty()
+          playPenaltyHit()
           if (!outcome.wasIllegal && state.pendingPlay) {
             return commitPendingPlay(state, state.pendingPlay)
           }
@@ -343,7 +375,7 @@ const WhotGame: React.FC = () => {
     if (card.isWild || card.value === 20) {
       playWhot()
     } else {
-      playCardDrop()
+      playCardSlap()
     }
 
     setGameState((prev) => {
@@ -416,7 +448,7 @@ const WhotGame: React.FC = () => {
           players: prev.players.map((player) => ({ ...player, hand: [...player.hand] })),
           turnLog: [...prev.turnLog],
         }
-        if (applyLastCardPenalty(state, 0) > 0) playPenalty()
+        if (applyLastCardPenalty(state, 0) > 0) playPenaltyHit()
         return state
       })
     }
@@ -443,7 +475,7 @@ const WhotGame: React.FC = () => {
 
   const handleDrawCard = () => {
     if (!isHumanTurn || hasDrawnThisTurn) return
-    playDrawCard()
+    playCardDraw()
 
     setGameState((prev) => {
       const state = {
@@ -456,7 +488,7 @@ const WhotGame: React.FC = () => {
 
       const isPenaltyDraw = state.pendingPenalty > 0
       resolveTurnDraw(state, 0)
-      if (isPenaltyDraw) playPenalty()
+      if (isPenaltyDraw) playPenaltyHit()
       return state
     })
   }
@@ -537,7 +569,7 @@ const WhotGame: React.FC = () => {
           if (card.isWild || card.value === 20) {
             playWhot()
           } else {
-            playCardDrop()
+            playCardSlap()
           }
 
           if (ai.hand.length === 2) {
@@ -589,10 +621,10 @@ const WhotGame: React.FC = () => {
           }
         } else {
           // Draw from Market
-          playDrawCard()
+          playCardDraw()
           const wasPenaltyDraw = state.pendingPenalty > 0
           resolveTurnDraw(state, aiPlayerIndex, true)
-          if (wasPenaltyDraw) playPenalty()
+          if (wasPenaltyDraw) playPenaltyHit()
           const speech = speakBotEvent(ai.id, ai.name, 'whenForcedToDraw')
           state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomMessage(getBot(ai.botTier), 'whenForcedToDraw')}`)
           return deferTurnAdvanceUntilDialogueEnds(state, aiPlayerIndex)
@@ -636,6 +668,18 @@ const WhotGame: React.FC = () => {
           <p>54-card deck · General Market · Hold On · Pick 2/3 · Suspension · Wild 20</p>
         </div>
         <div className="whot-header-actions">
+          <button
+            type="button"
+            className={`whot-btn whot-audio-toggle-btn ${muted ? 'is-muted' : ''}`}
+            onClick={() => {
+              const next = toggleMute()
+              setMutedState(next)
+            }}
+            aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
+            title={muted ? 'Unmute game audio' : 'Mute game audio'}
+          >
+            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
           <button type="button" className="whot-btn" onClick={() => setShowSetup(true)}>
             Setup
           </button>

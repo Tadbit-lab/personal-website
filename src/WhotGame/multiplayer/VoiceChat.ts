@@ -1,4 +1,5 @@
 import { gameSocket } from './GameSocket'
+import { soundEngine } from '../audio/soundEngine'
 
 export type VoiceChatStatus = 'connecting' | 'connected' | 'muted' | 'mic-denied' | 'error' | 'off'
 
@@ -21,6 +22,10 @@ export class VoiceChat {
   private analyser: AnalyserNode | null = null
   private speakingFrame: number | null = null
   private speakingListener: ((speaking: boolean) => void) | null = null
+  private incomingAudioContext: AudioContext | null = null
+  private incomingAnalyser: AnalyserNode | null = null
+  private incomingSpeakingFrame: number | null = null
+  private isIncomingSpeaking = false
 
   private readonly iceServers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -75,6 +80,7 @@ export class VoiceChat {
         }
         this.remoteAudio.srcObject = remoteStream
         void this.remoteAudio.play().catch(() => {})
+        this.startIncomingVoiceMonitor(remoteStream)
       }
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
@@ -228,6 +234,50 @@ export class VoiceChat {
     }
   }
 
+  private startIncomingVoiceMonitor(stream: MediaStream): void {
+    if (this.incomingSpeakingFrame !== null) {
+      window.cancelAnimationFrame(this.incomingSpeakingFrame)
+      this.incomingSpeakingFrame = null
+    }
+    if (this.incomingAudioContext) {
+      void this.incomingAudioContext.close().catch(() => {})
+      this.incomingAudioContext = null
+    }
+
+    try {
+      const AudioContextConstructor = window.AudioContext
+      if (!AudioContextConstructor) return
+      this.incomingAudioContext = new AudioContextConstructor()
+      const source = this.incomingAudioContext.createMediaStreamSource(stream)
+      this.incomingAnalyser = this.incomingAudioContext.createAnalyser()
+      this.incomingAnalyser.fftSize = 512
+      source.connect(this.incomingAnalyser)
+      const samples = new Uint8Array(this.incomingAnalyser.fftSize)
+
+      const inspectIncomingLevel = () => {
+        if (!this.incomingAnalyser) return
+        this.incomingAnalyser.getByteTimeDomainData(samples)
+        let energy = 0
+        for (const sample of samples) {
+          const amplitude = (sample - 128) / 128
+          energy += amplitude * amplitude
+        }
+        const isSpeaking = Math.sqrt(energy / samples.length) > 0.035
+        if (isSpeaking !== this.isIncomingSpeaking) {
+          this.isIncomingSpeaking = isSpeaking
+          soundEngine.setVoiceDucking(isSpeaking)
+        }
+        this.incomingSpeakingFrame = window.requestAnimationFrame(inspectIncomingLevel)
+      }
+      void this.incomingAudioContext.resume().then(inspectIncomingLevel).catch(() => {})
+    } catch {
+      if (this.isIncomingSpeaking) {
+        this.isIncomingSpeaking = false
+        soundEngine.setVoiceDucking(false)
+      }
+    }
+  }
+
   subscribeSpeaking(listener: (speaking: boolean) => void): () => void {
     this.speakingListener = listener
     return () => {
@@ -305,6 +355,16 @@ export class VoiceChat {
     if (this.audioContext) void this.audioContext.close().catch(() => {})
     this.audioContext = null
     this.speakingListener?.(false)
+
+    if (this.incomingSpeakingFrame !== null) window.cancelAnimationFrame(this.incomingSpeakingFrame)
+    this.incomingSpeakingFrame = null
+    this.incomingAnalyser = null
+    if (this.incomingAudioContext) void this.incomingAudioContext.close().catch(() => {})
+    this.incomingAudioContext = null
+    if (this.isIncomingSpeaking) {
+      this.isIncomingSpeaking = false
+      soundEngine.setVoiceDucking(false)
+    }
     if (this.pc) {
       this.pc.onicecandidate = null
       this.pc.ontrack = null

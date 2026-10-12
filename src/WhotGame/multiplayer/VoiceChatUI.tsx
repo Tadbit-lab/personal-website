@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Mic, MicOff } from 'lucide-react'
 import { voiceChat, type VoiceChatStatus } from './VoiceChat'
+import { soundEngine } from '../audio/soundEngine'
 import './voicechat.css'
 
 interface VoiceChatUIProps {
@@ -65,6 +66,7 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
       if (roomId) {
         voiceChat.destroy()
       }
+      soundEngine.setVoiceDucking(false)
     }
   }, [roomId, start])
 
@@ -83,6 +85,7 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
 
   const stop = () => {
     voiceChat.endCall()
+    soundEngine.setVoiceDucking(false)
     setStatus('off')
   }
 

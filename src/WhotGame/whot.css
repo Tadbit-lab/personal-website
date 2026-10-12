@@ -438,6 +438,59 @@
   flex-wrap: wrap;
 }
 
+/* Neumorphic audio toggle button */
+.whot-btn.whot-audio-toggle-btn {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #171d1c;
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  color: #2dd4bf;
+  box-shadow: 3px 3px 6px rgba(0, 0, 0, 0.45), -2px -2px 5px rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+}
+
+.whot-btn.whot-audio-toggle-btn:hover {
+  background: #1c2422;
+  border-color: rgba(45, 212, 191, 0.5);
+  box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.55), -1px -1px 3px rgba(255, 255, 255, 0.07);
+  transform: translateY(-1px);
+}
+
+.whot-btn.whot-audio-toggle-btn:active {
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.6), inset -1px -1px 3px rgba(255, 255, 255, 0.05);
+  transform: translateY(1px);
+}
+
+.whot-btn.whot-audio-toggle-btn.is-muted {
+  background: #131716;
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #f87171;
+  box-shadow: inset 1px 1px 4px rgba(0, 0, 0, 0.55), inset -1px -1px 2px rgba(255, 255, 255, 0.03);
+}
+
+.whot-btn.whot-audio-toggle-btn.is-muted:hover {
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+@media (max-width: 768px) {
+  .whot-header-actions .whot-btn.whot-audio-toggle-btn {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+}
+
 /* ─── 5. OVAL TABLE GRID ─────────────────────────────────────────────────── */
 /* The table glass is chrome; card faces explicitly opt out of it below. */
 
