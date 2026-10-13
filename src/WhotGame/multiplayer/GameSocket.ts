@@ -210,6 +210,7 @@ export interface AdminPacket {
 class GameSocket {
   private socket: Socket | null = null
   private readonly latestGameStates = new Map<string, GameStatePayload>()
+  private readonly latestRoomUpdates = new Map<string, RoomUpdatePayload>()
   private readonly latestHands = new Map<string, NonNullable<MatchFoundPayload['hand']>>()
   private reconnectPlayerData: Partial<PlayerData> | null = null
   private resumeInFlight = false
@@ -336,6 +337,7 @@ class GameSocket {
     this.socket?.disconnect()
     this.socket = null
     this.latestGameStates.clear()
+    this.latestRoomUpdates.clear()
     this.latestHands.clear()
     this.reconnectPlayerData = null
     this.reconnectingState = false
