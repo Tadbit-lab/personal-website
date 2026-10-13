@@ -127,12 +127,17 @@ export default function MatchmakingScreen() {
     })
 
     const offRoomUpdate = gameSocket.onRoomUpdate((payload: RoomUpdatePayload) => {
-      if (payload.state === 'playing' || payload.state === 'ended') return
+      if (!payload || !payload.roomId) return
       setRoomId(payload.roomId)
-      setPlayers(payload.players)
-      setRoomHostUid(payload.hostUid || payload.players.find((player) => player.isHost)?.uid || '')
+      setPlayers(payload.players || [])
+      setRoomHostUid(payload.hostUid || payload.players?.find((player) => player.isHost)?.uid || "")
       if (payload.settings) setRoomSettings(payload.settings)
-      setStatus('lobby')
+
+      if (payload.state === "playing") {
+        setStatus("matched")
+      } else if (payload.state !== "ended") {
+        setStatus("lobby")
+      }
     })
 
     const offHostChanged = gameSocket.onHostChanged((payload) => {
@@ -176,7 +181,24 @@ export default function MatchmakingScreen() {
     })
 
     const offGameState = gameSocket.onGameState((gameState) => {
-      setMatchData((prev) => prev?.roomId === gameState.roomId ? { ...prev, gameState } : prev)
+      if (!gameState || !gameState.roomId) return
+      setRoomId(gameState.roomId)
+      setPlayers(gameState.players || [])
+      setMatchData((prev) => {
+        if (!prev || prev.roomId !== gameState.roomId) {
+          return {
+            roomId: gameState.roomId,
+            players: gameState.players || [],
+            startsFirst: gameState.currentTurnUid === currentUser?.uid,
+            startingPlayerUid: gameState.currentTurnUid,
+            gameState,
+          }
+        }
+        return { ...prev, gameState }
+      })
+      if (gameState.status === "playing") {
+        setStatus("matched")
+      }
     })
 
     const offActionError = gameSocket.onActionError((err: unknown) => {
