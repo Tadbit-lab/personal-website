@@ -4,6 +4,19 @@ import { clearAnnouncement, publishAnnouncement, publishAnnouncements } from '..
 
 const SERVER_URL = import.meta.env.VITE_GAME_SERVER_URL ?? 'http://localhost:3001'
 
+/**
+ * Generates an unambiguous 6-character room code.
+ * Strips confusing characters: 0, O, 1, I, L.
+ */
+export function generateRoomCode(length = 6): string {
+  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+  let result = ''
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return result
+}
+
 export interface PlayerData {
   uid: string
   displayName: string
@@ -200,6 +213,7 @@ class GameSocket {
   private readonly latestHands = new Map<string, NonNullable<MatchFoundPayload['hand']>>()
   private reconnectPlayerData: Partial<PlayerData> | null = null
   private resumeInFlight = false
+  private reconnectingState = false
 
   private async resumeActiveMatch(): Promise<void> {
     if (!this.socket?.connected || !this.reconnectPlayerData || this.resumeInFlight) return
@@ -228,34 +242,54 @@ class GameSocket {
         transports: ['websocket', 'polling'],
         autoConnect: false,
       })
-      this.socket.on('connect', () => { void this.resumeActiveMatch() })
+
+      this.socket.on('connect', () => {
+        this.reconnectingState = false
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('whot:socket-connected'))
+        }
+        void this.resumeActiveMatch()
+      })
+
+      this.socket.io.on('reconnect_attempt', () => {
+        this.reconnectingState = true
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('whot:socket-reconnecting'))
+        }
+      })
+
+      this.socket.io.on('reconnect', () => {
+        this.reconnectingState = false
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('whot:socket-reconnected'))
+        }
+      })
+
       const handleAnnouncement = (payload: unknown) => {
         if (typeof window !== 'undefined') publishAnnouncement(payload)
       }
       this.socket.on('admin_broadcast', handleAnnouncement)
 
-      // --- REAL ADMIN VOICE BROADCAST PLAYBACK LISTENER ---
-      const handleVoiceBroadcast = (payload: any) => {
-        if (!payload || !payload.audioUrl) return;
+      const handleVoiceBroadcast = (payload: { audioUrl?: string; id?: string; priority?: string }) => {
+        if (!payload || !payload.audioUrl) return
         try {
-          const audio = new Audio(payload.audioUrl);
-          audio.volume = 1.0;
-          audio.play().catch(err => console.warn('Autoplay prevented voice announcement:', err));
+          const audio = new Audio(payload.audioUrl)
+          audio.volume = 1.0
+          audio.play().catch((err) => console.warn('Autoplay prevented voice announcement:', err))
         } catch (e) {
-          console.warn('Voice playback error:', e);
+          console.warn('Voice playback error:', e)
         }
         if (typeof window !== 'undefined') {
           publishAnnouncement({
             id: payload.id || `voice-${Date.now()}`,
             priority: payload.priority || 'urgent',
             message: 'Admin Voice Announcement',
-            sticky: true
-          });
+            sticky: true,
+          })
         }
-      };
+      }
 
-      this.socket.on('admin_voice_broadcast', handleVoiceBroadcast);
-
+      this.socket.on('admin_voice_broadcast', handleVoiceBroadcast)
       this.socket.on('server_announcement', handleAnnouncement)
       this.socket.on('admin_announcement', handleAnnouncement)
       this.socket.on('server_announcements', (payload: unknown) => {
@@ -304,10 +338,15 @@ class GameSocket {
     this.latestGameStates.clear()
     this.latestHands.clear()
     this.reconnectPlayerData = null
+    this.reconnectingState = false
   }
 
   get isConnected(): boolean {
     return this.socket?.connected ?? false
+  }
+
+  get isReconnecting(): boolean {
+    return this.reconnectingState
   }
 
   get rawSocket(): Socket | null {
@@ -373,7 +412,7 @@ class GameSocket {
       user.email?.split('@')[0] ||
       'Player'
 
-    const targetRoomId = (roomId || Math.random().toString(36).substring(2, 8)).trim().toUpperCase()
+    const targetRoomId = (roomId || generateRoomCode()).trim().toUpperCase()
 
     const payload = {
       idToken,
@@ -441,6 +480,8 @@ class GameSocket {
 
   leaveRoom(roomId: string): void {
     this.socket?.emit('leave_room', { roomId })
+    this.latestGameStates.delete(roomId)
+    this.latestHands.delete(roomId)
   }
 
   startGame(data: { roomId: string }): void {
