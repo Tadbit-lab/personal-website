@@ -18,6 +18,7 @@ interface ReplayPlayer {
 }
 
 interface ReplayMatch {
+  turns?: ReplayTurn[]
   id: string
   players: ReplayPlayer[]
   participantUids?: string[]
@@ -330,7 +331,7 @@ export default function MatchReplayPage() {
           )
           if (!cancelled) {
             setMatch(response.match)
-            setTurns(safeArray<ReplayTurn>(response.turns))
+            setTurns(safeArray<ReplayTurn>(response.turns?.length ? response.turns : (response.match as { turns?: ReplayTurn[] })?.turns))
           }
           return
         }
@@ -349,7 +350,7 @@ export default function MatchReplayPage() {
         ))
         if (!cancelled) {
           setMatch(matchData)
-          setTurns(turnsSnapshot.docs.map((turn) => turn.data() as ReplayTurn))
+          const loadedTurns = turnsSnapshot.docs.map((turn) => turn.data() as ReplayTurn); setTurns(loadedTurns.length > 0 ? loadedTurns : ((matchData as { turns?: ReplayTurn[] }).turns || []));
         }
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : 'Could not load this replay.')
