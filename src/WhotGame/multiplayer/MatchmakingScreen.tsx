@@ -50,6 +50,7 @@ export default function MatchmakingScreen() {
   const [matchData, setMatchData] = useState<MatchFoundPayload | null>(null)
   const [hostNotice, setHostNotice] = useState('')
   const [maintenanceMode, setMaintenanceMode] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [autoFillQueueWithBots, setAutoFillQueueWithBots] = useState(false)
   const [isReconnecting, setIsReconnecting] = useState(false)
 
@@ -279,12 +280,13 @@ export default function MatchmakingScreen() {
 
   // Action: Create Private Room as Host
   const handleCreateRoom = async () => {
-    if (!currentUser) return
+    if (!currentUser || isSubmitting) return
     if (maintenanceMode && !isAdmin) {
       setErrorMessage('Online play is temporarily unavailable for maintenance.')
       return
     }
     setErrorMessage('')
+    setIsSubmitting(true)
 
     const hostPlayer: RoomPlayer = {
       uid: currentUser.uid,
@@ -312,10 +314,13 @@ export default function MatchmakingScreen() {
       setRoomHostUid(currentUser.uid)
       setHostNotice('')
       setRoomSettings({ minPlayers: 2, maxPlayers: 6, startingHandSize: 6, decks: 1 })
+      setStatus('lobby')
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to create room'
       setErrorMessage(msg)
       setStatus('error')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -579,7 +584,7 @@ export default function MatchmakingScreen() {
                     type="button"
                     className="mm-btn-secondary"
                     onClick={handleCreateRoom}
-                    disabled={maintenanceMode && !isAdmin}
+                    disabled={isSubmitting || (maintenanceMode && !isAdmin)}
                   >
                     <Plus size={16} />
                     <span>Create New Room with Code</span>
@@ -594,7 +599,7 @@ export default function MatchmakingScreen() {
                     type="button"
                     className="mm-btn-primary"
                     onClick={handleFindMatch}
-                    disabled={maintenanceMode && !isAdmin}
+                    disabled={isSubmitting || (maintenanceMode && !isAdmin)}
                   >
                     <Search size={16} />
                     <span>Find Quick Match (Random Queue)</span>
@@ -607,7 +612,7 @@ export default function MatchmakingScreen() {
             {status === 'searching' && (
               <div className="mm-state-searching">
                 <div className="mm-pulse-ring" aria-hidden="true">
-                  <Loader2 size={32} className="icon-spin text-teal" />
+                  <div className="mm-searching-dot" />
                 </div>
 
                 <h2 className="mm-title">
