@@ -1027,3 +1027,86 @@
   .mm-private-card:hover { border-color: rgba(99, 214, 173, .38); }
   .mm-btn-secondary:hover, .mm-btn-join:hover:not(:disabled) { transform: translateY(-1px); }
 }
+
+
+/* =========================================================
+   MM Queue Fallback Prompt & Neomorphic Buttons
+   ========================================================= */
+
+.mm-queue-fallback-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  margin: 16px 0;
+  border-radius: 14px;
+  background: rgba(23, 29, 28, 0.9);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow: 6px 6px 16px #0b0e0d, -6px -6px 16px #1f2624;
+  color: #e4ebe7;
+  font-size: 13px;
+  text-align: center;
+  animation: mm-fade-in 0.25s ease;
+}
+
+.mm-queue-fallback-card > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #f5f0e8;
+  font-weight: 500;
+}
+
+.mm-fallback-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  width: 100%;
+}
+
+.mm-btn-fallback {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  background: #171d1c;
+  color: #f5f0e8;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 4px 4px 10px #0b0e0d, -4px -4px 10px #1f2624;
+  transition: transform 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mm-btn-fallback:hover {
+  border-color: #2dd4bf;
+  color: #2dd4bf;
+  transform: translateY(-1px);
+  box-shadow: 6px 6px 14px #0b0e0d, -6px -6px 14px #1f2624;
+}
+
+.mm-btn-fallback:active {
+  box-shadow: inset 3px 3px 6px #0b0e0d, inset -3px -3px 6px #1f2624;
+  transform: translateY(0);
+}
+
+.text-amber {
+  color: #f59e0b !important;
+}
+
+.text-teal {
+  color: #2dd4bf !important;
+}
+
+.text-red {
+  color: #ef4444 !important;
+}
