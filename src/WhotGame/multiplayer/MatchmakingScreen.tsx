@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import {
@@ -36,6 +36,7 @@ export default function MatchmakingScreen() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
 
+  const manualLeaveRef = useRef<string | null>(null)
   const [status, setStatus] = useState<'idle' | 'searching' | 'matched' | 'lobby' | 'error'>('idle')
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [roomId, setRoomId] = useState<string>('')
@@ -183,6 +184,9 @@ export default function MatchmakingScreen() {
 
     const offGameState = gameSocket.onGameState((gameState) => {
       if (!gameState || !gameState.roomId) return
+      // Ignore stale broadcasts from a room the player deliberately left,
+      // otherwise a late game-state packet can remount the old, frozen game.
+      if (manualLeaveRef.current === gameState.roomId) return
       setRoomId(gameState.roomId)
       setPlayers(gameState.players || [])
       setMatchData((prev) => {
@@ -245,6 +249,7 @@ export default function MatchmakingScreen() {
       return
     }
     setErrorMessage('')
+    manualLeaveRef.current = null
     setStatus('searching')
 
     const selfPlayer: RoomPlayer = {
@@ -418,7 +423,10 @@ export default function MatchmakingScreen() {
   }, [status, roomId])
 
   const handleLeaveMatch = () => {
-    if (roomId) gameSocket.leaveRoom(roomId)
+    if (roomId) {
+      manualLeaveRef.current = roomId
+      gameSocket.leaveRoom(roomId)
+    }
     gameSocket.disconnect()
     setStatus('idle')
     setRoomId('')

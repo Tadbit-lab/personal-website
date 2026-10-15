@@ -246,6 +246,7 @@ export default function OnlineWhotGame({
   const localPlayerIndex = gameState.players.findIndex((player) => player.id === localPlayerUid)
   const localPlayer = gameState.players[localPlayerIndex]
   const localHand = localPlayer?.hand ?? []
+  const wonMatch = gameState.status === 'game-over' && (winnerUid === localPlayerUid || localHand.length === 0)
   const isLocalTurn = gameState.status === 'playing'
     && gameState.players[gameState.currentTurnIndex]?.id === localPlayerUid
   const opponents = useMemo(
@@ -356,7 +357,20 @@ export default function OnlineWhotGame({
     const offGameState = gameSocket.onGameState((snapshot) => {
       if (snapshot.roomId !== gameSetup.roomId) return
       setPlayedCount(snapshot.playedCount)
-      if (snapshot.status === 'ended' && snapshot.winnerUid) setWinnerUid(snapshot.winnerUid)
+      if (snapshot.status === 'ended') {
+        // Server marked the match ended. If it omitted a winner (e.g. the
+        // WHOT-20 last-card flow), trust our own hand state: empty hand = we won.
+        const localHasNoCards = confirmedState.current.players
+          .find((player) => player.id === localPlayerUid)?.hand.length === 0
+        const resolvedWinnerUid = snapshot.winnerUid || (localHasNoCards ? localPlayerUid : '')
+        if (resolvedWinnerUid) setWinnerUid(resolvedWinnerUid)
+        // Make sure the result reaches the server so the match is recorded
+        // in history and ELO/stats are updated (dedup with gameEndedSent).
+        if (!gameEndedSent.current && resolvedWinnerUid) {
+          gameEndedSent.current = true
+          gameSocket.gameOver({ roomId: gameSetup.roomId, winnerId: resolvedWinnerUid })
+        }
+      }
       const pendingMove = pendingMoveRef.current
       const acknowledgedMove = pendingMove && snapshot.discardTop?.id === pendingMove.cardId
         ? pendingMove
@@ -541,7 +555,7 @@ export default function OnlineWhotGame({
   }
 
   const handleToggleLastCard = () => {
-    if (!localPlayer || localHand.length !== 2) return
+    if (!localPlayer || localHand.length < 1 || localHand.length > 2) return
     const calledLastCard = !localPlayer.calledLastCard
     setGameState((previous) => {
       const next = cloneGameState(previous)
@@ -692,16 +706,16 @@ export default function OnlineWhotGame({
             summary={{
               matchId: matchData.matchId,
               oldRating: userRating,
-              newRating: winnerUid === localPlayerUid ? userRating + 20 : Math.max(800, userRating - 12),
-              ratingDelta: winnerUid === localPlayerUid ? 20 : -12,
-              rankTierTitle: winnerUid === localPlayerUid ? 'HUSTLE' : 'AREA',
-              rankTierColor: winnerUid === localPlayerUid ? '#f3bd61' : '#52cdb0',
+              newRating: wonMatch ? userRating + 20 : Math.max(800, userRating - 12),
+              ratingDelta: wonMatch ? 20 : -12,
+              rankTierTitle: wonMatch ? 'HUSTLE' : 'AREA',
+              rankTierColor: wonMatch ? '#f3bd61' : '#52cdb0',
               playstyleTags: ['Aggressor', 'Tactician'],
-              coachTip: winnerUid === localPlayerUid
+              coachTip: wonMatch
                 ? 'Excellent checkout sequence! Managing your penalty cards kept pressure on opponents.'
                 : `Hand valuation: ${calculateHandPoints(localHand)} pts remaining. Holding a Whot 20 wildcard for late-game control will increase your checkout rate.`,
-              unlockedAchievements: winnerUid === localPlayerUid ? ['first_win'] : [],
-              isWinner: winnerUid === localPlayerUid,
+              unlockedAchievements: wonMatch ? ['first_win'] : [],
+              isWinner: wonMatch,
               isAdmin: localPlayerIsAdmin
             }}
             onNextMatch={onLeave}
