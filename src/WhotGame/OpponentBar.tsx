@@ -41,7 +41,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({ player, isCurrentTur
       style={{ borderLeft: `4px solid ${rankTier.color}` }}
     >
       {emote && <span className="whot-player-emote" aria-label={`Opponent emote: ${emote}`}><EmoteGlyph id={emote} /></span>}
-      {thought && !eliminated && <div className="whot-opponent-thought">{thought}</div>}
+      {thought && !eliminated && <div className="whot-opponent-thought mm-bot-taunt-bubble">{thought}</div>}
       <div className="whot-opponent-header">
         {player.isHuman ? (
           <PlayerIdentityBadge

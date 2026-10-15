@@ -46,6 +46,7 @@ import {
   getBot,
   getRandomMessage,
   getRandomTrashTalk,
+  getRandomReaction,
   getCardActionReaction,
   ReactionEvent,
   BotReaction,
@@ -570,6 +571,8 @@ const WhotGame: React.FC = () => {
             opponentHandCount: state.players.find((p) => p.isHuman)?.hand.length || 4,
             pendingPenalty: state.pendingPenalty,
             penaltyType: state.penaltyType,
+            playerElo: userRating,
+            botDifficulty: ai.botTier,
           })
 
           if (botDecision && botDecision.card) {
@@ -596,12 +599,17 @@ const WhotGame: React.FC = () => {
 
             // Use getCardActionReaction to pick the EXACT matching voice reaction and suit callout!
             const reaction = getCardActionReaction(ai.name, card, isDefending, namedSuit)
+            const event = reactionEventForCard(card.value, isDefending)
 
-            if (Math.random() < 0.20 && !isDefending && card.value !== 20) {
+            // Ruthless taunt: 15% chance to fire trash-talk BEFORE the card hits the table
+            if (ai.botTier === 'ruthless' && Math.random() < 0.15) {
+              const taunt = getRandomReaction(ai.name, 'randomTrashTalk') ?? getRandomTrashTalk(personality)
+              showBotThought(ai.id, taunt.subtitle, 3500)
+              state.turnLog.push(`${ai.name}: ${taunt.subtitle}`)
+            } else if (Math.random() < 0.20 && !isDefending && card.value !== 20) {
               const speech = speakBotEvent(ai.id, ai.name, 'randomTrashTalk')
               state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? getRandomTrashTalk(personality)}`)
             } else {
-              const event = reactionEventForCard(card.value, isDefending)
               const speech = speakBotEvent(ai.id, ai.name, event, namedSuit ?? undefined, reaction)
               state.turnLog.push(`${ai.name}: ${speech?.subtitle ?? reaction?.subtitle ?? getRandomMessage(personality, event)}`)
             }
@@ -653,7 +661,7 @@ const WhotGame: React.FC = () => {
       if (timer !== null) window.clearTimeout(timer)
       if (timer === null) isProcessingAi.current = false
     }
-  }, [currentTurnIndex, status, currentPlayer, commitPendingPlay])
+  }, [currentTurnIndex, status, currentPlayer, commitPendingPlay, userRating])
 
   const handleStartCustomGame = (newMode: GameMode, botTiers: Record<string, BotTier>) => {
     setConfiguredMode(newMode)
