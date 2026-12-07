@@ -371,7 +371,6 @@ export function resolveCommittedPlay(state: GameState, play: PendingPlay): Playe
   } else if (card.value === 8) {
     state.activeSuit = null
     const skippedPlayers = card.suit === 'stars' ? 2 : 1
-    const nextPlayerIndex = (playerIndex + 1) % state.players.length
     const skippedNames = Array.from({ length: skippedPlayers }, (_, offset) => state.players[(playerIndex + offset + 1) % state.players.length].name)
     state.turnLog.push(`Action: ${player.name} played ${card.suit === 'stars' ? 'Star ' : ''}Suspension (8). ${skippedNames.join(' and ')} ${skippedPlayers === 1 ? 'is' : 'are'} suspended.`)
     state.currentTurnIndex = (playerIndex + skippedPlayers + 1) % state.players.length
