@@ -53,7 +53,7 @@
 /* Wild 20: solid gold — both stops fully opaque */
 .whot-card.is-wild {
   background-color: #d9b64a;
-  background-image: linear-gradient(160deg, #d9b64a 0%, #b8912f 100%);
+  background-image: none;
   border: 2px solid #8c6a1a;
   opacity: 1;
   isolation: isolate;
@@ -73,13 +73,7 @@
 .whot-deck-layer,
 .whot-deck-top {
   background-color: #1e2530;
-  background-image: repeating-linear-gradient(
-    45deg,
-    #1e2530,
-    #1e2530 4px,
-    #262d3a 4px,
-    #262d3a 8px
-  );
+  background-image: none;
   border: 1px solid var(--border-color);
   opacity: 1;
   isolation: isolate;
@@ -220,19 +214,19 @@
 .shape-circle {
   width: 12px; height: 12px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, #2f3634 0%, #101414 100%);
+  background: #202725;
 }
 
 .shape-square {
   width: 11px; height: 11px;
-  background: radial-gradient(circle at 40% 40%, #2f3634 0%, #101414 100%);
+  background: #202725;
   border-radius: 1px;
 }
 
 .shape-triangle {
   width: 13px; height: 12px;
   clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
-  background: radial-gradient(circle at 50% 50%, #2f3634 0%, #101414 100%);
+  background: #202725;
 }
 
 .shape-cross {
@@ -244,7 +238,7 @@
 .shape-cross::after {
   content: '';
   position: absolute;
-  background: radial-gradient(circle at 40% 40%, #2f3634 0%, #101414 100%);
+  background: #202725;
   border-radius: 1px;
 }
 
@@ -349,9 +343,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.38) 100%),
-    linear-gradient(180deg, rgba(10,14,20,0.22) 0%, rgba(10,14,20,0.42) 100%);
+  background: rgba(7, 13, 11, .34);
   pointer-events: none;
   z-index: 0;
 }
@@ -661,7 +653,7 @@
   position: absolute;
   inset: -12px;
   border-radius: calc(var(--radius) + 8px);
-  background: radial-gradient(circle, rgba(99,214,173,0.2) 0%, transparent 70%);
+  background: none;
   pointer-events: none;
   z-index: -1;
 }
@@ -1870,7 +1862,7 @@
     height: 70px;
     border: 1px solid color-mix(in srgb, var(--border-color) 35%, transparent);
     border-radius: 50%;
-    background: radial-gradient(circle, color-mix(in srgb, var(--teal) 12%, transparent), transparent 68%);
+    background: none;
     z-index: -1;
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
@@ -2164,7 +2156,7 @@
 
   .whot-card.is-wild {
     background-color: #d9b64a !important;
-    background-image: linear-gradient(160deg, #d9b64a 0%, #b8912f 100%) !important;
+    background-image: none !important;
   }
 
   .whot-card-corner {
@@ -2415,12 +2407,12 @@
   .taps-hint { display: none; }
 }
 
-.card-back-classic { background-color: #172b43 !important; background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(117,169,203,.24) 7px 8px) !important; }
-.card-back-ankara { background-color: #163d37 !important; background-image: repeating-conic-gradient(rgba(189,105,77,.55) 0 25%, transparent 0 50%) !important; background-size: 16px 16px !important; }
-.card-back-gold_foil { background-color: #17191a !important; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(212,175,55,.55) 9px 10px) !important; }
-.card-back-midnight_neon { background-color: #111c26 !important; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(22,123,121,.72) 9px 10px) !important; }
-.card-back-naija_stripe { background-color: #f2f0e9 !important; background-image: linear-gradient(90deg,#08784f 0 33%,transparent 33% 66%,#08784f 66%) !important; }
-.card-back-obsidian { background-color: #101112 !important; background-image: linear-gradient(145deg,#292e30,#090a0b) !important; }
+.card-back-classic { background-color: #172b43 !important; background-image: none !important; }
+.card-back-ankara { background-color: #163d37 !important; background-image: none !important; }
+.card-back-gold_foil { background-color: #17191a !important; background-image: none !important; }
+.card-back-midnight_neon { background-color: #111c26 !important; background-image: none !important; }
+.card-back-naija_stripe { background-color: #08784f !important; background-image: none !important; }
+.card-back-obsidian { background-color: #101112 !important; background-image: none !important; }
 .game-table.table-theme-lagos_green { --panel: #164b39; --border-color: #317a5e; }
 .game-table.table-theme-warri_emerald { --panel: #103e38; --border-color: #277b68; }
 .game-table.table-theme-royal_gold { --panel: #35301b; --border-color: #8b7130; }
@@ -2473,7 +2465,7 @@
   left: 0;
   right: 0;
   z-index: 120;
-  background: linear-gradient(to top, #0b1210 80%, rgba(11,18,16,0.92) 95%, transparent);
+  background: #0b1210;
   border-top-left-radius: 18px;
   border-top-right-radius: 18px;
   padding: 6px 0 env(safe-area-inset-bottom, 12px);
@@ -2513,4 +2505,42 @@
 }
 .whot-hand-scroll-row .whot-card-wrapper.selected {
   transform: translateY(-14px);
+}
+
+/* Solid color treatment across cards and tables, with visible interaction cues. */
+.whot-card.is-wild { background-color: #d9b64a; background-image: none !important; }
+.whot-card-mini-back,
+.whot-deck-layer,
+.whot-deck-top,
+.card-back-classic,
+.card-back-ankara,
+.card-back-gold_foil,
+.card-back-midnight_neon,
+.card-back-naija_stripe,
+.card-back-obsidian { background-image: none !important; }
+.shape-circle,
+.shape-square,
+.shape-triangle,
+.shape-cross::before,
+.shape-cross::after { background: #202725; }
+.whot-page::before { background: rgba(7, 13, 11, .34); }
+.whot-opponent-seat.active-turn::before { background: none; }
+.panel-discard-pile::before { background: none; }
+.whot-hand-mobile-sheet { background: #0b1210; }
+
+.whot-card-wrapper.playable:focus-within .whot-card,
+.whot-controls-bar :is(button, a):focus-visible {
+  outline: 2px solid #f3bd61;
+  outline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+  .whot-hand-mobile-sheet { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .whot-hand-scroll-row { padding-right: 12px; padding-left: 12px; }
+  .whot-controls-bar { gap: 8px; }
+  .whot-controls-bar .whot-btn { min-height: 42px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whot-opponent-seat.active-turn::before { transition: none; }
 }

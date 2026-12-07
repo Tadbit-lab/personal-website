@@ -23,10 +23,7 @@
 /* ---------- Page shell ---------- */
 .admin-page {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(45, 212, 191, 0.04), transparent 40%),
-    radial-gradient(circle at 80% 100%, rgba(245, 158, 11, 0.03), transparent 35%),
-    var(--admin-bg);
+  background: var(--admin-bg);
   color: var(--admin-ink);
   display: flex;
   flex-direction: column;
@@ -93,11 +90,8 @@
   margin-bottom: 1.5rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid transparent;
-  background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.25), rgba(45, 212, 191, 0.35), rgba(148, 163, 184, 0.15));
-  background-size: 200% 1px;
-  background-repeat: no-repeat;
-  background-position: 0 100%;
-  animation: admin-header-line 8s linear infinite;
+  background-image: none;
+  animation: none;
 }
 
 @keyframes admin-header-line {
@@ -2074,7 +2068,7 @@
   flex: 1;
   min-width: 6px;
   border-radius: 3px 3px 1px 1px;
-  background: linear-gradient(180deg, #2dd4bf 0%, rgba(45, 212, 191, 0.25) 100%);
+  background: var(--admin-teal);
   box-shadow: 0 0 8px rgba(45, 212, 191, 0.15);
   transition: height 0.35s ease;
 }
@@ -2197,9 +2191,7 @@
   height: 44px;
   border-radius: 4px;
   border: 1px solid rgba(212, 160, 23, 0.45);
-  background:
-    linear-gradient(145deg, rgba(245, 240, 232, 0.08), transparent 40%),
-    #1a221c;
+  background: #1a221c;
   box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
 }
 
@@ -2561,4 +2553,58 @@
     width: 100%;
     border-left: 0;
   }
+}
+
+/* Calm, solid command desk surfaces; keep attention on live room activity. */
+.admin-page {
+  background: var(--admin-bg);
+}
+
+.admin-header-row {
+  border-bottom-color: var(--admin-border);
+  background-image: none;
+  animation: none;
+}
+
+.admin-telemetry-card.is-hero-metric,
+.admin-cards-meter-fill,
+.admin-cards-stack-layer,
+.admin-threat-card,
+.admin-player-bar {
+  background-image: none;
+}
+.admin-player-bar { background-color: var(--admin-teal); }
+
+.admin-control-button,
+.admin-header-actions button,
+.admin-command-palette button,
+.admin-replay-drawer button {
+  min-height: 42px;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+
+.admin-control-button:hover,
+.admin-header-actions button:hover,
+.admin-command-palette button:hover,
+.admin-replay-drawer button:hover {
+  transform: translateY(-1px);
+}
+
+.admin-page :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--admin-amber);
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .admin-nav { gap: 10px; padding: 12px; flex-wrap: wrap; }
+  .admin-container { padding: 18px 12px; }
+  .admin-header-actions { width: 100%; }
+  .admin-header-actions button { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-control-button,
+  .admin-header-actions button,
+  .admin-command-palette button,
+  .admin-replay-drawer button { transition: none; }
 }

@@ -35,7 +35,7 @@
 .whot-replay-scoreboard article strong { color: #f4f4ed; font-size: 14px; }
 .whot-replay-scoreboard article small { color: #d4af37; font: 700 9px var(--font-mono); }
 .whot-replay-table { position: relative; isolation: isolate; display: grid; justify-items: center; min-height: 330px; padding: 18px; overflow: hidden; border: 1px solid rgba(148, 163, 184, .13); border-radius: 14px; background: #111716; box-shadow: inset 8px 8px 18px #0b0e0d, inset -8px -8px 18px #1b2420; }
-.whot-replay-table::before { position: absolute; z-index: -1; inset: 12% 18%; border-radius: 50%; background: radial-gradient(circle, rgba(243,189,97,.14), transparent 68%); content: ''; opacity: .38; transition: opacity .3s ease; }
+.whot-replay-table::before { position: absolute; z-index: -1; inset: 12% 18%; border-radius: 50%; background: none; content: ''; opacity: .38; transition: opacity .3s ease; }
 .whot-replay-table.is-autoplaying::before { opacity: .9; animation: replayAmbientTurn 1s ease-in-out infinite; }
 .whot-replay-table-meta { width: 100%; display: flex; justify-content: space-between; gap: 8px; color: #8fa39a; font: 600 10px var(--font-mono); letter-spacing: .08em; }
 .whot-replay-card-slot { display: grid; min-height: 194px; place-items: center; }
@@ -131,4 +131,31 @@
   .whot-replay-sticky-bar { top: 4px; grid-template-columns: 1fr; gap: 8px; margin: -5px -4px 16px; }
   .whot-replay-analysis-layout { grid-template-columns: 1fr; }
   .whot-replay-moves, .whot-replay-reports { max-height: 320px; }
+}
+
+/* Replay controls use a solid table palette and generous touch targets. */
+.whot-replay-page { background: #101414; }
+.whot-replay-table::before { display: none; }
+.whot-replay-controls button,
+.whot-replay-controls select,
+.whot-replay-tp-btn,
+.whot-replay-moves > button { min-height: 42px; }
+.whot-replay-controls button:hover:not(:disabled),
+.whot-replay-tp-btn:hover,
+.whot-replay-moves > button:hover { border-color: rgba(243,189,97,.55); }
+.whot-replay-panel :is(button, a, input, select):focus-visible {
+  outline: 2px solid #f3bd61;
+  outline-offset: 3px;
+}
+.whot-replay-card { touch-action: manipulation; }
+
+@media (max-width: 540px) {
+  .whot-replay-controls button,
+  .whot-replay-controls select { flex: 1 1 auto; }
+  .whot-replay-timeline { min-height: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whot-replay-table.is-autoplaying::before,
+  .whot-replay-play-button.is-playing::after { animation: none; }
 }

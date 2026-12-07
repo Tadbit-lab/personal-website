@@ -13,18 +13,9 @@ const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose }) => {
       <div className="whot-modal-card glass-panel" onClick={(e) => e.stopPropagation()}>
         <h2>How to Play Whot</h2>
         <div className="whot-rules-text glass-panel">
-          <p>
-            Match the active card on the table by suit (Circle, Triangle, Cross, Square, Star) or by number.
-          </p>
-          <p>
-            Action cards trigger special effects: 1 (Hold On), 2 (Pick Two), 5 (Pick Three), 8 (Suspension), 14 (General Market), and 20 (Wild Whot to choose any suit).
-          </p>
-          <p>
-            When holding two cards, you must call &ldquo;Last Card&rdquo; before making your play to avoid a market draw penalty.
-          </p>
-          <p>
-            First player to empty their hand wins the game (Check Up).
-          </p>
+          <p>Match the top card by shape or number, or play a Whot 20 and name the next shape. The standard deck has 54 cards; Star cards score double.</p>
+          <p><strong>1 Hold On:</strong> play again. <strong>2 Pick Two</strong> and <strong>5 Pick Three:</strong> stack the same number; otherwise draw the full penalty. <strong>8 Suspension:</strong> skip the next player. A Star 8 skips the next two. <strong>14 General Market:</strong> everyone else draws one.</p>
+          <p>Call Last Card when you are down to two cards, before playing one. Forgetting it costs two market cards. The first player to empty their hand wins.</p>
         </div>
         <button
           type="button"

@@ -84,8 +84,8 @@ export function createDeck(): Card[] {
   const cards: Card[] = []
   let idCounter = 1
 
-  // Circles (11 cards)
-  const circlesRanks = [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14]
+  // Circles (12 cards)
+  const circlesRanks = [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14]
   for (const val of circlesRanks) {
     cards.push({
       id: `c-${val}-${idCounter++}`,
@@ -97,8 +97,8 @@ export function createDeck(): Card[] {
     })
   }
 
-  // Triangles (11 cards)
-  const trianglesRanks = [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14]
+  // Triangles (12 cards)
+  const trianglesRanks = [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14]
   for (const val of trianglesRanks) {
     cards.push({
       id: `t-${val}-${idCounter++}`,
@@ -110,8 +110,8 @@ export function createDeck(): Card[] {
     })
   }
 
-  // Crosses (10 cards)
-  const crossesRanks = [1, 2, 3, 5, 7, 8, 10, 11, 12, 14]
+  // Crosses (9 cards)
+  const crossesRanks = [1, 2, 3, 5, 7, 10, 11, 13, 14]
   for (const val of crossesRanks) {
     cards.push({
       id: `x-${val}-${idCounter++}`,
@@ -123,8 +123,8 @@ export function createDeck(): Card[] {
     })
   }
 
-  // Squares (10 cards)
-  const squaresRanks = [1, 2, 3, 5, 7, 8, 10, 11, 12, 14]
+  // Squares (9 cards)
+  const squaresRanks = [1, 2, 3, 5, 7, 10, 11, 13, 14]
   for (const val of squaresRanks) {
     cards.push({
       id: `s-${val}-${idCounter++}`,
@@ -299,8 +299,9 @@ function applyInitialCardEffect(state: GameState, card: Card): void {
     state.penaltyType = 'three'
     state.turnLog.push(`Start card is PICK THREE! Player ${state.players[state.currentTurnIndex].name} must play 5 or draw 3.`)
   } else if (card.value === 8) {
-    state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length
-    state.turnLog.push(`Start card is SUSPENSION! Turn moved to ${state.players[state.currentTurnIndex].name}.`)
+    const skippedPlayers = card.suit === 'stars' ? 2 : 1
+    state.currentTurnIndex = (state.currentTurnIndex + skippedPlayers) % state.players.length
+    state.turnLog.push(`Start card is SUSPENSION! ${skippedPlayers === 2 ? 'Two turns were skipped.' : 'One turn was skipped.'} Next up: ${state.players[state.currentTurnIndex].name}.`)
   } else if (card.value === 14) {
     drawGeneralMarket(state, -1)
     state.turnLog.push(`Start card is GENERAL MARKET! All players drew 1 card.`)
@@ -369,10 +370,11 @@ export function resolveCommittedPlay(state: GameState, play: PendingPlay): Playe
     state.turnLog.push(`Action: ${player.name} played Pick Three (5). Pending penalty is ${state.pendingPenalty}.`)
   } else if (card.value === 8) {
     state.activeSuit = null
+    const skippedPlayers = card.suit === 'stars' ? 2 : 1
     const nextPlayerIndex = (playerIndex + 1) % state.players.length
-    const suspendedName = state.players[nextPlayerIndex].name
-    state.turnLog.push(`Action: ${player.name} played Suspension (8). ${suspendedName} is suspended.`)
-    state.currentTurnIndex = (playerIndex + 2) % state.players.length
+    const skippedNames = Array.from({ length: skippedPlayers }, (_, offset) => state.players[(playerIndex + offset + 1) % state.players.length].name)
+    state.turnLog.push(`Action: ${player.name} played ${card.suit === 'stars' ? 'Star ' : ''}Suspension (8). ${skippedNames.join(' and ')} ${skippedPlayers === 1 ? 'is' : 'are'} suspended.`)
+    state.currentTurnIndex = (playerIndex + skippedPlayers + 1) % state.players.length
     return null
   } else if (card.value === 14) {
     state.activeSuit = null
@@ -453,12 +455,16 @@ export function resolvePassTurn(state: GameState, playerIndex: number): void {
 export function applyLastCardPenalty(state: GameState, playerIndex: number): number {
   const player = state.players[playerIndex]
   if (player.hand.length !== 2 || player.calledLastCard) return 0
-  ensureDeckHasCards(state, 1)
-  if (state.deck.length === 0) return 0
-  player.hand.push(state.deck.pop()!)
+  ensureDeckHasCards(state, 2)
+  let drawn = 0
+  for (let index = 0; index < 2 && state.deck.length > 0; index += 1) {
+    player.hand.push(state.deck.pop()!)
+    drawn += 1
+  }
+  if (drawn === 0) return 0
   player.calledLastCard = false
-  state.turnLog.push(`Penalty: ${player.name} forgot to call Last Card. Penalized with 1 card from Market.`)
-  return 1
+  state.turnLog.push(`Penalty: ${player.name} forgot to call Last Card. Penalized with ${drawn} card${drawn === 1 ? '' : 's'} from Market.`)
+  return drawn
 }
 
 /** Apply penalty for illegal play in Brutality mode */
