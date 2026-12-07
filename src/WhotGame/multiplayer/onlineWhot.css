@@ -39,29 +39,34 @@
 .online-whot-page .whot-center-arena { flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(12px, 3vw, 32px); }
 .online-whot-page .whot-status-column { padding-bottom: 0; }
 .online-whot-page .whot-deck-area { cursor: pointer; }
+.online-whot-page .table-center .whot-card {
+  width: 76px;
+  height: auto;
+  aspect-ratio: 5 / 7;
+}
 .online-whot-page .zone-actionlog { min-height: 36px; }
 .online-whot-page .zone-hand { gap: 4px; }
 .online-local-player { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 7px 12px; color: #cbd5e1; font-size: .75rem; }
 .online-hand-wait { margin: 20px 0; color: #cbd5e1; text-align: center; }
 
 @media (max-width: 900px) {
-  .online-whot-page { height: auto; min-height: 100dvh; overflow-y: auto; }
-  .online-whot-wrapper { height: auto; min-height: 100dvh; justify-content: flex-start; padding: 58px 10px 24px; overflow: visible; }
+  .online-whot-page { height: auto; min-height: 100dvh; overflow-x: hidden; overflow-y: auto; }
+  .online-whot-wrapper { height: auto; min-height: 100dvh; justify-content: flex-start; padding: 58px 10px 36px; overflow: visible; }
   .online-whot-page .online-bots-table {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto auto auto;
     grid-template-areas: "opp-top" "center" "actionlog" "hand";
-    gap: 8px;
+    gap: 12px;
     min-height: 0;
-    padding: 12px 8px 16px;
+    padding: 16px 10px 20px;
     border-radius: 20px;
     overflow: visible;
   }
   .online-whot-page .whot-opponents-row-mobile { gap: 6px; }
   .online-whot-page .whot-opponent-seat { flex: 1 1 92px; min-width: 74px; max-width: 160px; padding: 6px; }
-  .online-whot-page .zone-center { min-height: 170px; }
-  .online-whot-page .whot-center-arena { gap: 10px; padding: 8px 2px; }
+  .online-whot-page .zone-center { min-height: 180px; }
+  .online-whot-page .whot-center-arena { gap: 12px; padding: 10px 2px; }
   .online-whot-page .whot-status-column { flex-basis: 100%; }
   .online-whot-page .whot-status-strip { width: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; }
   .online-whot-page .zone-hand { padding-top: 5px; }
@@ -101,19 +106,19 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    padding: max(58px, calc(env(safe-area-inset-top) + 50px)) 8px
-      max(82px, calc(env(safe-area-inset-bottom) + 72px));
+    padding: max(64px, calc(env(safe-area-inset-top) + 56px)) 10px
+      max(112px, calc(env(safe-area-inset-bottom) + 96px));
   }
   .online-whot-page .online-bots-table {
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    gap: 6px;
-    padding: 8px 6px 10px;
+    gap: 10px;
+    padding: 12px 8px 16px;
     border-radius: 16px;
   }
-  .online-whot-page .zone-center { min-width: 0; min-height: 145px; }
-  .online-whot-page .whot-center-arena { flex-wrap: nowrap; }
+  .online-whot-page .zone-center { min-width: 0; min-height: 160px; }
+  .online-whot-page .whot-center-arena { flex-wrap: nowrap; gap: 10px; }
   .online-whot-page .whot-status-column { min-width: 0; }
   .online-whot-page .whot-docked-controls { flex-wrap: wrap; }
   .vc-container {
