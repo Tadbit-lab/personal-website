@@ -72,12 +72,14 @@ export class VoiceChat {
           gameSocket.emitIceCandidate({ roomId, candidate: candidate.toJSON() })
         }
       }
-      pc.ontrack = ({ streams }) => {
-        const [remoteStream] = streams
+      pc.ontrack = ({ streams, track }) => {
+        const remoteStream = streams[0] ?? new MediaStream([track])
         if (!remoteStream) return
         if (!this.remoteAudio) {
           this.remoteAudio = new Audio()
           this.remoteAudio.autoplay = true
+          this.remoteAudio.setAttribute('playsinline', 'true')
+          this.remoteAudio.volume = 1
         }
         this.remoteAudio.srcObject = remoteStream
         void this.remoteAudio.play().catch(() => {})
@@ -418,10 +420,17 @@ export class VoiceChat {
     this.isMuted = false
     this.saveMutedPreference(false)
     this.localStream?.getAudioTracks().forEach((track) => { track.enabled = true })
+    // On mobile Safari, enabling the microphone is a user gesture. Re-attempt
+    // remote playback here too, since autoplay may have been rejected earlier.
+    if (this.remoteAudio) void this.remoteAudio.play().catch(() => {})
     this.setStatus(this.pc?.connectionState === 'connected' ? 'connected' : 'connecting')
   }
 
   get muted(): boolean { return this.isMuted }
+
+  unlockPlayback(): void {
+    if (this.remoteAudio) void this.remoteAudio.play().catch(() => {})
+  }
 
   destroy(): void {
     this.cleanupConnection()

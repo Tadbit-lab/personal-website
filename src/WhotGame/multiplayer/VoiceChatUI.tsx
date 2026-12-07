@@ -80,6 +80,7 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
   }, [speaking])
 
   const toggleMute = () => {
+    voiceChat.unlockPlayback()
     if (muted) voiceChat.unmute()
     else voiceChat.mute()
     setMuted(voiceChat.muted)

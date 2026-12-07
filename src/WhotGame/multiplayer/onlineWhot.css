@@ -93,6 +93,38 @@
   .online-whot-page .whot-docked-controls .whot-btn { min-height: 38px; padding: 6px 8px; font-size: .62rem; }
   .online-whot-page .whot-hand-container { min-height: 94px; }
 }
+
+/* Keep the floating voice controls clear of the hand on short phone screens. */
+@media (max-width: 640px) {
+  .online-whot-page { min-width: 0; overflow-x: clip; }
+  .online-whot-wrapper {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: max(58px, calc(env(safe-area-inset-top) + 50px)) 8px
+      max(82px, calc(env(safe-area-inset-bottom) + 72px));
+  }
+  .online-whot-page .online-bots-table {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 6px;
+    padding: 8px 6px 10px;
+    border-radius: 16px;
+  }
+  .online-whot-page .zone-center { min-width: 0; min-height: 145px; }
+  .online-whot-page .whot-center-arena { flex-wrap: nowrap; }
+  .online-whot-page .whot-status-column { min-width: 0; }
+  .online-whot-page .whot-docked-controls { flex-wrap: wrap; }
+  .vc-container {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 16px);
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .vc-status-text { max-width: 42vw; }
+}
 .whot-emote-wheel { position: relative; z-index: 30; }
 .whot-emote-toggle { min-height: 38px; padding: 7px 11px; border: 1px solid rgba(148,163,184,.25); border-radius: 7px; background: rgba(15,23,42,.8); color: #cbd5e1; cursor: pointer; }
 .whot-emote-options { position: absolute; right: 0; bottom: calc(100% + 8px); display: grid; grid-template-columns: repeat(3, 42px); gap: 6px; padding: 8px; border: 1px solid rgba(148,163,184,.2); border-radius: 10px; background: #101a1c; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
