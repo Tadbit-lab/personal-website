@@ -26,6 +26,7 @@ export class VoiceChat {
   private incomingAnalyser: AnalyserNode | null = null
   private incomingSpeakingFrame: number | null = null
   private isIncomingSpeaking = false
+  private remoteSpeakingListener: ((speaking: boolean) => void) | null = null
 
   private readonly iceServers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -266,6 +267,7 @@ export class VoiceChat {
         if (isSpeaking !== this.isIncomingSpeaking) {
           this.isIncomingSpeaking = isSpeaking
           soundEngine.setVoiceDucking(isSpeaking)
+          this.remoteSpeakingListener?.(isSpeaking)
         }
         this.incomingSpeakingFrame = window.requestAnimationFrame(inspectIncomingLevel)
       }
@@ -274,6 +276,7 @@ export class VoiceChat {
       if (this.isIncomingSpeaking) {
         this.isIncomingSpeaking = false
         soundEngine.setVoiceDucking(false)
+        this.remoteSpeakingListener?.(false)
       }
     }
   }
@@ -282,6 +285,13 @@ export class VoiceChat {
     this.speakingListener = listener
     return () => {
       if (this.speakingListener === listener) this.speakingListener = null
+    }
+  }
+
+  subscribeRemoteSpeaking(listener: (speaking: boolean) => void): () => void {
+    this.remoteSpeakingListener = listener
+    return () => {
+      if (this.remoteSpeakingListener === listener) this.remoteSpeakingListener = null
     }
   }
 
@@ -297,21 +307,29 @@ export class VoiceChat {
   }
 
   private async receiveCandidate(candidate: RTCIceCandidateInit): Promise<void> {
-    if (!this.pc?.remoteDescription) {
+    if (!this.pc || this.pc.signalingState === 'closed') return
+    if (!this.pc.remoteDescription) {
       this.pendingCandidates.push(candidate)
       return
     }
     try {
       await this.pc.addIceCandidate(candidate)
-    } catch (error) {
-      this.fail(error)
-      this.cleanupConnection()
+    } catch {
+      // Ignore transient ICE candidate mismatches during renegotiation.
     }
   }
 
   private async flushCandidates(): Promise<void> {
     const candidates = this.pendingCandidates.splice(0)
-    for (const candidate of candidates) await this.pc?.addIceCandidate(candidate)
+    for (const candidate of candidates) {
+      try {
+        if (this.pc && this.pc.signalingState !== 'closed') {
+          await this.pc.addIceCandidate(candidate)
+        }
+      } catch {
+        // Ignore stale candidate
+      }
+    }
   }
 
   private fail(error: unknown): void {
@@ -365,6 +383,7 @@ export class VoiceChat {
       this.isIncomingSpeaking = false
       soundEngine.setVoiceDucking(false)
     }
+    this.remoteSpeakingListener?.(false)
     if (this.pc) {
       this.pc.onicecandidate = null
       this.pc.ontrack = null
@@ -391,6 +410,7 @@ export class VoiceChat {
     this.isMuted = true
     this.saveMutedPreference(true)
     this.localStream?.getAudioTracks().forEach((track) => { track.enabled = false })
+    this.speakingListener?.(false)
     this.setStatus('muted')
   }
 

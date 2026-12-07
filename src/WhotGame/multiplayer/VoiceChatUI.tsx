@@ -44,6 +44,7 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
   const [errorMessage, setErrorMessage] = useState('')
   const [muted, setMuted] = useState(voiceChat.muted)
   const [speaking, setSpeaking] = useState(false)
+  const [remoteSpeaking, setRemoteSpeaking] = useState(false)
 
   const start = useCallback(async () => {
     setErrorMessage('')
@@ -71,6 +72,7 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
   }, [roomId, start])
 
   useEffect(() => voiceChat.subscribeSpeaking(setSpeaking), [])
+  useEffect(() => voiceChat.subscribeRemoteSpeaking(setRemoteSpeaking), [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('whot-voice-speaking', speaking)
@@ -86,18 +88,24 @@ export default function VoiceChatUI({ roomId, isInitiator }: VoiceChatUIProps) {
   const stop = () => {
     voiceChat.endCall()
     soundEngine.setVoiceDucking(false)
+    setRemoteSpeaking(false)
+    setSpeaking(false)
     setStatus('off')
   }
 
   return (
-    <aside className={`vc-container${speaking ? ' is-speaking' : ''}`} role="region" aria-label="Voice chat controls">
+    <aside className={`vc-container${speaking ? ' is-speaking' : ''}${remoteSpeaking ? ' is-peer-speaking' : ''}`} role="region" aria-label="Voice chat controls">
       {status === 'connecting' ? (
         <NeumorphicSpinner />
       ) : (
         <>
           <span className={`vc-status-dot is-${status}`} aria-hidden="true" />
           <span className="vc-status-text" role="status" title={errorMessage || undefined}>
-            {(status === 'error' || status === 'mic-denied') && errorMessage ? errorMessage : statusLabels[status]}
+            {(status === 'error' || status === 'mic-denied') && errorMessage
+              ? errorMessage
+              : remoteSpeaking
+                ? 'Peer speaking…'
+                : statusLabels[status]}
           </span>
           {status === 'off' || status === 'error' || status === 'mic-denied' ? (
             <button type="button" className="vc-action-btn" onClick={() => void start()}>

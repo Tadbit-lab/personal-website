@@ -1,7 +1,6 @@
 import MatchSummaryModal from './MatchSummaryModal';
+import EvalBar from './EvalBar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { collection, doc, getDocs, orderBy, query } from 'firebase/firestore'
-import { db } from '../../firebase'
 import {
   applyLastCardPenalty,
   createDeck,
@@ -36,13 +35,12 @@ import {
   toggleMute,
 } from '../audio/soundEngine'
 import { Volume2, VolumeX } from 'lucide-react'
-import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import PlayerIdentityBadge, { getRankTierFromRating } from '../PlayerIdentityBadge'
 import useLiveUserRating from '../useLiveUserRating'
 import { isPickableBadgeId } from '../badges/badgeCatalog'
 import EmoteWheel, { EmoteGlyph, type EmoteId } from './EmoteWheel'
 import { useAuth } from '../../auth/AuthContext'
-import { analyzeMatch, type AnalyzableTurn, type PlayerAnalysis } from '../analysis/GameAnalysisEngine'
-import { gameSocket, type GameStatePayload, type MatchFoundPayload, type NetworkCard, type RoomPlayer } from './GameSocket'
+import { gameSocket, type GameEndedPayload, type GameStatePayload, type MatchFoundPayload, type NetworkCard, type RoomPlayer } from './GameSocket'
 import '../whot.css'
 import './onlineWhot.css'
 
@@ -212,8 +210,10 @@ export default function OnlineWhotGame({
   const [notice, setNotice] = useState('')
   const [playedCount, setPlayedCount] = useState(matchData.gameState?.playedCount ?? 0)
   const [winnerUid, setWinnerUid] = useState<string | null>(matchData.gameState?.winnerUid ?? null)
-  const [, setPostMatchAnalysis] = useState<PlayerAnalysis[]>([])
-  const [, setAnalysisLoading] = useState(false)
+  const [liveWinProbabilities, setLiveWinProbabilities] = useState<Record<string, number>>(
+    () => matchData.gameState?.winProbabilities ?? {},
+  )
+  const [gameEndedData, setGameEndedData] = useState<GameEndedPayload | null>(null)
   const [emotes, setEmotes] = useState<Record<string, EmoteId>>({})
   const confirmedState = useRef(gameState)
   const pendingMoveRef = useRef<PendingOnlineMove | null>(null)
@@ -282,27 +282,6 @@ export default function OnlineWhotGame({
   }, [gameState.players, gameState.status])
 
   useEffect(() => {
-    if (gameState.status !== 'game-over' || !matchData.matchId) return
-    let active = true
-    void getDocs(query(
-      collection(doc(db, 'matches', matchData.matchId), 'turns'),
-      orderBy('turnNumber', 'asc'),
-    )).then((snapshot) => {
-      if (!active) return
-      const analysis = analyzeMatch(
-        snapshot.docs.map((turn) => turn.data() as AnalyzableTurn),
-        gameState.players.map((player) => ({ uid: player.id, name: player.name })),
-      )
-      setPostMatchAnalysis(analysis.players)
-    }).catch((error: unknown) => {
-      console.error('Could not load post-match analysis:', error)
-    }).finally(() => {
-      if (active) setAnalysisLoading(false)
-    })
-    return () => { active = false }
-  }, [gameState.players, gameState.status, matchData.matchId])
-
-  useEffect(() => {
     const emoteTimers = emoteTimersRef.current
     return () => {
       if (moveLockTimerRef.current !== null) window.clearTimeout(moveLockTimerRef.current)
@@ -357,6 +336,9 @@ export default function OnlineWhotGame({
     const offGameState = gameSocket.onGameState((snapshot) => {
       if (snapshot.roomId !== gameSetup.roomId) return
       setPlayedCount(snapshot.playedCount)
+      if (snapshot.winProbabilities) {
+        setLiveWinProbabilities(snapshot.winProbabilities)
+      }
       if (snapshot.status === 'ended') {
         // Server marked the match ended. If it omitted a winner (e.g. the
         // WHOT-20 last-card flow), trust our own hand state: empty hand = we won.
@@ -428,13 +410,14 @@ export default function OnlineWhotGame({
     })
     const offEnded = gameSocket.onGameEnded((payload) => {
       if (payload.roomId !== gameSetup.roomId) return
-      setWinnerUid(payload.winnerUid)
+      setGameEndedData(payload)
+      if (payload.winnerUid) setWinnerUid(payload.winnerUid)
       setGameState((previous) => ({
         ...previous,
         status: 'game-over',
         winner: previous.players.find((player) => player.id === payload.winnerUid) ?? null,
       }))
-      if (!gameEndedSent.current) {
+      if (!gameEndedSent.current && payload.winnerUid) {
         gameEndedSent.current = true
         gameSocket.gameOver({ roomId: gameSetup.roomId, winnerId: payload.winnerUid })
       }
@@ -614,6 +597,11 @@ export default function OnlineWhotGame({
           {isLocalTurn ? 'Your turn' : `${currentTurnPlayer?.name ?? 'Opponent'} is playing`}
           {gameState.pendingPenalty > 0 && ` · Draw ${gameState.pendingPenalty} or defend with a ${gameState.penaltyType === 'two' ? '2' : '5'}`}
         </div>
+        <EvalBar
+          probabilities={liveWinProbabilities}
+          players={gameState.players.map((p) => ({ uid: p.id, name: p.name }))}
+          turnNumber={playedCount}
+        />
 
         <div className={`game-table online-bots-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${gameState.players.length >= 5 ? ' has-arc-layout' : ''}${gameState.players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${gameState.pendingPenalty ? ' has-pending-penalty' : ''}`}>
           <div className="zone-opp-top">
@@ -701,27 +689,37 @@ export default function OnlineWhotGame({
 
         <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
         <SuitPicker isOpen={Boolean(pendingWildCard)} onSelectSuit={handleSelectWildSuit} />
-        {gameState.status === 'game-over' && (
-          <MatchSummaryModal
-            summary={{
-              matchId: matchData.matchId,
-              oldRating: userRating,
-              newRating: wonMatch ? userRating + 20 : Math.max(800, userRating - 12),
-              ratingDelta: wonMatch ? 20 : -12,
-              rankTierTitle: wonMatch ? 'HUSTLE' : 'AREA',
-              rankTierColor: wonMatch ? '#f3bd61' : '#52cdb0',
-              playstyleTags: ['Aggressor', 'Tactician'],
-              coachTip: wonMatch
-                ? 'Excellent checkout sequence! Managing your penalty cards kept pressure on opponents.'
-                : `Hand valuation: ${calculateHandPoints(localHand)} pts remaining. Holding a Whot 20 wildcard for late-game control will increase your checkout rate.`,
-              unlockedAchievements: wonMatch ? ['first_win'] : [],
-              isWinner: wonMatch,
-              isAdmin: localPlayerIsAdmin
-            }}
-            onNextMatch={onLeave}
-            onClose={onLeave}
-          />
-        )}
+        {gameState.status === 'game-over' && (() => {
+          const localAnalysis = gameEndedData?.matchAnalysis?.players?.[localPlayerUid]
+          const delta = gameEndedData?.eloDeltas?.[localPlayerUid] ?? (wonMatch ? 20 : -12)
+          const nextRating = gameEndedData?.newRatings?.[localPlayerUid] ?? Math.max(800, userRating + delta)
+          const oldRating = Math.max(800, nextRating - delta)
+          const tier = getRankTierFromRating(nextRating)
+          return (
+            <MatchSummaryModal
+              summary={{
+                matchId: gameEndedData?.matchId ?? matchData.matchId,
+                oldRating,
+                newRating: nextRating,
+                ratingDelta: delta,
+                rankTierTitle: tier.title,
+                rankTierColor: tier.color,
+                accuracy: localAnalysis?.accuracy,
+                breakdown: localAnalysis?.breakdown,
+                turningPoints: gameEndedData?.matchAnalysis?.turningPoints ?? [],
+                playstyleTags: localAnalysis?.tags?.length ? localAnalysis.tags : ['Balanced'],
+                coachTip: localAnalysis?.coachTip || (wonMatch
+                  ? 'Strong checkout discipline! Managing penalty cards kept pressure on opponents.'
+                  : `Hand valuation: ${calculateHandPoints(localHand)} pts remaining. Saving a Whot 20 wildcard for late-game control boosts checkout odds.`),
+                unlockedAchievements: wonMatch ? ['first_win'] : [],
+                isWinner: wonMatch,
+                isAdmin: localPlayerIsAdmin,
+              }}
+              onNextMatch={onLeave}
+              onClose={onLeave}
+            />
+          )
+        })()}
       </main>
     </div>
   )

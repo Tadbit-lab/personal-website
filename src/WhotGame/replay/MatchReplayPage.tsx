@@ -1,13 +1,20 @@
-import EvalBar from '../multiplayer/EvalBar';
+import EvalBar from '../multiplayer/EvalBar'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
+import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
 import { useAuth } from '../../auth/AuthContext'
 import { db } from '../../firebase'
 import Card from '../Card'
 import type { Card as WhotCard, Suit } from '../whotDeck'
 import { adminRequest } from '../admin/adminApi'
-import { analyzeMatch, type AnalysisCard, type AnalyzableTurn, type EvaluatedTurn, type MoveGrade, type PlayerAnalysis } from '../analysis/GameAnalysisEngine'
+import {
+  gameSocket,
+  type MatchAnalysisPayload,
+  type MatchPlayerAnalysis,
+  type MatchTurningPoint,
+  type ReplayTurnPayload,
+} from '../multiplayer/GameSocket'
+import { analyzeMatch, type AnalysisCard, type AnalyzableTurn, type MoveGrade, type PlayerAnalysis } from '../analysis/GameAnalysisEngine'
 import '../whot.css'
 import './replay.css'
 
@@ -28,7 +35,8 @@ interface ReplayMatch {
   totalMoves?: number
   status?: string
   resultType?: string
-  analysisReports?: PlayerAnalysis[]
+  matchAnalysis?: MatchAnalysisPayload | null
+  analysisReports?: Array<PlayerAnalysis | MatchPlayerAnalysis>
   startedAt?: unknown
   createdAt?: unknown
 }
@@ -41,37 +49,19 @@ interface ReplayCard {
   value?: number | string
 }
 
-interface ReplayTurn {
-  turnNumber: number
-  actorUid?: string | null
-  actorName?: string | null
-  actionType: string
-  card?: ReplayCard | null
-  requestedShape?: string | null
-  penaltyAmount?: number | null
-  turnIndexAfter?: number
-  marketCountAfter?: number
-  discardTopAfter?: ReplayCard | null
-  activeShapeAfter?: string | null
-  handsCountAfter?: Record<string, number>
-  handsCountBefore?: Record<string, number>
-  actorHandBefore?: ReplayCard[]
-  discardPileBefore?: ReplayCard[]
-  discardPileAfter?: ReplayCard[]
-  activeShapeBefore?: string | null
-  marketCountBefore?: number
-  turnSerialBefore?: number
-  turnSerialAfter?: number
-  grade?: MoveGrade
-  insight?: string
-  timestamp?: string
-}
+type ReplayTurn = ReplayTurnPayload
 
 const suits = new Set<Suit>(['circles', 'triangles', 'crosses', 'squares', 'stars', 'whot'])
 const actionNames: Record<number, string> = {
-  1: 'HOLD ON', 2: 'PICK TWO', 5: 'PICK THREE', 8: 'SUSPENSION',
-  14: 'GENERAL MARKET', 20: 'WHOT',
+  1: 'HOLD ON',
+  2: 'PICK TWO',
+  5: 'PICK THREE',
+  8: 'SUSPENSION',
+  14: 'GENERAL MARKET',
+  20: 'WHOT',
 }
+
+const accuracyHistoryCache = new Map<string, number[]>()
 
 function toCard(record?: ReplayCard | null): WhotCard | null {
   if (!record) return null
@@ -90,47 +80,110 @@ function toCard(record?: ReplayCard | null): WhotCard | null {
   }
 }
 
+function formatCardText(record?: ReplayCard | null): string {
+  if (!record) return 'a card'
+  const val = Number(record.value ?? record.number)
+  const suit = String(record.suit ?? record.shape ?? '').toLowerCase()
+  const label = actionNames[val] || String(val)
+  return suit && suit !== 'whot' ? `${suit} ${label}` : label
+}
+
 function asDate(value: unknown): string {
   if (value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function') {
     return value.toDate().toLocaleString()
   }
-  if (typeof value === 'string') return new Date(value).toLocaleString()
+  if (typeof value === 'string' || typeof value === 'number') return new Date(value).toLocaleString()
   return 'Match archive'
+}
+
+function getTurnIdx(turn: ReplayTurn, fallback = 0): number {
+  return typeof turn.turnIndex === 'number'
+    ? turn.turnIndex
+    : (typeof turn.turnNumber === 'number' ? turn.turnNumber : fallback)
+}
+
+function getTurnCard(turn?: ReplayTurn): ReplayCard | null {
+  return (turn?.cardPlayed || turn?.card || null) as ReplayCard | null
+}
+
+function getTurnTopCard(turn?: ReplayTurn): ReplayCard | null {
+  return (turn?.tableState?.topCard || turn?.discardTopAfter || null) as ReplayCard | null
+}
+
+function getTurnSuit(turn?: ReplayTurn): string | null {
+  return (turn?.declaredSuit ?? turn?.requestedShape ?? turn?.tableState?.currentSuit ?? turn?.activeShapeAfter ?? null) as string | null
+}
+
+function getHandCounts(turn?: ReplayTurn): Record<string, number> {
+  if (!turn) return {}
+  if (Array.isArray(turn.playersSnapshot) && turn.playersSnapshot.length > 0) {
+    return Object.fromEntries(turn.playersSnapshot.map((p) => [p.uid, p.cardCount]))
+  }
+  return (turn.handsCountAfter as Record<string, number> | undefined)
+    ?? (turn.handsCountBefore as Record<string, number> | undefined)
+    ?? {}
 }
 
 function actionDescription(turn: ReplayTurn, match: ReplayMatch): string {
   const actor = match.players.find((player) => player.uid === turn.actorUid)?.name || turn.actorName || 'Match setup'
+  const card = getTurnCard(turn)
+  const suit = turn.declaredSuit || turn.requestedShape
+  const drawnCount = turn.cardsDrawnCount ?? (turn.penaltyAmount || 1)
   switch (turn.actionType) {
-    case 'game_start': return 'The match was dealt and the opening turn was set.'
-    case 'play': return `${actor} played ${turn.card?.number ?? 'a card'}.`
-    case 'whot': return turn.card
-      ? `${actor} played Whot and called ${turn.requestedShape || 'a shape'}.`
-      : `${actor} called ${turn.requestedShape || 'a shape'}.`
-    case 'call_whot': return `${actor} called ${turn.requestedShape || 'a shape'}.`
-    case 'draw': return `${actor} drew from the market.`
-    case 'penalty_draw': return `${actor} drew ${turn.penaltyAmount || 'penalty'} cards.`
-    case 'pass': return `${actor} passed the turn.`
-    case 'disconnect': return `${actor} disconnected.`
-    case 'game_end': return match.winnerUid
-      ? `${match.players.find((player) => player.uid === match.winnerUid)?.name || 'A player'} won the match.`
-      : 'The match ended without a winner.'
-    default: return `${actor}: ${turn.actionType.replaceAll('_', ' ')}.`
+    case 'initial_deal':
+    case 'game_start':
+      return 'Opening hands dealt and starting discard set.'
+    case 'play_card':
+    case 'play':
+      return `${actor} played ${formatCardText(card)}.`
+    case 'call_whot':
+    case 'whot':
+      return card
+        ? `${actor} played Whot 20 and called ${suit || 'a suit'}.`
+        : `${actor} called ${suit || 'a suit'}.`
+    case 'draw_card':
+    case 'draw':
+      return drawnCount > 1
+        ? `${actor} drew ${drawnCount} cards.`
+        : `${actor} drew from the market.`
+    case 'penalty_draw':
+      return `${actor} drew ${turn.penaltyAmount || drawnCount} penalty cards.`
+    case 'pass_turn':
+    case 'pass':
+      return `${actor} passed the turn.`
+    case 'call_last_card':
+      return `${actor} toggled Last Card.`
+    case 'disconnect_forfeit':
+    case 'disconnect':
+      return `${actor} forfeited via disconnect.`
+    case 'timeout':
+      return `${actor} timed out.`
+    case 'admin_action':
+      return `${actor}: administrative table action.`
+    case 'game_end':
+      return match.winnerUid
+        ? `${match.players.find((player) => player.uid === match.winnerUid)?.name || 'A player'} won the match.`
+        : 'The match ended.'
+    default:
+      return `${actor}: ${turn.actionType.replaceAll('_', ' ')}.`
   }
 }
 
 function safeArray<T>(value: unknown): T[] {
-  return Array.isArray(value) ? value as T[] : []
+  return Array.isArray(value) ? (value as T[]) : []
 }
 
 const gradeLabels: Record<MoveGrade, string> = {
   great: 'Great Move',
   best: 'Best Move',
+  good: 'Good Move',
+  forced: 'Forced',
   inaccuracy: 'Inaccuracy',
   blunder: 'Blunder',
 }
 
 function analysisCard(card?: ReplayCard | null): AnalysisCard | null {
-  return card ? { id: card.id, shape: card.shape, number: card.number } : null
+  return card ? { id: card.id, shape: card.shape ?? card.suit, number: card.number ?? card.value } : null
 }
 
 function sameReplayCard(left: ReplayCard, right: ReplayCard): boolean {
@@ -140,19 +193,27 @@ function sameReplayCard(left: ReplayCard, right: ReplayCard): boolean {
 }
 
 function reconstructReplayHands(players: ReplayPlayer[], turns: ReplayTurn[], currentTurnIndex: number): Record<string, ReplayCard[]> {
+  const turn = turns[currentTurnIndex]
+  if (turn && Array.isArray(turn.playersSnapshot) && turn.playersSnapshot.length > 0) {
+    return Object.fromEntries(turn.playersSnapshot.map((p) => [p.uid, (p.hand || []) as ReplayCard[]]))
+  }
+
   const hands = Object.fromEntries(players.map((player) => [player.uid, [] as ReplayCard[]])) as Record<string, ReplayCard[]>
   for (let index = 0; index <= currentTurnIndex && index < turns.length; index += 1) {
-    const turn = turns[index]
-    if (!turn) continue
-    const actorUid = turn.actorUid || ''
-    if (actorUid && Array.isArray(turn.actorHandBefore)) hands[actorUid] = [...turn.actorHandBefore]
-    if (actorUid && turn.card && ['play', 'whot'].includes(turn.actionType)) {
+    const t = turns[index]
+    if (!t) continue
+    const actorUid = t.actorUid || ''
+    const actorHandBefore = safeArray<ReplayCard>(t.actorHandBefore)
+    if (actorUid && actorHandBefore.length) hands[actorUid] = [...actorHandBefore]
+    const played = getTurnCard(t)
+    if (actorUid && played && ['play', 'whot', 'play_card', 'call_whot'].includes(t.actionType)) {
       const hand = hands[actorUid] || []
-      const cardIndex = hand.findIndex((card) => sameReplayCard(card, turn.card!))
+      const cardIndex = hand.findIndex((card) => sameReplayCard(card, played))
       if (cardIndex >= 0) hand.splice(cardIndex, 1)
     }
+    const countsAfter = getHandCounts(t)
     for (const player of players) {
-      const targetCount = turn.handsCountAfter?.[player.uid]
+      const targetCount = countsAfter[player.uid]
       if (typeof targetCount !== 'number' || targetCount < 0) continue
       const hand = hands[player.uid] || (hands[player.uid] = [])
       if (hand.length > targetCount) hands[player.uid] = hand.slice(0, targetCount)
@@ -164,14 +225,13 @@ function reconstructReplayHands(players: ReplayPlayer[], turns: ReplayTurn[], cu
   return hands
 }
 
-
-/* --- ADMIN GOD-MODE: OMNISCIENT HAND REVEAL & DIAGNOSTIC SUITE (100% BLUE-FREE GLASS) --- */
+/* --- ADMIN GOD-MODE: OMNISCIENT HAND REVEAL & DIAGNOSTIC SUITE --- */
 interface AdminGodModePanelProps {
   match: ReplayMatch | null
   turns?: ReplayTurn[]
   currentTurnIndex: number
-  evaluatedTurns: EvaluatedTurn[]
-  reports: PlayerAnalysis[]
+  evaluatedTurns: Array<{ turn: ReplayTurn; grade?: MoveGrade; reason?: string }>
+  reports: Array<PlayerAnalysis | MatchPlayerAnalysis>
 }
 
 function AdminGodModePanel({
@@ -181,15 +241,16 @@ function AdminGodModePanel({
   evaluatedTurns,
   reports,
 }: AdminGodModePanelProps) {
-  if (!match) return null
   const [downloadMsg, setDownloadMsg] = useState('')
+  const playerHands = useMemo(
+    () => reconstructReplayHands(match?.players || [], turns, currentTurnIndex),
+    [match?.players, turns, currentTurnIndex],
+  )
+
+  if (!match) return null
 
   const currentTurn = turns[currentTurnIndex]
   const activeActorUid = currentTurn?.actorUid
-
-  const playerHands = useMemo(() => {
-    return reconstructReplayHands(match?.players || [], turns, currentTurnIndex)
-  }, [match?.players, turns, currentTurnIndex])
 
   const exportJSON = () => {
     const payload = {
@@ -205,8 +266,9 @@ function AdminGodModePanel({
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = "admin-analysis-" + match.id + ".json"
+    a.download = `admin-analysis-${match.id}.json`
     a.click()
+    URL.revokeObjectURL(url)
     setDownloadMsg('Match analysis JSON exported.')
   }
 
@@ -223,7 +285,7 @@ function AdminGodModePanel({
               ADMIN GOD-MODE · OMNISCIENT VIEW
             </span>
             <h2 style={{ margin: '2px 0 0', color: '#e7eee9', fontSize: '14px', fontWeight: 800 }}>
-              All-Seat Hand Reveal (Turn {currentTurnIndex + 1})
+              All-Seat Hand Reveal (Turn {currentTurnIndex})
             </h2>
           </div>
         </div>
@@ -255,13 +317,13 @@ function AdminGodModePanel({
                   border: isWinner
                     ? '1px solid rgba(212, 175, 55, 0.6)'
                     : isActor
-                    ? '1px solid rgba(117, 209, 173, 0.5)'
-                    : '1px solid rgba(148, 163, 184, 0.12)',
+                      ? '1px solid rgba(117, 209, 173, 0.5)'
+                      : '1px solid rgba(148, 163, 184, 0.12)',
                   boxShadow: isWinner
                     ? 'inset 3px 0 #d4af37, 5px 5px 12px rgba(11,14,13,0.45)'
                     : isActor
-                    ? 'inset 2px 0 #75d1ad, 4px 4px 10px rgba(11,14,13,0.35)'
-                    : '4px 4px 10px rgba(11,14,13,0.25)',
+                      ? 'inset 2px 0 #75d1ad, 4px 4px 10px rgba(11,14,13,0.35)'
+                      : '4px 4px 10px rgba(11,14,13,0.25)',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
@@ -278,7 +340,7 @@ function AdminGodModePanel({
                     hand.map((c, i) => {
                       const whotCard = toCard(c)
                       return whotCard ? (
-                        <Card key={(whotCard.id || i) + '-' + i} card={whotCard} />
+                        <Card key={`${whotCard.id || i}-${i}`} card={whotCard} />
                       ) : (
                         <span key={i} style={{ padding: '3px 7px', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '4px', font: '600 10px "DM Mono", monospace', color: '#e8c872', background: 'rgba(0,0,0,0.3)' }}>
                           {c.suit || c.shape || 'Card'} {c.value ?? c.number ?? ''}
@@ -331,26 +393,19 @@ export default function MatchReplayPage() {
           )
           if (!cancelled) {
             setMatch(response.match)
-            setTurns(safeArray<ReplayTurn>(response.turns?.length ? response.turns : (response.match as { turns?: ReplayTurn[] })?.turns))
+            const loadedTurns = safeArray<ReplayTurn>(response.turns?.length ? response.turns : response.match?.turns)
+            setTurns(loadedTurns)
+            setIndex((curr) => Math.min(curr, Math.max(0, loadedTurns.length - 1)))
           }
           return
         }
         if (!currentUser) throw new Error('Sign in to view this replay.')
-        const matchRef = doc(db, 'matches', matchId)
-        const matchSnapshot = await getDoc(matchRef)
-        if (!matchSnapshot.exists()) throw new Error('This match replay is no longer available.')
-        const matchData = { id: matchSnapshot.id, ...matchSnapshot.data() } as ReplayMatch
-        if (!matchData.participantUids?.includes(currentUser.uid)) {
-          throw new Error('Only players in this match can view its replay.')
-        }
-        const turnsSnapshot = await getDocs(query(
-          collection(matchRef, 'turns'),
-          orderBy('turnNumber', 'asc'),
-          limit(1000),
-        ))
+        const response = await gameSocket.fetchMatchReplay(matchId)
         if (!cancelled) {
-          setMatch(matchData)
-          const loadedTurns = turnsSnapshot.docs.map((turn) => turn.data() as ReplayTurn); setTurns(loadedTurns.length > 0 ? loadedTurns : ((matchData as { turns?: ReplayTurn[] }).turns || []));
+          setMatch(response.match as ReplayMatch)
+          const loadedTurns = safeArray<ReplayTurn>(response.turns?.length ? response.turns : (response.match as ReplayMatch)?.turns)
+          setTurns(loadedTurns)
+          setIndex((curr) => Math.min(curr, Math.max(0, loadedTurns.length - 1)))
         }
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : 'Could not load this replay.')
@@ -384,22 +439,28 @@ export default function MatchReplayPage() {
   }, [index])
 
   useEffect(() => {
-    if (isAdmin || !currentUser) return
+    if (isAdmin || !currentUser || accuracyHistoryCache.has(currentUser.uid)) return
     let active = true
     void getDocs(query(
       collection(db, 'matches'),
       where('participantUids', 'array-contains', currentUser.uid),
       orderBy('playedAt', 'desc'),
-      limit(20),
+      limit(10),
     )).then((snapshot) => {
       const values = snapshot.docs.map((entry) => {
-        const report = safeArray<PlayerAnalysis>(entry.data().analysisReports).find((item) => item.uid === currentUser.uid)
+        const data = entry.data()
+        const serverPlayer = data?.matchAnalysis?.players?.[currentUser.uid]
+        if (typeof serverPlayer?.accuracy === 'number') return serverPlayer.accuracy
+        const report = safeArray<PlayerAnalysis>(data.analysisReports).find((item) => item.uid === currentUser.uid)
         return typeof report?.accuracy === 'number' ? report.accuracy : null
       }).filter((value): value is number => value !== null).reverse()
+      accuracyHistoryCache.set(currentUser.uid, values)
       if (active) setAccuracyHistory(values)
     }).catch(() => { if (active) setAccuracyHistory([]) })
     return () => { active = false }
   }, [currentUser, isAdmin])
+
+  const displayedAccuracyHistory = (currentUser && accuracyHistoryCache.get(currentUser.uid)) || accuracyHistory
 
   useEffect(() => {
     if (!playing || turns.length < 2) return
@@ -411,53 +472,130 @@ export default function MatchReplayPage() {
     return () => window.clearTimeout(timer)
   }, [index, playing, speed, turns.length])
 
-  const currentTurn = turns[index];
+  const currentTurn = turns[index]
   const turnProbabilities = useMemo(() => {
-    if (!match?.players) return {};
-    const probs: Record<string, number> = {};
-    if (match.players.length === 0) return {};
-
+    if (currentTurn?.winProbabilities && Object.keys(currentTurn.winProbabilities).length > 0) {
+      return currentTurn.winProbabilities
+    }
+    if (!match?.players || match.players.length === 0) return {}
+    const counts = getHandCounts(currentTurn)
+    const probs: Record<string, number> = {}
     match.players.forEach((p) => {
-      const count = currentTurn?.handsCountAfter?.[p.uid] ?? 5;
-      probs[p.uid] = Math.max(1, (15 - count) * 8);
-    });
-
-    const sum = Object.values(probs).reduce((a, b) => a + b, 0);
-    const finalProbs: Record<string, number> = {};
+      const count = counts[p.uid] ?? 5
+      probs[p.uid] = Math.max(1, (15 - count) * 8)
+    })
+    const sum = Object.values(probs).reduce((a, b) => a + b, 0)
+    const finalProbs: Record<string, number> = {}
     Object.keys(probs).forEach((uid) => {
-      finalProbs[uid] = Math.round((probs[uid] / Math.max(1, sum)) * 100);
-    });
-    return finalProbs;
-  }, [match?.players, turns, index]);
-  const analyzed = useMemo(() => analyzeMatch(
-    turns.map((turn) => ({
-      ...turn,
-      card: analysisCard(turn.card),
-      actorHandBefore: safeArray<ReplayCard>(turn.actorHandBefore).map((card) => analysisCard(card)!).filter(Boolean),
-      discardPileBefore: safeArray<ReplayCard>(turn.discardPileBefore).map((card) => analysisCard(card)!).filter(Boolean),
-      discardPileAfter: safeArray<ReplayCard>(turn.discardPileAfter).map((card) => analysisCard(card)!).filter(Boolean),
-    } as AnalyzableTurn)),
-    safeArray<ReplayPlayer>(match?.players).map((player) => ({ uid: player.uid, name: player.name })),
-  ), [turns, match?.players])
-  const evaluatedTurns = analyzed.turns
-  const reports = safeArray<PlayerAnalysis>(match?.analysisReports).length
-    ? safeArray<PlayerAnalysis>(match?.analysisReports)
-    : analyzed.players
+      finalProbs[uid] = Math.round((probs[uid] / Math.max(1, sum)) * 100)
+    })
+    return finalProbs
+  }, [match, currentTurn])
+
+  const hasServerEvaluation = useMemo(
+    () => turns.some((t) => Boolean(t.evaluation)),
+    [turns],
+  )
+
+  const legacyAnalyzed = useMemo(() => {
+    if (hasServerEvaluation) return null
+    return analyzeMatch(
+      turns.map((turn, idx) => ({
+        turnNumber: getTurnIdx(turn, idx),
+        actorUid: turn.actorUid,
+        actorName: turn.actorName,
+        actionType: turn.actionType,
+        card: analysisCard(getTurnCard(turn)),
+        requestedShape: getTurnSuit(turn),
+        penaltyAmount: turn.penaltyAmount,
+        grade: turn.grade as MoveGrade | undefined,
+        insight: turn.insight,
+        actorHandBefore: safeArray<ReplayCard>(turn.actorHandBefore).map((card) => analysisCard(card)!).filter(Boolean),
+        discardPileBefore: safeArray<ReplayCard>(turn.discardPileBefore).map((card) => analysisCard(card)!).filter(Boolean),
+      } as AnalyzableTurn)),
+      safeArray<ReplayPlayer>(match?.players).map((player) => ({ uid: player.uid, name: player.name })),
+    )
+  }, [hasServerEvaluation, turns, match])
+
+  const evaluatedTurns = useMemo(() => {
+    return turns.map((turn, idx) => {
+      if (turn.evaluation) {
+        return {
+          turn,
+          grade: turn.evaluation.grade as MoveGrade,
+          reason: turn.evaluation.reason,
+        }
+      }
+      const legacy = legacyAnalyzed?.turns[idx]
+      return {
+        turn,
+        grade: (turn.grade ?? legacy?.grade) as MoveGrade | undefined,
+        reason: turn.insight ?? legacy?.insight,
+      }
+    })
+  }, [turns, legacyAnalyzed])
+
+  const reports = useMemo(() => {
+    if (match?.matchAnalysis?.players) {
+      return Object.values(match.matchAnalysis.players)
+    }
+    if (safeArray<PlayerAnalysis | MatchPlayerAnalysis>(match?.analysisReports).length) {
+      return safeArray<PlayerAnalysis | MatchPlayerAnalysis>(match?.analysisReports)
+    }
+    return legacyAnalyzed?.players ?? []
+  }, [match, legacyAnalyzed])
+
+  const turningPoints = useMemo<MatchTurningPoint[]>(() => {
+    if (match?.matchAnalysis?.turningPoints?.length) {
+      return match.matchAnalysis.turningPoints
+    }
+    return turns
+      .filter((t, idx) => idx > 0 && typeof t.winProbDelta === 'number' && Math.abs(t.winProbDelta) >= 3)
+      .sort((a, b) => Math.abs(b.winProbDelta || 0) - Math.abs(a.winProbDelta || 0))
+      .slice(0, 3)
+      .map((t, idx) => ({
+        turnIndex: getTurnIdx(t, idx),
+        actorUid: t.actorUid ?? null,
+        actorName: t.actorName || 'Player',
+        actionType: t.actionType,
+        winProbBefore: t.winProbBefore ?? null,
+        winProbAfter: t.winProbAfter ?? null,
+        winProbDelta: t.winProbDelta ?? null,
+        grade: t.evaluation?.grade ?? null,
+        reason: t.evaluation?.reason || '',
+      }))
+  }, [match, turns])
+
   const visibleReports = isAdmin ? reports : reports.filter((report) => report.uid === currentUser?.uid)
   const viewerReport = visibleReports[0]
   const viewerMistakes = evaluatedTurns
-    .map((turn, turnIndex) => ({ turn, turnIndex }))
-    .filter(({ turn }) => turn.actorUid === currentUser?.uid && turn.grade === 'blunder')
+    .map((entry, turnArrayIdx) => ({ ...entry, turnArrayIdx }))
+    .filter(({ turn, grade }) => turn.actorUid === currentUser?.uid && (grade === 'blunder' || grade === 'inaccuracy'))
     .slice(0, 3)
-  const currentTurnEvaluation: EvaluatedTurn | undefined = evaluatedTurns[index]
+
+  const currentEvalEntry = evaluatedTurns[index]
   const currentCard = useMemo(
-    () => toCard(currentTurn?.card || currentTurn?.discardTopAfter),
+    () => toCard(getTurnCard(currentTurn) || getTurnTopCard(currentTurn)),
     [currentTurn],
   )
-  const countPairs = Object.entries(currentTurn?.handsCountAfter || {})
+  const countsMap = getHandCounts(currentTurn)
+  const countPairs = Object.entries(countsMap)
   const visiblePlayers = safeArray<ReplayPlayer>(match?.players)
-  const discardCount = currentTurn?.discardPileAfter?.length ?? (currentTurn?.turnNumber ? currentTurn.turnNumber : 1)
+  const rawMarketCount = currentTurn?.tableState?.marketCount ?? currentTurn?.marketCountAfter
+  const marketCount = typeof rawMarketCount === 'number' ? rawMarketCount : undefined
+  const activeSuit = getTurnSuit(currentTurn)
+  const pendingPenaltyCount = currentTurn?.tableState?.pendingPenaltyCount ?? 0
   const winnerName = match?.players.find((player) => player.uid === match.winnerUid)?.name
+
+  const localPlayerHandAtTurn = useMemo(() => {
+    if (!currentUser || !currentTurn) return []
+    const snap = currentTurn.playersSnapshot?.find((p) => p.uid === currentUser.uid)
+    if (snap && Array.isArray(snap.hand)) return snap.hand as ReplayCard[]
+    if (currentTurn.actorUid === currentUser.uid && Array.isArray(currentTurn.actorHandBefore)) {
+      return currentTurn.actorHandBefore as ReplayCard[]
+    }
+    return []
+  }, [currentTurn, currentUser])
 
   if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…</section></main>
   if (error || !match) {
@@ -475,7 +613,7 @@ export default function MatchReplayPage() {
     <main className="whot-replay-page">
       <section className="whot-replay-panel">
         <div className="whot-replay-sticky-bar">
-          <div><strong>{match.roomId || match.id.slice(0, 8)}</strong><span>Turn {index + 1} of {turns.length}</span></div>
+          <div><strong>{match.roomId || match.id.slice(0, 8)}</strong><span>Turn {index} of {Math.max(0, turns.length - 1)}</span></div>
           <input
             className="whot-replay-sticky-scrubber"
             aria-label="Jump to replay turn"
@@ -483,7 +621,7 @@ export default function MatchReplayPage() {
             min={0}
             max={Math.max(0, turns.length - 1)}
             value={index}
-            title={`Turn ${index + 1}: ${currentTurn ? actionDescription(currentTurn, match) : 'Match setup'}`}
+            title={`Turn ${index}: ${currentTurn ? actionDescription(currentTurn, match) : 'Match setup'}`}
             onChange={(event) => { setPlaying(false); setIndex(Number(event.target.value)) }}
           />
         </div>
@@ -506,36 +644,91 @@ export default function MatchReplayPage() {
 
         <section className={`whot-replay-table ${playing ? 'is-autoplaying' : ''}`} aria-live="polite">
           <div className="whot-replay-table-meta">
-            <span>TURN {String(currentTurn?.turnNumber ?? 0).padStart(2, '0')}</span>
-            <span>{currentTurn?.activeShapeAfter ? `ACTIVE SHAPE · ${currentTurn.activeShapeAfter.toUpperCase()}` : 'STANDARD PLAY'}</span>
-            <span>DISCARD · {discardCount} CARDS</span>
+            <span>TURN {String(getTurnIdx(currentTurn || ({ actionType: 'initial_deal' } as ReplayTurn), index)).padStart(2, '0')}</span>
+            <span>{activeSuit ? `ACTIVE SUIT · ${String(activeSuit).toUpperCase()}` : 'STANDARD PLAY'}</span>
+            <span>{pendingPenaltyCount > 0 ? `PENALTY · +${pendingPenaltyCount}` : `MARKET · ${marketCount ?? '—'}`}</span>
           </div>
           <div className="whot-replay-card-slot">
-            <div className="whot-replay-market-count"><span>MARKET</span><strong>{currentTurn?.marketCountAfter ?? '—'}</strong></div>
-            {currentCard ? <Card card={currentCard} isPlayable={false} className="whot-replay-card is-last-played" /> : <div className="whot-replay-card-placeholder">No card played on this action</div>}
+            <div className="whot-replay-market-count"><span>MARKET</span><strong>{marketCount ?? '—'}</strong></div>
+            {currentCard ? <Card card={currentCard} isPlayable={false} className="whot-replay-card is-last-played" /> : <div className="whot-replay-card-placeholder">Opening deal snapshot</div>}
             <div className="whot-replay-seat-counts">
               {visiblePlayers.map((player) => (
                 <div key={player.uid} className={player.uid === currentTurn?.actorUid ? 'is-active' : ''}>
                   <span>{player.name}</span>
-                  <strong>{currentTurn?.handsCountAfter?.[player.uid] ?? currentTurn?.handsCountBefore?.[player.uid] ?? '—'}</strong>
+                  <strong>{countsMap[player.uid] ?? '—'}</strong>
                 </div>
               ))}
             </div>
           </div>
           <p className="whot-replay-action">{currentTurn ? actionDescription(currentTurn, match) : 'No recorded turns are available.'}</p>
-          {currentTurnEvaluation?.grade && (isAdmin || currentTurn?.actorUid === currentUser?.uid) && (
-            <div className={`whot-replay-grade is-${currentTurnEvaluation.grade}`} title={currentTurnEvaluation.insight}>
-              {gradeLabels[currentTurnEvaluation.grade]}
+
+          {(currentEvalEntry?.grade || currentTurn?.evaluation) && (isAdmin || currentTurn?.actorUid === currentUser?.uid || currentTurn?.evaluation) && (
+            <div className="whot-replay-eval-card">
+              <div className="whot-replay-eval-head">
+                {currentEvalEntry?.grade && (
+                  <span className={`whot-replay-grade is-${currentEvalEntry.grade}`}>
+                    {gradeLabels[currentEvalEntry.grade]}
+                  </span>
+                )}
+                {typeof currentTurn?.winProbDelta === 'number' && (
+                  <span className={`whot-replay-eval-delta ${currentTurn.winProbDelta >= 0 ? 'is-up' : 'is-down'}`}>
+                    {currentTurn.winProbBefore ?? '—'}% → {currentTurn.winProbAfter ?? '—'}% ({currentTurn.winProbDelta >= 0 ? `+${currentTurn.winProbDelta}` : currentTurn.winProbDelta}%)
+                  </span>
+                )}
+              </div>
+              {currentEvalEntry?.reason && <p className="whot-replay-eval-reason">{currentEvalEntry.reason}</p>}
+              {(currentTurn?.evaluation?.bestAlternativeCard || currentTurn?.evaluation?.bestAlternativeSuit) && (
+                <p className="whot-replay-eval-alt">
+                  Best alternative: {currentTurn.evaluation.bestAlternativeCard
+                    ? formatCardText(currentTurn.evaluation.bestAlternativeCard as ReplayCard)
+                    : 'Whot call'}
+                  {currentTurn.evaluation.bestAlternativeSuit ? ` → ${currentTurn.evaluation.bestAlternativeSuit.toUpperCase()}` : ''}
+                </p>
+              )}
             </div>
           )}
+
+          {!isAdmin && localPlayerHandAtTurn.length > 0 && (
+            <div className="whot-replay-local-hand">
+              <span>YOUR HAND AT TURN {index} ({localPlayerHandAtTurn.length})</span>
+              <div className="whot-replay-hand-cards">
+                {localPlayerHandAtTurn.map((c, idx) => {
+                  const whotCard = toCard(c)
+                  return whotCard ? <Card key={`${whotCard.id}-${idx}`} card={whotCard} /> : null
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="whot-replay-public-state">
             {countPairs.map(([uid, count]) => <span key={uid}>{visiblePlayers.find((player) => player.uid === uid)?.name || 'Player'} · {count} cards</span>)}
             {winnerName && <strong>Winner · {winnerName}</strong>}
           </div>
         </section>
 
-        
-        <EvalBar probabilities={turnProbabilities} players={match?.players || []} turnNumber={index + 1} />
+        <EvalBar probabilities={turnProbabilities} players={match?.players || []} turnNumber={index} />
+
+        {turningPoints.length > 0 && (
+          <div className="whot-replay-turning-points">
+            <span>TURNING POINTS:</span>
+            {turningPoints.map((tp) => {
+              const targetIdx = turns.findIndex((t, i) => getTurnIdx(t, i) === tp.turnIndex)
+              const jumpIdx = targetIdx >= 0 ? targetIdx : Math.min(tp.turnIndex, Math.max(0, turns.length - 1))
+              const delta = tp.winProbDelta ?? 0
+              return (
+                <button
+                  key={tp.turnIndex}
+                  type="button"
+                  className={`whot-replay-tp-btn ${index === jumpIdx ? 'is-active' : ''}`}
+                  onClick={() => { setPlaying(false); setIndex(jumpIdx) }}
+                >
+                  T{tp.turnIndex} · {tp.actorName} ({delta >= 0 ? `+${delta}` : delta}%)
+                </button>
+              )
+            })}
+          </div>
+        )}
+
         <div className="whot-replay-controls">
           <button type="button" onClick={() => { setPlaying(false); setIndex(0) }} aria-label="First turn">First</button>
           <button type="button" onClick={() => step(-1)} disabled={index === 0} aria-label="Previous turn">Previous</button>
@@ -564,49 +757,59 @@ export default function MatchReplayPage() {
           min={0}
           max={Math.max(0, turns.length - 1)}
           value={index}
-          title={`Turn ${index + 1}`}
+          title={`Turn ${index}`}
           onChange={(event) => { setPlaying(false); setIndex(Number(event.target.value)) }}
         />
-        <div className="whot-replay-timeline-label"><span>Turn {index + 1} / {turns.length}</span><span>{match.totalMoves ?? Math.max(0, turns.length - 1)} actions recorded</span></div>
+        <div className="whot-replay-timeline-label"><span>Turn {index} / {Math.max(0, turns.length - 1)}</span><span>{match.totalMoves ?? Math.max(0, turns.length - 1)} actions recorded</span></div>
         <div className="whot-replay-analysis-layout">
           <section className="whot-replay-move-list" aria-label="Match move list">
             <header><h2>Move list</h2><span>{turns.length} events</span></header>
             <div className="whot-replay-moves">
-              {evaluatedTurns.map((turn, moveIndex) => (
+              {evaluatedTurns.map(({ turn, grade, reason }, moveIndex) => (
                 <button
                   type="button"
-                  key={`${turn.turnNumber}-${moveIndex}`}
-                  className={`${moveIndex === index ? 'is-current' : ''}${turn.grade ? ` has-${turn.grade}` : ''}`}
+                  key={`${getTurnIdx(turn, moveIndex)}-${moveIndex}`}
+                  className={`${moveIndex === index ? 'is-current' : ''}${grade ? ` has-${grade}` : ''}`}
                   onClick={() => { setPlaying(false); setIndex(moveIndex) }}
                   aria-current={moveIndex === index ? 'step' : undefined}
                 >
-                  <span className="whot-replay-move-number">{String(turn.turnNumber).padStart(2, '0')}</span>
+                  <span className="whot-replay-move-number">{String(getTurnIdx(turn, moveIndex)).padStart(2, '0')}</span>
                   <span className="whot-replay-move-copy">
                     <strong>{match.players.find((player) => player.uid === turn.actorUid)?.name || turn.actorName || 'Match'}</strong>
                     <small>{actionDescription(turn, match)}</small>
                   </span>
-                  {turn.grade && (isAdmin || turn.actorUid === currentUser?.uid) && <span title={turn.insight || undefined} className={`whot-replay-move-grade is-${turn.grade}`}>{gradeLabels[turn.grade]}</span>}
+                  {grade && <span title={reason || undefined} className={`whot-replay-move-grade is-${grade}`}>{gradeLabels[grade]}</span>}
                 </button>
               ))}
               {!turns.length && <p className="whot-replay-empty">No turns have been recorded yet.</p>}
             </div>
           </section>
           <section className="whot-replay-analysis" aria-label="Player analysis">
-            <header><h2>Hindsight analysis</h2><span>Only information available at each move</span></header>
+            <header><h2>Hindsight analysis</h2><span>Counterfactual 1-ply evaluation</span></header>
             <div className="whot-replay-reports">
-              {visibleReports.map((report: PlayerAnalysis) => (
-                <article key={report.uid}>
-                  <div className="whot-replay-report-heading"><strong>{report.name}</strong><b>{report.accuracy}% <small>optimal</small></b></div>
-                  <div className="whot-replay-breakdown">
-                    <span className="is-great">{report.breakdown.great} Great</span>
-                    <span className="is-best">{report.breakdown.best} Best</span>
-                    <span className="is-inaccuracy">{report.breakdown.inaccuracy} Inaccurate</span>
-                    <span className="is-blunder">{report.breakdown.blunder} Blunders</span>
-                  </div>
-                  {report.insights.map((insight) => <p key={insight}>{insight}</p>)}
-                  {!report.insights.length && <p>No major deductions or missed threats detected.</p>}
-                </article>
-              ))}
+              {visibleReports.map((report) => {
+                const bd = (report.breakdown || {}) as Partial<Record<MoveGrade, number>>
+                const tags = 'tags' in report && Array.isArray(report.tags) ? report.tags : []
+                const insights = Array.isArray(report.insights) ? report.insights : []
+                return (
+                  <article key={report.uid}>
+                    <div className="whot-replay-report-heading">
+                      <strong>{report.name}{tags.length ? ` · ${tags.join(', ')}` : ''}</strong>
+                      <b>{report.accuracy}% <small>accuracy</small></b>
+                    </div>
+                    <div className="whot-replay-breakdown">
+                      <span className="is-great">{bd.great ?? 0} Great</span>
+                      <span className="is-best">{bd.best ?? 0} Best</span>
+                      <span className="is-good">{bd.good ?? 0} Good</span>
+                      <span className="is-forced">{bd.forced ?? 0} Forced</span>
+                      <span className="is-inaccuracy">{bd.inaccuracy ?? 0} Inacc.</span>
+                      <span className="is-blunder">{bd.blunder ?? 0} Blunders</span>
+                    </div>
+                    {insights.map((insight) => <p key={insight}>{insight}</p>)}
+                    {!insights.length && <p>No major deductions or missed threats detected.</p>}
+                  </article>
+                )
+              })}
             </div>
           </section>
         </div>
@@ -615,13 +818,13 @@ export default function MatchReplayPage() {
         )}
         {!isAdmin && viewerReport && <section className="whot-replay-player-summary" aria-label="Your match performance">
           <h2>Your performance</h2>
-          <p>{viewerReport.accuracy}% optimal decisions · {viewerReport.breakdown.blunder} blunders</p>
-          <p>{viewerReport.insights[0] || 'Keep reviewing your choices and look for safer matching cards.'}</p>
-          {viewerMistakes.length > 0 && <div><h3>Your largest mistakes</h3>{viewerMistakes.map(({ turn }, mistakeIndex) => <button key={turn.turnNumber} type="button" onClick={() => { setPlaying(false); setIndex(turn.turnNumber - 1) }}>Turn {turn.turnNumber}: {turn.insight || gradeLabels.blunder} · Mistake {mistakeIndex + 1}</button>)}</div>}
+          <p>{viewerReport.accuracy}% move accuracy · {viewerReport.breakdown?.blunder ?? 0} blunders</p>
+          <p>{('coachTip' in viewerReport && viewerReport.coachTip) || viewerReport.insights?.[0] || 'Keep reviewing your choices and look for safer matching cards.'}</p>
+          {viewerMistakes.length > 0 && <div><h3>Key mistakes to review</h3>{viewerMistakes.map(({ turn, reason, turnArrayIdx }, mistakeIndex) => <button key={`${getTurnIdx(turn, turnArrayIdx)}-${mistakeIndex}`} type="button" onClick={() => { setPlaying(false); setIndex(turnArrayIdx) }}>Turn {getTurnIdx(turn, turnArrayIdx)}: {reason || gradeLabels.blunder}</button>)}</div>}
           <div className="whot-replay-accuracy-history" aria-label="Accuracy across recent matches">
             <span>Recent match accuracy</span>
-            {accuracyHistory.length > 1 ? <svg viewBox="0 0 200 44" role="img" aria-label={`Accuracy history: ${accuracyHistory.join(', ')} percent`}>
-              <polyline points={accuracyHistory.map((accuracy, pointIndex) => `${(pointIndex / (accuracyHistory.length - 1)) * 200},${40 - (accuracy / 100) * 36}`).join(' ')} fill="none" stroke="#63d6ad" strokeWidth="2" />
+            {displayedAccuracyHistory.length > 1 ? <svg viewBox="0 0 200 44" role="img" aria-label={`Accuracy history: ${displayedAccuracyHistory.join(', ')} percent`}>
+              <polyline points={displayedAccuracyHistory.map((accuracy, pointIndex) => `${(pointIndex / (displayedAccuracyHistory.length - 1)) * 200},${40 - (accuracy / 100) * 36}`).join(' ')} fill="none" stroke="#63d6ad" strokeWidth="2" />
             </svg> : <small>More completed matches are needed to show a trend.</small>}
           </div>
         </section>}

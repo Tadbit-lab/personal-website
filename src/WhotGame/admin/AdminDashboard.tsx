@@ -110,11 +110,14 @@ interface Notice {
 }
 
 interface ReplayTurn {
+  turnIndex?: number
   turnNumber?: number
   actionType?: string
   type?: string
   actorName?: string
   actorUid?: string
+  winProbDelta?: number | null
+  evaluation?: { grade?: string; reason?: string } | null
   timestamp?: string
   [key: string]: unknown
 }
@@ -1610,13 +1613,17 @@ OPERATOR FLOW
                 </p>
 
                 <div className="admin-replay-turn-list admin-panel-scroll">
-                  {(replayData.turns || []).slice(0, 200).map((turn, index) => (
-                    <article key={String(turn.turnNumber ?? index)} className="admin-replay-turn-row">
-                      <code>#{String(turn.turnNumber ?? index)}</code>
-                      <strong>{String(turn.actionType || turn.type || 'event')}</strong>
-                      <span>{String(turn.actorName || turn.actorUid || 'system')}</span>
-                    </article>
-                  ))}
+                  {(replayData.turns || []).slice(0, 250).map((turn, index) => {
+                    const num = turn.turnIndex ?? turn.turnNumber ?? index
+                    const grade = turn.evaluation?.grade ? ` · ${turn.evaluation.grade.toUpperCase()}` : ''
+                    return (
+                      <article key={String(num)} className="admin-replay-turn-row">
+                        <code>#{String(num)}</code>
+                        <strong>{String(turn.actionType || turn.type || 'event')}{grade}</strong>
+                        <span>{String(turn.actorName || turn.actorUid || 'system')}</span>
+                      </article>
+                    )
+                  })}
                   {!(replayData.turns || []).length && (
                     <p className="admin-muted">No turn payload in this match record.</p>
                   )}

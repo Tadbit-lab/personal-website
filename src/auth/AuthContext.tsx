@@ -188,6 +188,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
+  const [userVersion, setUserVersion] = useState(0)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -241,7 +242,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // 2. Create Auth user
+    // 2. Create Auth user and sync native Firebase displayName immediately
     const res = await createUserWithEmailAndPassword(auth, email, password)
     if (res.user) {
       await updateProfile(res.user, { displayName: cleanName })
@@ -259,12 +260,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const userProfile = await ensureUserProfile(res.user)
-      await updateDoc(doc(db, 'users', res.user.uid), {
-        displayName: cleanName,
-        updatedAt: serverTimestamp(),
-      })
+      if (userProfile.displayName !== cleanName) {
+        await updateDoc(doc(db, 'users', res.user.uid), {
+          displayName: cleanName,
+          updatedAt: serverTimestamp(),
+        })
+      }
       setProfile({ ...userProfile, displayName: cleanName })
-      setCurrentUser({ ...res.user, displayName: cleanName } as User)
+      setCurrentUser(auth.currentUser ?? res.user)
+      setUserVersion((v) => v + 1)
     }
   }
 
@@ -394,7 +398,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const authUpdates: { displayName?: string; photoURL?: string | null } = {}
     if (safeUpdates.displayName) authUpdates.displayName = safeUpdates.displayName
-    if (safeUpdates.photoURL !== undefined) authUpdates.photoURL = safeUpdates.photoURL
+    if (safeUpdates.photoURL !== undefined) authUpdates.photoURL = safeUpdates.photoURL ?? ''
     await updateDoc(doc(db, 'users', user.uid), { ...safeUpdates, updatedAt: serverTimestamp() })
     try {
       if (Object.keys(authUpdates).length > 0) await updateProfile(user, authUpdates)
@@ -404,7 +408,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       throw profileError
     }
-    setCurrentUser({ ...user, ...authUpdates } as User)
+    setCurrentUser(auth.currentUser ?? user)
+    setUserVersion((v) => v + 1)
     setProfile((previous) => previous ? { ...previous, ...safeUpdates } : previous)
   }
 
@@ -422,6 +427,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
   const userEmail = String(currentUser?.email || '').trim().toLowerCase()
   const isAdmin = Boolean(userEmail && adminEmailList.includes(userEmail.toLowerCase()))
+
+  // Keep userVersion referenced so React re-renders consumers immediately when Firebase User mutates in-place.
+  void userVersion
 
   return (
     <AuthContext.Provider

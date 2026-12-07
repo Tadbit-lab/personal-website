@@ -13,6 +13,7 @@ import { uploadImage } from '../utils/uploadImage'
 import ProfileBadgePicker from './profile/ProfileBadgePicker'
 import ProfileShowcase from './profile/ProfileShowcase'
 import { AvatarFramePicker, CardBackPicker, TableFeltPicker } from './profile/ProfileThemePicker'
+import { gameSocket } from './multiplayer/GameSocket'
 import './profile.css'
 
 const avatarIds = Array.from({ length: 12 }, (_, index) => `avatar_${String(index + 1).padStart(2, '0')}`)
@@ -135,11 +136,12 @@ function ProfileForm({
     }
     setSaving(true)
     try {
+      const nextPhotoURL = customAvatarURL || (avatarStyle === 'dicebear' ? dicebearAvatarUrl(cleanName, generator) : null)
       await updateUserProfile({
         displayName: cleanName,
         avatarId,
         avatarStyle,
-        photoURL: customAvatarURL || (avatarStyle === 'dicebear' ? dicebearAvatarUrl(cleanName, generator) : null),
+        photoURL: nextPhotoURL,
         avatarFrameId,
         cardBackId,
         tableThemeId,
@@ -147,6 +149,18 @@ function ProfileForm({
         badgeId,
         showcaseBadgeIds: visibleShowcaseBadgeIds,
       })
+      void gameSocket.registerPlayerPresence({
+        displayName: cleanName,
+        photoURL: nextPhotoURL,
+        avatarId,
+        avatarStyle,
+        avatarFrameId,
+        cardBackId,
+        tableThemeId,
+        titleId,
+        badgeId,
+        showcaseBadgeIds: visibleShowcaseBadgeIds,
+      }).catch(() => {})
       setMessage('Profile saved.')
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'Could not save your profile.')

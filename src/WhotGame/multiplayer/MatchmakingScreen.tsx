@@ -66,9 +66,40 @@ export default function MatchmakingScreen() {
   const [copiedLink, setCopiedLink] = useState(false)
 
   const playerName = useMemo(() => {
-    return currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Player'
-  }, [currentUser])
+    return profile?.displayName || currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Player'
+  }, [profile?.displayName, currentUser])
+  const playerPhotoURL = profile?.photoURL ?? currentUser?.photoURL ?? null
   const userRating = useLiveUserRating(profile)
+
+  useEffect(() => {
+    if (!currentUser) return
+    void gameSocket.registerPlayerPresence({
+      uid: currentUser.uid,
+      displayName: playerName,
+      email: currentUser.email ?? '',
+      photoURL: playerPhotoURL,
+      avatarId: profile?.avatarId,
+      avatarStyle: profile?.avatarStyle,
+      avatarFrameId: profile?.avatarFrameId,
+      titleId: profile?.titleId,
+      badgeId: profile?.badgeId,
+      cardBackId: profile?.cardBackId,
+      tableThemeId: profile?.tableThemeId,
+      showcaseBadgeIds: profile?.showcaseBadgeIds,
+    }).catch(() => {})
+  }, [
+    currentUser,
+    playerName,
+    playerPhotoURL,
+    profile?.avatarId,
+    profile?.avatarStyle,
+    profile?.avatarFrameId,
+    profile?.titleId,
+    profile?.badgeId,
+    profile?.cardBackId,
+    profile?.tableThemeId,
+    profile?.showcaseBadgeIds,
+  ])
 
   const playerStatus = status === 'idle'
     ? 'Online · Ready to play'
@@ -266,7 +297,7 @@ export default function MatchmakingScreen() {
         uid: currentUser.uid,
         displayName: playerName,
         email: currentUser.email ?? '',
-        photoURL: currentUser.photoURL,
+        photoURL: playerPhotoURL,
         avatarId: profile?.avatarId,
         avatarStyle: profile?.avatarStyle,
         avatarFrameId: profile?.avatarFrameId,
@@ -304,7 +335,7 @@ export default function MatchmakingScreen() {
         uid: currentUser.uid,
         displayName: playerName,
         email: currentUser.email ?? '',
-        photoURL: currentUser.photoURL,
+        photoURL: playerPhotoURL,
         avatarId: profile?.avatarId,
         avatarStyle: profile?.avatarStyle,
         avatarFrameId: profile?.avatarFrameId,
@@ -368,7 +399,7 @@ export default function MatchmakingScreen() {
         uid: currentUser.uid,
         displayName: playerName,
         email: currentUser.email ?? '',
-        photoURL: currentUser.photoURL,
+        photoURL: playerPhotoURL,
         avatarId: profile?.avatarId,
         avatarStyle: profile?.avatarStyle,
         avatarFrameId: profile?.avatarFrameId,
@@ -775,7 +806,7 @@ export default function MatchmakingScreen() {
                       >
                         <div className="mm-player-item-left">
                           <PlayerIdentityBadge
-                            rating={userRating}
+                            rating={isSelf ? userRating : (p.rating ?? 1200)}
                             name={p.name}
                             isAdmin={Boolean(p.isAdmin) || (isSelf && isAdmin)}
                             className="mm-room-identity"

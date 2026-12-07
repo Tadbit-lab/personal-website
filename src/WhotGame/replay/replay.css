@@ -69,8 +69,24 @@
 .whot-replay-grade, .whot-replay-move-grade { display: inline-flex; width: max-content; align-items: center; padding: 4px 7px; border: 1px solid currentColor; border-radius: 4px; font: 700 9px var(--font-mono); }
 .is-great { color: #72c9a1; }
 .is-best { color: #84b6dc; }
+.is-good { color: #93c5fd; }
+.is-forced { color: #94a3b8; }
 .is-inaccuracy { color: #d4b35f; }
 .is-blunder { color: #e88787; }
+.whot-replay-eval-card { display: grid; gap: 6px; width: 100%; max-width: 560px; margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(148,163,184,.16); border-radius: 8px; background: rgba(23,29,28,.85); }
+.whot-replay-eval-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.whot-replay-eval-delta { font: 700 11px var(--font-mono); }
+.whot-replay-eval-delta.is-up { color: #72c9a1; }
+.whot-replay-eval-delta.is-down { color: #e88787; }
+.whot-replay-eval-reason { margin: 0; color: #cbd5e1; font-size: 12px; line-height: 1.45; }
+.whot-replay-eval-alt { margin: 0; color: #f3bd61; font: 600 11px var(--font-mono); }
+.whot-replay-turning-points { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.whot-replay-turning-points > span { color: #8fa39a; font: 700 10px var(--font-mono); letter-spacing: .06em; }
+.whot-replay-tp-btn { padding: 6px 10px; border: 1px solid rgba(243,189,97,.32); border-radius: 6px; background: rgba(243,189,97,.08); color: #f3bd61; font: 600 11px var(--font-mono); cursor: pointer; }
+.whot-replay-tp-btn:hover, .whot-replay-tp-btn.is-active { background: rgba(243,189,97,.18); border-color: #f3bd61; }
+.whot-replay-local-hand { width: 100%; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,.12); }
+.whot-replay-local-hand > span { display: block; margin-bottom: 8px; color: #8fa39a; font: 700 10px var(--font-mono); letter-spacing: .08em; }
+.whot-replay-hand-cards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .whot-replay-analysis-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 12px; margin-top: 22px; }
 .whot-replay-move-list, .whot-replay-analysis { min-width: 0; overflow: hidden; border: 1px solid rgba(148,163,184,.14); border-radius: 10px; background: #151b19; }
 .whot-replay-move-list > header, .whot-replay-analysis > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 13px; border-bottom: 1px solid rgba(148,163,184,.12); }

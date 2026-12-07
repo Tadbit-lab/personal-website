@@ -156,6 +156,127 @@ export interface GameStatePayload {
   status: 'playing' | 'ended'
   winnerUid?: string
   playedCount: number
+  winProbabilities?: Record<string, number>
+}
+
+export type ServerMoveGrade = 'best' | 'great' | 'good' | 'forced' | 'inaccuracy' | 'blunder'
+
+export interface MatchPlayerAnalysis {
+  uid: string
+  name: string
+  accuracy: number
+  evaluatedMoves: number
+  breakdown: Record<ServerMoveGrade, number>
+  primaryStyle: string
+  secondaryStyle: string
+  tags: string[]
+  coachTip?: string
+  insights?: string[]
+}
+
+export interface MatchTurningPoint {
+  turnIndex: number
+  actorUid: string | null
+  actorName: string
+  actionType: string
+  winProbBefore: number | null
+  winProbAfter: number | null
+  winProbDelta: number | null
+  grade: ServerMoveGrade | null
+  reason: string
+}
+
+export interface MatchAnalysisPayload {
+  players: Record<string, MatchPlayerAnalysis>
+  turningPoints: MatchTurningPoint[]
+}
+
+export interface GameEndedPayload {
+  roomId: string
+  winnerUid: string | null
+  matchId?: string | null
+  handPoints?: Record<string, number>
+  matchAnalysis?: MatchAnalysisPayload | null
+  eloDeltas?: Record<string, number>
+  newRatings?: Record<string, number>
+  resultType?: string
+}
+
+export interface ReplayTurnEvaluation {
+  grade: ServerMoveGrade
+  scoreDelta: number
+  bestMove?: {
+    card?: NetworkCard | null
+    suit?: string | null
+    actionType?: string
+  } | null
+  bestAlternativeCard?: NetworkCard | null
+  bestAlternativeSuit?: string | null
+  reason: string
+}
+
+export interface ReplayTurnPayload {
+  turnIndex?: number
+  turnNumber?: number
+  ts?: number
+  timestamp?: string
+  actorUid?: string | null
+  actorName?: string | null
+  actionType: string
+  cardPlayed?: NetworkCard | null
+  card?: NetworkCard | null
+  declaredSuit?: string | null
+  requestedShape?: string | null
+  cardsDrawnCount?: number
+  drawnCards?: NetworkCard[]
+  penaltyAmount?: number | null
+  marketCountAfter?: number
+  tableState?: {
+    topCard?: NetworkCard | null
+    currentSuit?: string | null
+    pendingPenaltyCount?: number
+    pendingPenaltyType?: 'two' | 'three' | null
+    marketCount?: number
+    nextTurnUid?: string | null
+  }
+  playersSnapshot?: Array<{
+    uid: string
+    name: string
+    cardCount: number
+    hand: NetworkCard[]
+    calledLastCard: boolean
+  }>
+  winProbabilities?: Record<string, number>
+  winProbBefore?: number | null
+  winProbAfter?: number | null
+  winProbDelta?: number | null
+  evaluation?: ReplayTurnEvaluation | null
+  grade?: ServerMoveGrade
+  insight?: string
+  [key: string]: unknown
+}
+
+export interface ReplayResponsePayload {
+  match: {
+    id: string
+    roomId?: string
+    players: RoomPlayer[]
+    participantUids?: string[]
+    winnerUid?: string | null
+    durationSec?: number
+    totalMoves?: number
+    status?: string
+    resultType?: string
+    matchAnalysis?: MatchAnalysisPayload | null
+    analysisReports?: MatchPlayerAnalysis[]
+    eloDeltas?: Record<string, number>
+    newRatings?: Record<string, number>
+    startedAt?: unknown
+    createdAt?: unknown
+    [key: string]: unknown
+  }
+  turns: ReplayTurnPayload[]
+  source?: string
 }
 
 export interface GameOverData {
@@ -212,9 +333,44 @@ class GameSocket {
   private readonly latestGameStates = new Map<string, GameStatePayload>()
   private readonly latestRoomUpdates = new Map<string, RoomUpdatePayload>()
   private readonly latestHands = new Map<string, NonNullable<MatchFoundPayload['hand']>>()
+  private readonly replayCache = new Map<string, ReplayResponsePayload>()
+  private cachedProfileOverride: Partial<PlayerData> | null = null
   private reconnectPlayerData: Partial<PlayerData> | null = null
   private resumeInFlight = false
   private reconnectingState = false
+
+  private buildPlayerIdentityPayload(
+    user: NonNullable<typeof auth.currentUser>,
+    idToken: string,
+    playerData?: Partial<PlayerData>,
+  ) {
+    const merged: Partial<PlayerData> = {
+      ...this.cachedProfileOverride,
+      ...playerData,
+    }
+    const displayName =
+      merged.displayName?.trim() ||
+      user.displayName?.trim() ||
+      user.email?.split('@')[0] ||
+      'Player'
+
+    return {
+      idToken,
+      uid: user.uid,
+      name: displayName,
+      displayName,
+      email: user.email ?? '',
+      photoURL: merged.photoURL !== undefined ? merged.photoURL : (user.photoURL ?? null),
+      avatarId: merged.avatarId,
+      avatarStyle: merged.avatarStyle,
+      avatarFrameId: merged.avatarFrameId,
+      titleId: merged.titleId,
+      badgeId: merged.badgeId,
+      cardBackId: merged.cardBackId,
+      tableThemeId: merged.tableThemeId,
+      showcaseBadgeIds: merged.showcaseBadgeIds,
+    }
+  }
 
   private async resumeActiveMatch(): Promise<void> {
     if (!this.socket?.connected || !this.reconnectPlayerData || this.resumeInFlight) return
@@ -223,12 +379,8 @@ class GameSocket {
     this.resumeInFlight = true
     try {
       const idToken = await user.getIdToken(true)
-      this.socket.emit('resume_game', {
-        ...this.reconnectPlayerData,
-        idToken,
-        uid: user.uid,
-        name: this.reconnectPlayerData.displayName || user.displayName || user.email?.split('@')[0] || 'Player',
-      })
+      const identity = this.buildPlayerIdentityPayload(user, idToken, this.reconnectPlayerData)
+      this.socket.emit('resume_game', identity)
     } catch {
       // A normal reconnect may not belong to an active game; leave the socket usable.
     } finally {
@@ -366,27 +518,8 @@ class GameSocket {
     if (!user) throw new Error('Not authenticated')
 
     const idToken = await user.getIdToken(true)
-    const displayName =
-      playerData?.displayName ||
-      user.displayName ||
-      user.email?.split('@')[0] ||
-      'Player'
-
-    const payload = {
-      idToken,
-      name: displayName,
-      uid: user.uid,
-      photoURL: playerData?.photoURL ?? user.photoURL ?? null,
-      avatarId: playerData?.avatarId,
-      avatarStyle: playerData?.avatarStyle,
-      avatarFrameId: playerData?.avatarFrameId,
-      titleId: playerData?.titleId,
-      badgeId: playerData?.badgeId,
-      cardBackId: playerData?.cardBackId,
-      tableThemeId: playerData?.tableThemeId,
-      showcaseBadgeIds: playerData?.showcaseBadgeIds,
-    }
-    this.reconnectPlayerData = { ...playerData, displayName }
+    const payload = this.buildPlayerIdentityPayload(user, idToken, playerData)
+    this.reconnectPlayerData = { ...this.cachedProfileOverride, ...playerData, displayName: payload.displayName }
 
     socket.emit('join_queue', payload, callback)
   }
@@ -408,33 +541,14 @@ class GameSocket {
     if (!user) throw new Error('Not authenticated')
 
     const idToken = await user.getIdToken(true)
-    const displayName =
-      playerData?.displayName ||
-      user.displayName ||
-      user.email?.split('@')[0] ||
-      'Player'
-
     const targetRoomId = (roomId || generateRoomCode()).trim().toUpperCase()
-
+    const identity = this.buildPlayerIdentityPayload(user, idToken, playerData)
     const payload = {
-      idToken,
-      uid: user.uid,
-      name: displayName,
-      displayName,
-      email: user.email ?? '',
-      photoURL: playerData?.photoURL ?? user.photoURL ?? null,
-      avatarId: playerData?.avatarId,
-      avatarStyle: playerData?.avatarStyle,
-      avatarFrameId: playerData?.avatarFrameId,
-      titleId: playerData?.titleId,
-      badgeId: playerData?.badgeId,
-      cardBackId: playerData?.cardBackId,
-      tableThemeId: playerData?.tableThemeId,
-      showcaseBadgeIds: playerData?.showcaseBadgeIds,
+      ...identity,
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
-    this.reconnectPlayerData = { ...playerData, displayName }
+    this.reconnectPlayerData = { ...this.cachedProfileOverride, ...playerData, displayName: identity.displayName }
 
     await new Promise<void>((resolve, reject) => socket.emit('create_room', payload, (response: { error?: string } = {}) => response.error ? reject(new Error(response.error)) : resolve()))
     return targetRoomId
@@ -449,33 +563,14 @@ class GameSocket {
     if (!user) throw new Error('Not authenticated')
 
     const idToken = await user.getIdToken(true)
-    const displayName =
-      playerData?.displayName ||
-      user.displayName ||
-      user.email?.split('@')[0] ||
-      'Player'
-
     const targetRoomId = roomId.trim().toUpperCase()
-
+    const identity = this.buildPlayerIdentityPayload(user, idToken, playerData)
     const payload = {
-      idToken,
-      uid: user.uid,
-      name: displayName,
-      displayName,
-      email: user.email ?? '',
-      photoURL: playerData?.photoURL ?? user.photoURL ?? null,
-      avatarId: playerData?.avatarId,
-      avatarStyle: playerData?.avatarStyle,
-      avatarFrameId: playerData?.avatarFrameId,
-      titleId: playerData?.titleId,
-      badgeId: playerData?.badgeId,
-      cardBackId: playerData?.cardBackId,
-      tableThemeId: playerData?.tableThemeId,
-      showcaseBadgeIds: playerData?.showcaseBadgeIds,
+      ...identity,
       roomId: targetRoomId,
       roomCode: targetRoomId,
     }
-    this.reconnectPlayerData = { ...playerData, displayName }
+    this.reconnectPlayerData = { ...this.cachedProfileOverride, ...playerData, displayName: identity.displayName }
 
     await new Promise<void>((resolve, reject) => socket.emit('join_room', payload, (response: { error?: string } = {}) => response.error ? reject(new Error(response.error)) : resolve()))
   }
@@ -691,19 +786,47 @@ class GameSocket {
     })
   }
 
-  async registerPlayerPresence(): Promise<void> {
+  async registerPlayerPresence(profileData?: Partial<PlayerData>): Promise<void> {
+    if (profileData) {
+      this.cachedProfileOverride = { ...this.cachedProfileOverride, ...profileData }
+    }
     const user = auth.currentUser
     if (!user) return
     const idToken = await user.getIdToken()
     const socket = this.connect()
+    const payload = this.buildPlayerIdentityPayload(user, idToken, profileData)
     await new Promise<void>((resolve, reject) => {
       const timeout = window.setTimeout(() => reject(new Error('Player presence registration timed out.')), 7000)
-      socket.emit('register_player_presence', { idToken }, (response: { error?: string }) => {
+      socket.emit('register_player_presence', payload, (response: { error?: string }) => {
         window.clearTimeout(timeout)
         if (response?.error) reject(new Error(response.error))
         else resolve()
       })
     })
+  }
+
+  async fetchMatchReplay(matchId: string, forceRefresh = false): Promise<ReplayResponsePayload> {
+    const cleanId = matchId.trim()
+    if (!cleanId) throw new Error('Invalid match ID.')
+    if (!forceRefresh && this.replayCache.has(cleanId)) {
+      return this.replayCache.get(cleanId)!
+    }
+    const user = auth.currentUser
+    if (!user) throw new Error('Sign in to view this replay.')
+    const idToken = await user.getIdToken()
+    const base = SERVER_URL.replace(/\/$/, '')
+    const response = await fetch(`${base}/api/matches/${encodeURIComponent(cleanId)}/replay`, {
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    })
+    const payload = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(typeof payload?.error === 'string' ? payload.error : `Could not load replay (${response.status}).`)
+    }
+    const typed = payload as ReplayResponsePayload
+    this.replayCache.set(cleanId, typed)
+    return typed
   }
 
   onAdminPacket(cb: (packet: AdminPacket) => void): () => void {
@@ -837,7 +960,7 @@ class GameSocket {
     return () => socket.off('hand_update', handleHand)
   }
 
-  onGameEnded(cb: (payload: { roomId: string; winnerUid: string }) => void): () => void {
+  onGameEnded(cb: (payload: GameEndedPayload) => void): () => void {
     const socket = this.connect()
     socket.on('game_ended', cb)
     return () => socket.off('game_ended', cb)

@@ -158,4 +158,6 @@
 
 .vc-speaking-label { color: #2dd4bf; font: 600 10px var(--font-mono); }
 .vc-container.is-speaking .vc-status-dot { background: #2dd4bf; box-shadow: 0 0 0 4px rgba(45, 212, 191, .15), 0 0 12px rgba(45, 212, 191, .5); }
+.vc-container.is-peer-speaking { border-color: rgba(245, 158, 11, 0.45); box-shadow: 0 0 16px rgba(245, 158, 11, 0.16), 8px 8px 18px #0b0e0d, -8px -8px 18px #1f2624; }
+.vc-container.is-peer-speaking .vc-status-text { color: #fbbf24; }
 html.whot-voice-speaking .online-local-player .player-identity-avatar { box-shadow: 0 0 0 2px rgba(45, 212, 191, .48), 0 0 13px rgba(45, 212, 191, .25); }

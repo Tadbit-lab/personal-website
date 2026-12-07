@@ -1,4 +1,4 @@
-export type MoveGrade = 'great' | 'best' | 'inaccuracy' | 'blunder'
+export type MoveGrade = 'great' | 'best' | 'good' | 'forced' | 'inaccuracy' | 'blunder'
 
 export interface AnalysisCard {
   id?: string
@@ -244,18 +244,19 @@ export function analyzeMatch(
 
   const reports = players.map((player) => {
     const evaluated = turns.filter((turn) => turn.actorUid === player.uid && turn.grade)
-    const breakdown: Record<MoveGrade, number> = { great: 0, best: 0, inaccuracy: 0, blunder: 0 }
-    for (const turn of evaluated) if (turn.grade) breakdown[turn.grade] += 1
+    const nonForced = evaluated.filter((turn) => turn.grade !== 'forced')
+    const breakdown: Record<MoveGrade, number> = { great: 0, best: 0, good: 0, forced: 0, inaccuracy: 0, blunder: 0 }
+    for (const turn of evaluated) if (turn.grade && turn.grade in breakdown) breakdown[turn.grade] += 1
     const insights = evaluated
       .filter((turn) => turn.insight && (turn.grade === 'great' || turn.grade === 'inaccuracy' || turn.grade === 'blunder'))
       .map((turn) => `Move ${turn.turnNumber}: ${turn.insight}`)
       .slice(0, 5)
-    const optimalMoves = breakdown.great + breakdown.best
+    const optimalMoves = breakdown.great + breakdown.best + breakdown.good * 0.8
     return {
       uid: player.uid,
       name: player.name,
-      accuracy: evaluated.length ? Math.round((optimalMoves / evaluated.length) * 100) : 0,
-      evaluatedMoves: evaluated.length,
+      accuracy: nonForced.length ? Math.round((optimalMoves / nonForced.length) * 100) : 100,
+      evaluatedMoves: nonForced.length,
       breakdown,
       insights,
     }
