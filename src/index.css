@@ -227,6 +227,44 @@ button {
   margin-left: 14px;
 }
 
+.landing-auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.landing-auth-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(11, 17, 13, 0.52);
+  color: #eaf2ed;
+  font: 500 11px/1 'DM Mono', monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  transition: border-color .2s, background .2s, color .2s;
+}
+
+.landing-auth-link:hover {
+  border-color: #63D6AD;
+  color: #63D6AD;
+}
+
+.landing-auth-link.is-create {
+  border-color: rgba(99, 214, 173, 0.5);
+  background: rgba(99, 214, 173, 0.14);
+  color: #63D6AD;
+}
+
+.landing-auth-link.is-create:hover {
+  background: rgba(99, 214, 173, 0.24);
+}
+
 .hero-quote {
   position: absolute;
   bottom: 72px;

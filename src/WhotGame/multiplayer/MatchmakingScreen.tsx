@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { Link, useSearchParams, useNavigate } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import {
   gameSocket,
@@ -26,9 +26,11 @@ import {
   Plus,
   Loader2,
   AlertCircle,
-  LogOut,
   ShieldCheck,
 } from 'lucide-react'
+import LiquidReveal from '../naija-felt/LiquidReveal'
+import WhotCard from '../naija-felt/WhotCard'
+import { NaijaTopbar, NaijaFooter } from '../naija-felt/NaijaChrome'
 import './multiplayer.css'
 
 export default function MatchmakingScreen() {
@@ -534,29 +536,28 @@ export default function MatchmakingScreen() {
           onLeave={handleLeaveMatch}
         />
       ) : (
-        <div className="mm-page">
-          {/* Background Ambience */}
-          <div className="mm-orb mm-orb-1" aria-hidden="true" />
-          <div className="mm-orb mm-orb-2" aria-hidden="true" />
-          <div className="mm-grid-overlay" aria-hidden="true" />
+        <div className="mm-page nf-shell">
+          <LiquidReveal />
+          <NaijaTopbar onLogout={() => void handleLogout()} playTo="/whot/singleplayer" playLabel="Solo Table →" />
 
-          {/* Header */}
-          <header className="mm-header">
-            <div className="mm-header-left">
-              <Link to="/whot/menu" className="mm-menu-link">
-                <span>Menu</span>
-              </Link>
-              <span className="mm-logo-badge">WHOT MULTIPLAYER</span>
-            </div>
+          <div className="nf-mm-stage">
+            <svg className="nf-mm-contours" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
+              <g stroke="rgba(234,242,237,0.06)" strokeWidth="1.4" fill="none">
+                <path d="M-40,110 C220,50 380,180 640,120 C900,60 1120,190 1400,100" />
+                <path d="M-40,260 C240,190 420,330 680,260 C940,190 1160,340 1400,240" />
+              </g>
+            </svg>
 
-            <button type="button" className="mm-logout" onClick={handleLogout}>
-              <LogOut size={14} style={{ marginRight: 4 }} />
-              Sign out
-            </button>
-          </header>
+            <div className="nf-wrap nf-mm-wrap">
+              <div className="nf-sec-head nf-mm-sec-head">
+                <span className="no">02 /</span>
+                <h2>Online Lobby</h2>
+                <span className="flex-rule" />
+                <span className="side">Whot Multiplayer · 2–6 Seats</span>
+              </div>
 
-          <AnnouncementTicker />
-          <div className="mm-card">
+              <AnnouncementTicker />
+              <div className="mm-card">
             {/* Current user profile badge */}
             <div className="mm-player-badge">
               <PlayerIdentityBadge
@@ -579,11 +580,11 @@ export default function MatchmakingScreen() {
             {/* ── STATE 1: IDLE ── */}
             {status === 'idle' && (
               <div className="mm-state-idle">
-                <div className="mm-cards-preview" aria-hidden="true">
-                  <div className="mm-card-fan mm-card-fan-1">20</div>
-                  <div className="mm-card-fan mm-card-fan-2">14</div>
-                  <div className="mm-card-fan mm-card-fan-3">2</div>
-                  <div className="mm-card-fan mm-card-fan-4">1</div>
+                <div className="mm-cards-preview nf-mm-cards-preview" aria-hidden="true">
+                  <div className="mm-card-fan mm-card-fan-1"><WhotCard value={20} suit="stars" size={48} flat isPlayable={false} /></div>
+                  <div className="mm-card-fan mm-card-fan-2"><WhotCard value={14} suit="circles" size={48} flat isPlayable={false} /></div>
+                  <div className="mm-card-fan mm-card-fan-3"><WhotCard value={2} suit="triangles" size={48} flat isPlayable={false} /></div>
+                  <div className="mm-card-fan mm-card-fan-4"><WhotCard value={1} suit="squares" size={48} flat isPlayable={false} /></div>
                 </div>
 
                 <h2 className="mm-title">Whot Online Lobby</h2>
@@ -938,7 +939,10 @@ export default function MatchmakingScreen() {
                 </button>
               </div>
             )}
+              </div>
+            </div>
           </div>
+          <NaijaFooter />
         </div>
       )}
 

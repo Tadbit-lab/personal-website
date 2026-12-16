@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import RandomQuoteGenerator from '../components/RandomQuoteGenerator'
 
 function Landing() {
+  const { currentUser } = useAuth()
+
   return (
     <main
       className="landing-page page-image"
@@ -25,6 +28,23 @@ function Landing() {
             Launch Whot Game <span aria-hidden="true">↗</span>
           </Link>
         </div>
+
+        <nav className="landing-auth-links" aria-label="Account access">
+          {currentUser ? (
+            <Link className="landing-auth-link" to="/whot/profile">
+              Player Profile <span aria-hidden="true">→</span>
+            </Link>
+          ) : (
+            <>
+              <Link className="landing-auth-link" to="/login">
+                Sign in <span aria-hidden="true">→</span>
+              </Link>
+              <Link className="landing-auth-link is-create" to="/login">
+                Create account <span aria-hidden="true">→</span>
+              </Link>
+            </>
+          )}
+        </nav>
       </section>
 
       <div className="hero-quote" aria-label="Random quote">

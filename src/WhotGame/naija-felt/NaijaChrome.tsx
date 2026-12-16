@@ -93,9 +93,14 @@ export function NaijaTopbar({
               </button>
             </div>
           ) : (
-            <Link to="/login" className="nf-pill nf-pill-ghost nf-pill-sm">
-              Sign In
-            </Link>
+            <>
+              <Link to="/login" className="nf-pill nf-pill-ghost nf-pill-sm">
+                Sign in
+              </Link>
+              <Link to="/login" className="nf-pill nf-pill-gold nf-pill-sm nf-hide-xs">
+                Create account
+              </Link>
+            </>
           )}
           <Link className="nf-pill nf-pill-mint nf-pill-sm" to={playTo}>
             {playLabel}

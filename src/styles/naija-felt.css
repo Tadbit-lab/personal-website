@@ -942,6 +942,9 @@
   .nf-ghost-deck {
     display: none;
   }
+  .nf-hide-xs {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

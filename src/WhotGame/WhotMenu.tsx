@@ -75,9 +75,20 @@ export default function WhotMenu() {
               <a className="nf-pill nf-pill-mint" href="#lobby">
                 Enter the lobby →
               </a>
-              <Link className="nf-pill nf-pill-ghost" to={currentUser ? '/whot/profile' : '/login'}>
-                {currentUser ? 'Player ID' : 'Sign In'}
-              </Link>
+              {currentUser ? (
+                <Link className="nf-pill nf-pill-ghost" to="/whot/profile">
+                  Player ID
+                </Link>
+              ) : (
+                <>
+                  <Link className="nf-pill nf-pill-ghost" to="/login">
+                    Sign in
+                  </Link>
+                  <Link className="nf-pill nf-pill-ghost" to="/login">
+                    Create account
+                  </Link>
+                </>
+              )}
             </div>
             <div className="nf-hero-note">
               <div className="nf-widget">

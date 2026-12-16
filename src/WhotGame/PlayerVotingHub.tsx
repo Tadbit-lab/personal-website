@@ -14,6 +14,8 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from '../auth/AuthContext'
+import LiquidReveal from './naija-felt/LiquidReveal'
+import { NaijaTopbar, NaijaFooter } from './naija-felt/NaijaChrome'
 import './whot.css'
 import './roadmap.css'
 
@@ -177,6 +179,7 @@ export default function PlayerVotingHub() {
   const [formDesc, setFormDesc] = useState('')
   const [formTag, setFormTag] = useState('Gameplay')
   const [formErr, setFormErr] = useState('')
+  const [activeFilter, setActiveFilter] = useState<string>('All')
 
   // Always show something: Firestore data if loaded, otherwise local seed fallback
   const displayProposals = useMemo<Proposal[]>(() => {
@@ -189,6 +192,16 @@ export default function PlayerVotingHub() {
       votes: p.votes,
     }))
   }, [proposals])
+
+  const filterTags = useMemo(() => {
+    const tags = Array.from(new Set(displayProposals.map((p) => p.tag).filter(Boolean)))
+    return ['All', ...tags]
+  }, [displayProposals])
+
+  const filteredProposals = useMemo(() => {
+    if (activeFilter === 'All') return displayProposals
+    return displayProposals.filter((p) => p.tag === activeFilter)
+  }, [displayProposals, activeFilter])
 
   useEffect(() => {
     if (seeded) return
@@ -314,133 +327,181 @@ export default function PlayerVotingHub() {
   )
 
   return (
-    <div className="roadmap-root">
-      <header className="roadmap-header">
-        <Link to="/whot/menu" className="roadmap-back" aria-label="Back to menu">
-          <IconBack /> Menu
-        </Link>
-        <div className="roadmap-title-row">
-          <span className="roadmap-icon">
-            <IconMap />
-          </span>
-          <div>
-            <h1 className="roadmap-h1">Player Voting Hub</h1>
-            <p className="roadmap-sub">Vote on features you want built. One vote per proposal.</p>
+    <div className="roadmap-root nf-shell">
+      <LiquidReveal />
+      <NaijaTopbar />
+
+      <section className="nf-roadmap-hero">
+        <svg className="nf-roadmap-contours" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
+          <g stroke="rgba(234,242,237,0.06)" strokeWidth="1.4" fill="none">
+            <path d="M-40,70 C220,20 380,120 640,70 C900,20 1120,130 1400,60" />
+            <path d="M-40,150 C240,90 420,200 680,140 C940,80 1160,210 1400,130" />
+          </g>
+        </svg>
+
+        <div className="nf-wrap">
+          <div className="nf-sec-head" style={{ marginBottom: 22 }}>
+            <span className="no">06 /</span>
+            <h2>Roadmap</h2>
+            <span className="flex-rule" />
+            <span className="side">Community Proposals</span>
+          </div>
+
+          <div className="nf-roadmap-head-grid">
+            <div>
+              <p className="nf-roadmap-kicker">
+                <span style={{ display: 'inline-flex', verticalAlign: 'middle', marginRight: 8 }}>
+                  <IconMap />
+                </span>
+                One vote per proposal · Live Firestore
+              </p>
+              <h1 className="roadmap-h1">Player Voting Hub</h1>
+              <p className="roadmap-sub">
+                Vote on features you want built next across Naija Whot and upcoming classics.
+              </p>
+            </div>
+
+            <div className="nf-roadmap-head-actions">
+              {isAdmin && (
+                <button type="button" className="roadmap-add-btn" onClick={() => setShowForm((v) => !v)}>
+                  <IconPlus /> Add Proposal
+                </button>
+              )}
+              <Link to="/whot/menu" className="nf-pill nf-pill-ghost nf-pill-sm" aria-label="Back to menu">
+                <IconBack /> Menu
+              </Link>
+            </div>
+          </div>
+
+          <div className="nf-roadmap-filters" role="group" aria-label="Filter proposals by tag">
+            {filterTags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className={`nf-roadmap-filter-btn ${activeFilter === tag ? 'is-active' : ''}`}
+                onClick={() => setActiveFilter(tag)}
+              >
+                {tag}
+              </button>
+            ))}
           </div>
         </div>
-        {isAdmin && (
-          <button type="button" className="roadmap-add-btn" onClick={() => setShowForm((v) => !v)}>
-            <IconPlus /> Add Proposal
-          </button>
+      </section>
+
+      <main className="nf-wrap" style={{ flex: 1 }}>
+        {isAdmin && showForm && (
+          <form className="roadmap-form" onSubmit={addProposal}>
+            <h2 className="roadmap-form-title">New Proposal</h2>
+            <label className="roadmap-label">
+              Title
+              <input
+                className="roadmap-input"
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                maxLength={80}
+                required
+                placeholder="Feature name"
+              />
+            </label>
+            <label className="roadmap-label">
+              Description
+              <textarea
+                className="roadmap-input roadmap-textarea"
+                value={formDesc}
+                onChange={(e) => setFormDesc(e.target.value)}
+                maxLength={280}
+                placeholder="Short description (optional)"
+              />
+            </label>
+            <label className="roadmap-label">
+              Tag
+              <select className="roadmap-input" value={formTag} onChange={(e) => setFormTag(e.target.value)}>
+                {Object.keys(TAG_BG).map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {formErr && <p className="roadmap-form-err">{formErr}</p>}
+            <div className="roadmap-form-actions">
+              <button type="submit" className="roadmap-submit-btn" disabled={!!busy}>
+                {busy === 'new' ? 'Adding…' : 'Add'}
+              </button>
+              <button type="button" className="roadmap-cancel-btn" onClick={() => setShowForm(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
         )}
-      </header>
 
-      {isAdmin && showForm && (
-        <form className="roadmap-form glass-panel" onSubmit={addProposal}>
-          <h2 className="roadmap-form-title">New Proposal</h2>
-          <label className="roadmap-label">
-            Title
-            <input
-              className="roadmap-input"
-              value={formTitle}
-              onChange={(e) => setFormTitle(e.target.value)}
-              maxLength={80}
-              required
-              placeholder="Feature name"
-            />
-          </label>
-          <label className="roadmap-label">
-            Description
-            <textarea
-              className="roadmap-input roadmap-textarea"
-              value={formDesc}
-              onChange={(e) => setFormDesc(e.target.value)}
-              maxLength={280}
-              placeholder="Short description (optional)"
-            />
-          </label>
-          <label className="roadmap-label">
-            Tag
-            <select className="roadmap-input" value={formTag} onChange={(e) => setFormTag(e.target.value)}>
-              {Object.keys(TAG_BG).map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </label>
-          {formErr && <p className="roadmap-form-err">{formErr}</p>}
-          <div className="roadmap-form-actions">
-            <button type="submit" className="roadmap-submit-btn" disabled={!!busy}>
-              {busy === 'new' ? 'Adding…' : 'Add'}
-            </button>
-            <button type="button" className="roadmap-cancel-btn" onClick={() => setShowForm(false)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
+        {!uid && (
+          <p className="roadmap-login-notice">
+            <Link to="/login" className="roadmap-login-link">
+              Sign in
+            </Link>{' '}
+            or{' '}
+            <Link to="/login" className="roadmap-login-link">
+              Create account
+            </Link>{' '}
+            to vote on proposals.
+          </p>
+        )}
 
-      {!uid && (
-        <p className="roadmap-login-notice">
-          <Link to="/login" className="roadmap-login-link">
-            Sign in
-          </Link>{' '}
-          to vote on proposals.
-        </p>
-      )}
-
-      <section className="roadmap-grid" aria-label="Feature proposals">
-        {displayProposals.length === 0 && <p className="roadmap-empty">No proposals yet.</p>}
-        {displayProposals.map((p: Proposal) => {
-          const voted = votedIds.includes(p.id)
-          const isBusy = busy === p.id
-          return (
-            <article
-              key={p.id}
-              className={`roadmap-card glass-panel${voted ? ' is-voted' : ''}`}
-              aria-label={`${p.title} — ${p.votes} votes`}
-            >
-              <span
-                className="roadmap-tag"
-                style={{
-                  background: TAG_BG[p.tag] || 'rgba(148,163,184,0.15)',
-                  color: TAG_FG[p.tag] || '#94a3b8',
-                }}
+        <section className="roadmap-grid" aria-label="Feature proposals">
+          {filteredProposals.length === 0 && <p className="roadmap-empty">No proposals yet.</p>}
+          {filteredProposals.map((p: Proposal) => {
+            const voted = votedIds.includes(p.id)
+            const isBusy = busy === p.id
+            return (
+              <article
+                key={p.id}
+                className={`roadmap-card${voted ? ' is-voted' : ''}`}
+                aria-label={`${p.title} — ${p.votes} votes`}
               >
-                {p.tag}
-              </span>
-              <h2 className="roadmap-card-title">{p.title}</h2>
-              {p.description && <p className="roadmap-card-desc">{p.description}</p>}
-              <div className="roadmap-vote-row">
-                <button
-                  type="button"
-                  className={`roadmap-vote-btn${voted ? ' is-voted' : ''}`}
-                  onClick={() => void vote(p.id)}
-                  disabled={!uid || isBusy}
-                  aria-pressed={voted}
-                  aria-label={voted ? `Unvote ${p.title}` : `Vote for ${p.title}`}
+                <span
+                  className="roadmap-tag"
+                  style={{
+                    background: TAG_BG[p.tag] || 'rgba(148,163,184,0.15)',
+                    color: TAG_FG[p.tag] || '#94a3b8',
+                  }}
                 >
-                  {voted ? <IconCheck /> : <IconUp />}
-                  <span className="roadmap-vote-count">{p.votes}</span>
-                </button>
-                {isAdmin && (
+                  {p.tag}
+                </span>
+                <h2 className="roadmap-card-title">{p.title}</h2>
+                {p.description && <p className="roadmap-card-desc">{p.description}</p>}
+                <div className="roadmap-vote-row">
                   <button
                     type="button"
-                    className="roadmap-delete-btn"
-                    onClick={() => void deleteProposal(p.id)}
-                    disabled={isBusy}
-                    aria-label={`Delete proposal: ${p.title}`}
-                    title="Delete proposal"
+                    className={`roadmap-vote-btn${voted ? ' is-voted' : ''}`}
+                    onClick={() => void vote(p.id)}
+                    disabled={!uid || isBusy}
+                    aria-pressed={voted}
+                    aria-label={voted ? `Unvote ${p.title}` : `Vote for ${p.title}`}
                   >
-                    <IconTrash />
+                    {voted ? <IconCheck /> : <IconUp />}
+                    <span className="roadmap-vote-count">{p.votes}</span>
                   </button>
-                )}
-              </div>
-            </article>
-          )
-        })}
-      </section>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="roadmap-delete-btn"
+                      onClick={() => void deleteProposal(p.id)}
+                      disabled={isBusy}
+                      aria-label={`Delete proposal: ${p.title}`}
+                      title="Delete proposal"
+                    >
+                      <IconTrash />
+                    </button>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </section>
+      </main>
+
+      <NaijaFooter />
     </div>
   )
 }
