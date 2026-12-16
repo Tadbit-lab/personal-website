@@ -427,3 +427,16 @@
     transform: none;
   }
 }
+
+.whot-menu-page.nf-shell :is(button, a, [role="button"]):focus-visible {
+  outline: 2px solid var(--nf-mint);
+  outline-offset: 3px;
+}
+.whot-menu-page.nf-shell .nf-arena-row:active {
+  background: rgba(99, 214, 173, 0.1);
+}
+
+@media (max-width: 640px) {
+  .whot-menu-page.nf-shell .nf-arena-row { min-height: 76px; }
+  .whot-menu-page.nf-shell .nf-topbar-right .nf-pill { min-height: 44px; }
+}

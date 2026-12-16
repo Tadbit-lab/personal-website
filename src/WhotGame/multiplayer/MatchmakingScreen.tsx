@@ -32,6 +32,7 @@ import LiquidReveal from '../naija-felt/LiquidReveal'
 import WhotCard from '../naija-felt/WhotCard'
 import { NaijaTopbar, NaijaFooter } from '../naija-felt/NaijaChrome'
 import './multiplayer.css'
+import { playMatchFound } from '../audio/soundEngine'
 
 export default function MatchmakingScreen() {
   const { currentUser, profile, logout, isAdmin } = useAuth()
@@ -56,6 +57,10 @@ export default function MatchmakingScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [autoFillQueueWithBots, setAutoFillQueueWithBots] = useState(false)
   const [isReconnecting, setIsReconnecting] = useState(false)
+
+  useEffect(() => {
+    if (status === 'matched') playMatchFound()
+  }, [status])
 
   // Quick play search timer
   const [queueTimeSeconds, setQueueTimeSeconds] = useState(0)

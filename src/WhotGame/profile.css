@@ -1689,3 +1689,26 @@ table.nf-lb tr.you td:first-child {
     transition: none;
   }
 }
+
+.nf-shell :is(button, a, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--nf-mint);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .nf-lb-filters .f,
+  .nf-shell .nf-pill,
+  .nf-shell .nf-pk,
+  .nf-shell .nf-flip3d { min-height: 44px; }
+  .profile-avatar-mode button,
+  .profile-title-options button,
+  .nf-view-toggle button,
+  .profile-theme-option { min-height: 44px; }
+  .nf-podium { flex-wrap: wrap; gap: 16px; }
+  .nf-flip3d { touch-action: manipulation; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .nf-plcard:hover,
+  .nf-pk:hover { transform: none; }
+}

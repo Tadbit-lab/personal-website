@@ -284,14 +284,16 @@ export function mountFluidReveal(canvas: HTMLCanvasElement, worldImageSrc: strin
   const resize = () => {
     if (disposed) return
     cleanupFBOs()
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches
+    const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1 : 2)
     canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr))
     canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr))
     const aspect = canvas.width / canvas.height
-    simW = aspect >= 1 ? 160 : Math.max(16, Math.round(160 * aspect))
-    simH = aspect >= 1 ? Math.max(16, Math.round(160 / aspect)) : 160
-    dyeW = simW * 3
-    dyeH = simH * 3
+    const baseResolution = isCoarse ? 96 : 160
+    simW = aspect >= 1 ? baseResolution : Math.max(16, Math.round(baseResolution * aspect))
+    simH = aspect >= 1 ? Math.max(16, Math.round(baseResolution / aspect)) : baseResolution
+    dyeW = simW * (isCoarse ? 2 : 3)
+    dyeH = simH * (isCoarse ? 2 : 3)
     const fmt = isGL2 && gl2 ? gl2.RG : gl.RGBA
     const fmtR = isGL2 && gl2 ? gl2.RED : gl.RGBA
     velocity = createDoubleFBO(simW, simH, internalRG, fmt, halfType, gl.LINEAR)
@@ -334,7 +336,6 @@ export function mountFluidReveal(canvas: HTMLCanvasElement, worldImageSrc: strin
 
   const pointer = { x: 0.5, y: 0.5, dx: 0, dy: 0, moved: false, down: false }
   const onPointerMove = (e: PointerEvent) => {
-    if (e.pointerType === 'touch') return
     const nx = e.clientX / Math.max(1, window.innerWidth)
     const ny = 1 - e.clientY / Math.max(1, window.innerHeight)
     pointer.dx = (nx - pointer.x) * 5200
@@ -344,7 +345,6 @@ export function mountFluidReveal(canvas: HTMLCanvasElement, worldImageSrc: strin
     pointer.moved = true
   }
   const onPointerDown = (e: PointerEvent) => {
-    if (e.pointerType === 'touch') return
     pointer.x = e.clientX / Math.max(1, window.innerWidth)
     pointer.y = 1 - e.clientY / Math.max(1, window.innerHeight)
     pointer.down = true
@@ -356,6 +356,11 @@ export function mountFluidReveal(canvas: HTMLCanvasElement, worldImageSrc: strin
   window.addEventListener('pointermove', onPointerMove, { passive: true })
   window.addEventListener('pointerdown', onPointerDown, { passive: true })
   window.addEventListener('resize', onResize)
+  const onContextLost = (event: Event) => {
+    event.preventDefault()
+    canvas.style.display = 'none'
+  }
+  canvas.addEventListener('webglcontextlost', onContextLost)
 
   let lastT = performance.now()
   const step = (now: number) => {
@@ -416,7 +421,8 @@ export function mountFluidReveal(canvas: HTMLCanvasElement, worldImageSrc: strin
     gl.uniform1i(progs.press.u.uDivergence, 1)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, divergence.tex)
-    for (let i = 0; i < 18; i++) {
+    const pressureIterations = window.matchMedia('(pointer: coarse)').matches ? 10 : 18
+    for (let i = 0; i < pressureIterations; i++) {
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, pressure.read.tex)
       blit(pressure.write)
@@ -482,6 +488,7 @@ export function mountFluidReveal(canvas: HTMLCanvasElement, worldImageSrc: strin
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerdown', onPointerDown)
     window.removeEventListener('resize', onResize)
+    canvas.removeEventListener('webglcontextlost', onContextLost)
     cleanupFBOs()
     if (texWorld) gl.deleteTexture(texWorld)
     if (quadBuffer) gl.deleteBuffer(quadBuffer)

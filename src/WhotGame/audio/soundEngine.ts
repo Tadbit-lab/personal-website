@@ -9,6 +9,7 @@ let outputGainNode: GainNode | null = null
 
 let heartbeatIntervalId: number | null = null
 let isDuckingActive = false
+let audioUnlocked = false
 
 const STORAGE_KEY_VOLUME = 'whot_sfx_volume'
 const STORAGE_KEY_MUTED = 'whot-muted'
@@ -26,13 +27,14 @@ function getInitialVolume(): number {
   } catch {
     // fallback
   }
-  return 1.0
+  return 0.28
 }
 
 let masterVolumeState = getInitialVolume()
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
+  if (!audioUnlocked) return null
 
   if (!audioCtx) {
     const AudioContextClass =
@@ -63,13 +65,10 @@ function getAudioContext(): AudioContext | null {
 // Ensure AudioContext unlocks on first interaction
 if (typeof window !== 'undefined') {
   const unlockAudio = () => {
+    audioUnlocked = true
     getAudioContext()
-    window.removeEventListener('click', unlockAudio)
-    window.removeEventListener('touchstart', unlockAudio)
-    window.removeEventListener('keydown', unlockAudio)
   }
-  window.addEventListener('click', unlockAudio, { once: true, passive: true })
-  window.addEventListener('touchstart', unlockAudio, { once: true, passive: true })
+  window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true })
   window.addEventListener('keydown', unlockAudio, { once: true, passive: true })
 }
 
@@ -470,6 +469,50 @@ export function playWhot(): void {
   osc.stop(now + 0.25)
 }
 
+/** Quiet confirmation cue for deliberate UI actions. */
+export function playConfirm(): void {
+  if (isMuted()) return
+  const ctx = getAudioContext()
+  if (!ctx || !masterGainNode) return
+  const now = ctx.currentTime
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(660, now)
+  osc.frequency.setValueAtTime(880, now + 0.045)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.linearRampToValueAtTime(0.12, now + 0.012)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11)
+  osc.connect(gain)
+  gain.connect(masterGainNode)
+  osc.start(now)
+  osc.stop(now + 0.12)
+}
+
+export const playMatchFound = playTurnChime
+export function playMatchResult(won: boolean): void {
+  if (won) {
+    playWin()
+    return
+  }
+  if (isMuted()) return
+  const ctx = getAudioContext()
+  if (!ctx || !masterGainNode) return
+  const now = ctx.currentTime
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(392, now)
+  osc.frequency.setValueAtTime(330, now + 0.12)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.linearRampToValueAtTime(0.11, now + 0.02)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34)
+  osc.connect(gain)
+  gain.connect(masterGainNode)
+  osc.start(now)
+  osc.stop(now + 0.35)
+}
+
 export const soundEngine = {
   playCardSlap,
   playCardDrop,
@@ -482,6 +525,9 @@ export const soundEngine = {
   playPenalty,
   playWin,
   playWhot,
+  playConfirm,
+  playMatchFound,
+  playMatchResult,
   playChallenge,
   setMasterVolume,
   getMasterVolume,
