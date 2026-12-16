@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import Card from './Card'
 import { Card as CardType, isCardPlayable, PenaltyType, Suit } from './whotDeck'
 
@@ -41,6 +41,7 @@ function MobileHandSheet({
   onSelectCard,
 }: HandProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const prefersReducedMotion = useReducedMotion()
 
   // Drag-to-scroll touch handler
   const touchStart = useRef<number | null>(null)
@@ -84,7 +85,7 @@ function MobileHandSheet({
                 initial={{ opacity: 0, y: 24, scale: 0.85 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 24, scale: 0.8 }}
-                transition={{ type: 'spring', stiffness: 340, damping: 26 }}
+                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
                 onClick={(e) => {
                   e.stopPropagation()
                   if (selectedCardId === card.id && playable) {

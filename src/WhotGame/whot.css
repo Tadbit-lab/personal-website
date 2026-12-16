@@ -2443,6 +2443,7 @@
   .whot-hand-fanned .whot-card-wrapper:first-child { flex: 0 0 auto; margin-left: 0; }
 }
 
+
 .whot-page.nf-shell :is(button, a, [role="button"], input, select, textarea):focus-visible {
   outline: 2px solid var(--nf-mint);
   outline-offset: 3px;
@@ -2937,4 +2938,191 @@
   .whot-card.nf-table-card .whot-card-corner {
     font-size: 0.65rem;
   }
+}
+
+/* Phone gameplay layout: flow content instead of pinning hand over controls. */
+@media (max-width: 767px) {
+  .whot-page.nf-shell {
+    height: auto;
+    min-height: 100svh;
+    overflow-x: clip;
+    overflow-y: auto;
+    justify-content: flex-start;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .whot-page.nf-shell .whot-wrapper {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 6px 0 max(12px, env(safe-area-inset-bottom));
+  }
+  .whot-page.nf-shell .whot-header {
+    position: sticky;
+    top: max(4px, env(safe-area-inset-top));
+    left: auto;
+    right: auto;
+    width: calc(100% - 12px);
+    min-height: 0;
+    margin: 0 auto;
+    padding: 9px 10px;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .whot-page.nf-shell .whot-header-left {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .whot-page.nf-shell .whot-header-left h1 {
+    gap: 7px;
+    font-size: 18px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .whot-page.nf-shell .whot-header-actions {
+    display: flex;
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .whot-page.nf-shell .whot-header-actions .whot-btn {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 10px;
+    letter-spacing: .06em;
+    white-space: nowrap;
+  }
+  .whot-page.nf-shell .whot-banner-alert {
+    position: relative;
+    inset: auto;
+    width: calc(100% - 16px);
+    margin: 0 auto;
+    font-size: 11px;
+  }
+  .whot-page.nf-shell .whot-mobile-layout {
+    width: calc(100% - 12px);
+    max-width: 480px;
+    min-height: 0;
+    margin: 0 auto;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow: visible;
+  }
+  .whot-page.nf-shell .whot-game-panel {
+    flex: 0 0 auto;
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 10px 8px;
+    overflow: visible;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .whot-page.nf-shell .player-rail {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding-bottom: 7px;
+  }
+  .whot-page.nf-shell .player-slot {
+    min-width: 0;
+    min-height: 78px;
+    max-width: none;
+    padding: 5px 4px;
+  }
+  .whot-page.nf-shell .player-slot .whot-opponent-seat {
+    min-height: 66px;
+    padding: 4px 3px;
+  }
+  .whot-page.nf-shell .whot-opponent-header { gap: 4px; flex-wrap: wrap; justify-content: center; }
+  .whot-page.nf-shell .whot-opponent-name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+  .whot-page.nf-shell .whot-bot-tier-tag { font-size: 8px; }
+  .whot-page.nf-shell .whot-opponent-badge,
+  .whot-page.nf-shell .whot-opponent-status-chip { font-size: 9px; line-height: 1.15; }
+  .whot-page.nf-shell .whot-opponent-status-chip { white-space: normal; }
+  .whot-page.nf-shell .table-center { min-height: 128px; gap: 6px 12px; }
+  .whot-page.nf-shell .panel-action-log { min-height: 38px; max-height: 50px; }
+  .whot-page.nf-shell .panel-hand { min-height: 0; margin: 0; padding: 4px 0 0; }
+  .whot-page.nf-shell .whot-hand-mobile-sheet {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    width: 100%;
+    padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .whot-page.nf-shell .whot-hand-mobile-sheet::before { margin-bottom: 2px; }
+  .whot-page.nf-shell .whot-hand-scroll-row {
+    min-height: 102px;
+    gap: 5px;
+    padding: 8px 10px 6px;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 10px;
+    touch-action: pan-x;
+  }
+  .whot-page.nf-shell .whot-hand-scroll-row .whot-card {
+    width: clamp(54px, 16.5vw, 64px);
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 5 / 7;
+  }
+  .whot-page.nf-shell .whot-hand-scroll-row .whot-card-wrapper.selected {
+    transform: translateY(-10px);
+    transition: transform 190ms ease-out;
+  }
+  .whot-page.nf-shell .whot-control-bar {
+    width: calc(100% - 12px);
+    margin: 0 auto;
+    padding: 0;
+  }
+  .whot-page.nf-shell .whot-control-bar .whot-controls-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 7px;
+  }
+  .whot-page.nf-shell .whot-control-bar .whot-controls-bar .whot-btn,
+  .whot-page.nf-shell .whot-control-bar .whot-controls-bar .whot-btn:nth-child(n + 4) {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 48px;
+    padding: 7px 6px;
+    white-space: normal;
+    line-height: 1.15;
+    font-size: 10px;
+    transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+  }
+  .whot-page.nf-shell .whot-control-bar .whot-btn:active { transform: scale(.97); }
+  .whot-page.nf-shell .whot-mobile-layout,
+  .whot-page.nf-shell .whot-game-panel,
+  .whot-page.nf-shell .panel-action-log { transition: opacity 180ms ease, transform 180ms ease; }
+}
+
+@media (max-width: 390px) {
+  .whot-page.nf-shell .whot-header-left h1 { font-size: 17px; }
+  .whot-page.nf-shell .whot-header-actions .whot-btn { padding-inline: 5px; font-size: 9px; }
+  .whot-page.nf-shell .whot-opponent-status-chip { font-size: 8px; }
+  .whot-page.nf-shell .whot-hand-scroll-row .whot-card { width: clamp(52px, 16vw, 58px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whot-page.nf-shell .whot-control-bar .whot-btn,
+  .whot-page.nf-shell .whot-hand-scroll-row .whot-card-wrapper,
+  .whot-page.nf-shell .whot-mobile-layout,
+  .whot-page.nf-shell .whot-game-panel,
+  .whot-page.nf-shell .panel-action-log { transition: none !important; }
 }

@@ -57,7 +57,6 @@ import './whot.css'
 import { useAuth } from '../auth/AuthContext'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
 import useLiveUserRating from './useLiveUserRating'
-import LiquidReveal from './naija-felt/LiquidReveal'
 
 const AI_TURN_DELAY_MS = 750
 const BOT_SPEECH_GAP_MS = 300
@@ -679,7 +678,6 @@ const WhotGame: React.FC = () => {
 
   return (
     <div className="whot-page nf-shell">
-      <LiquidReveal />
       <main className="whot-wrapper">
         {/* Header */}
         <header className="whot-header glass-panel">

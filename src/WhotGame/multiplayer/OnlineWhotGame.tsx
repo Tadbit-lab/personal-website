@@ -41,7 +41,6 @@ import { isPickableBadgeId } from '../badges/badgeCatalog'
 import EmoteWheel, { EmoteGlyph, type EmoteId } from './EmoteWheel'
 import { useAuth } from '../../auth/AuthContext'
 import { gameSocket, type GameEndedPayload, type GameStatePayload, type MatchFoundPayload, type NetworkCard, type RoomPlayer } from './GameSocket'
-import LiquidReveal from '../naija-felt/LiquidReveal'
 import '../whot.css'
 import './onlineWhot.css'
 
@@ -569,7 +568,6 @@ export default function OnlineWhotGame({
 
   return (
     <div className="whot-page online-whot-page nf-shell">
-      <LiquidReveal />
       <main className="whot-wrapper online-whot-wrapper">
         <header className="whot-header glass-panel">
           <div className="whot-header-left">

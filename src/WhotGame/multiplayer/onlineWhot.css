@@ -192,3 +192,157 @@
     margin: 0 -10px 6px;
   }
 }
+
+/* Phone table stays in document flow; controls never sit beneath hand. */
+@media (max-width: 767px) {
+  .online-whot-page.nf-shell {
+    height: auto;
+    min-height: 100svh;
+    justify-content: flex-start;
+    align-items: stretch;
+    overflow-x: clip;
+    overflow-y: auto;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .online-whot-page.nf-shell .online-whot-wrapper {
+    height: auto;
+    min-height: 100svh;
+    padding: 6px 8px max(18px, env(safe-area-inset-bottom));
+    overflow: visible;
+    gap: 8px;
+  }
+  .online-whot-page.nf-shell .whot-header {
+    position: sticky;
+    top: max(4px, env(safe-area-inset-top));
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 9px 10px;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .online-whot-page.nf-shell .whot-header-left { flex: 1 0 100%; min-width: 0; }
+  .online-whot-page.nf-shell .whot-header-left h1 {
+    font-size: 18px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .online-whot-page.nf-shell .whot-header-actions {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .online-whot-page.nf-shell .whot-header-actions .whot-btn {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 10px;
+    white-space: normal;
+  }
+  .online-whot-page.nf-shell .whot-banner-alert {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    margin: 0;
+    font-size: 10px;
+  }
+  .online-whot-page.nf-shell .online-bots-table {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    grid-template-rows: auto auto minmax(120px, auto) auto auto !important;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 18px;
+    overflow: visible;
+  }
+  .online-whot-page.nf-shell .nf-table-hud { margin: 0 -8px 4px; padding: 8px 10px; }
+  .online-whot-page.nf-shell .nf-hud-telemetry { font-size: 9px; line-height: 1.4; }
+  .online-whot-page.nf-shell .whot-opponents-row-mobile {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    align-items: stretch;
+    gap: 6px;
+  }
+  .online-whot-page.nf-shell .whot-opponent-seat {
+    min-width: 0;
+    max-width: none;
+    min-height: 90px;
+    padding: 6px 4px;
+  }
+  .online-whot-page.nf-shell .whot-opponent-header { gap: 4px; flex-wrap: wrap; justify-content: center; }
+  .online-whot-page.nf-shell .whot-opponent-name {
+    max-width: 100%;
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .online-whot-page.nf-shell .whot-opponent-status-chip { font-size: 9px; white-space: normal; }
+  .online-whot-page.nf-shell .zone-center { min-height: 136px; }
+  .online-whot-page.nf-shell .whot-center-arena { gap: 8px; padding: 6px 0; }
+  .online-whot-page.nf-shell .whot-hand-mobile-sheet {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    width: 100%;
+    padding: 4px 0;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .online-whot-page.nf-shell .whot-hand-scroll-row {
+    min-height: 102px;
+    gap: 5px;
+    padding: 8px 8px 6px;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+  }
+  .online-whot-page.nf-shell .whot-hand-scroll-row .whot-card {
+    width: clamp(52px, 16vw, 62px);
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 5 / 7;
+  }
+  .online-whot-page.nf-shell .whot-hand-scroll-row .whot-card-wrapper.selected {
+    transform: translateY(-10px);
+    transition: transform 190ms ease-out;
+  }
+  .online-whot-page.nf-shell .zone-hand { min-width: 0; gap: 5px; }
+  .online-whot-page.nf-shell .online-local-player { flex-wrap: wrap; min-height: 44px; gap: 6px; padding: 6px; }
+  .online-whot-page.nf-shell .whot-docked-controls { width: 100%; padding: 0; margin: 0; }
+  .online-whot-page.nf-shell .whot-docked-controls .whot-controls-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .online-whot-page.nf-shell .whot-docked-controls .whot-btn {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 48px;
+    padding: 7px 6px;
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: normal;
+    transition: transform 180ms ease, background-color 180ms ease;
+  }
+  .online-whot-page.nf-shell .whot-docked-controls .whot-btn:active { transform: scale(.97); }
+  .online-whot-page.nf-shell .whot-emote-toggle { min-height: 44px; }
+  .online-whot-page.nf-shell .whot-emote-options button { min-width: 44px; min-height: 44px; }
+  .online-whot-page.nf-shell .vc-container { position: relative; inset: auto; max-width: 100%; margin-left: auto; }
+}
+
+@media (max-width: 390px) {
+  .online-whot-page.nf-shell .whot-header-left h1 { font-size: 17px; }
+  .online-whot-page.nf-shell .whot-header-actions .whot-btn { padding-inline: 5px; font-size: 9px; }
+  .online-whot-page.nf-shell .whot-opponent-status-chip { font-size: 8px; }
+  .online-whot-page.nf-shell .whot-center-arena { gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .online-whot-page.nf-shell .whot-hand-scroll-row .whot-card-wrapper,
+  .online-whot-page.nf-shell .whot-docked-controls .whot-btn { transition: none !important; }
+}
