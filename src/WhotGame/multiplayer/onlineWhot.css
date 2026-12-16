@@ -139,3 +139,56 @@
 .whot-player-emote.is-local { top: -14px; }
 @keyframes emote-pop { from { opacity: 0; transform: translateY(6px) scale(.86); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .whot-player-emote { animation: none; } }
+
+/* ============================================================
+   NAIJA FELT — Online Multiplayer Table Overrides
+   ============================================================ */
+
+.online-whot-page.nf-shell {
+  background: var(--nf-ink);
+  background-image: radial-gradient(1200px 640px at 50% 10%, rgba(27, 51, 38, 0.48), var(--nf-ink) 72%);
+}
+
+.online-whot-page.nf-shell::before {
+  display: none;
+}
+
+.online-whot-page.nf-shell .whot-header {
+  background: rgba(11, 17, 13, 0.78);
+  border: 1px solid var(--nf-line-soft);
+}
+
+.online-whot-page.nf-shell .online-bots-table {
+  grid-template-rows: auto auto minmax(250px, 1fr) auto auto;
+  grid-template-areas:
+    "hud"
+    "opp-top"
+    "center"
+    "actionlog"
+    "hand";
+  border-radius: 26px;
+  border: 1px solid var(--nf-line-soft);
+  background: radial-gradient(1400px 700px at 50% 20%, #1B3326, var(--nf-ink-2) 70%);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), inset 0 0 140px rgba(0, 0, 0, 0.5);
+  padding-top: 0;
+}
+
+.online-whot-page.nf-shell .nf-table-hud {
+  margin: 0 clamp(-34px, -3vw, -18px) 8px;
+}
+
+@media (max-width: 900px) {
+  .online-whot-page.nf-shell .online-bots-table {
+    grid-template-rows: auto auto auto auto auto !important;
+    grid-template-areas:
+      "hud"
+      "opp-top"
+      "center"
+      "actionlog"
+      "hand" !important;
+    padding-top: 0;
+  }
+  .online-whot-page.nf-shell .nf-table-hud {
+    margin: 0 -10px 6px;
+  }
+}

@@ -1,6 +1,7 @@
 import React from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { Card as CardType, Suit } from './whotDeck'
+import { WhotSuitGlyph } from './naija-felt/WhotCard'
 
 interface CardProps {
   card: CardType
@@ -28,50 +29,46 @@ export function ShapeIcon({ suit, size = 12 }: { suit: Suit; size?: number }) {
 const springTransition = { type: 'spring' as const, stiffness: 380, damping: 22 }
 
 const Card: React.FC<CardProps> = ({ card, onClick, isPlayable = true, className = '', style }) => {
+  const reducedMotion = useReducedMotion()
   const isWild = card.isWild || card.value === 20
+  const pipCount = Math.min(Math.max(card.value, 1), 14)
 
   const renderBody = () => {
     if (isWild) {
       return (
         <div className="whot-wild-center">
-          <span className="whot-wild-wordmark">20</span>
-          <span className="whot-wild-sub">WHOT</span>
+          <WhotSuitGlyph suit="stars" className="nf-wild-star" />
+          <span className="whot-wild-wordmark">WHOT</span>
+          <span className="whot-wild-sub">call suit</span>
         </div>
       )
     }
-    if (card.isAction) {
-      return (
-        <div className="whot-action-center">
-          <ShapeIcon suit={card.suit} size={20} />
-          <span className="whot-action-title">{card.label}</span>
-        </div>
-      )
-    }
-    const pipCount = card.value
     const pips = Array.from({ length: pipCount }).map((_, i) => (
-      <ShapeIcon key={i} suit={card.suit} size={11} />
+      <WhotSuitGlyph key={i} suit={card.suit} className="nf-pip-svg" />
     ))
     return <div className={`whot-pip-grid count-${pipCount}`}>{pips}</div>
   }
 
   return (
     <motion.div
-      className={`whot-card ${isWild ? 'is-wild' : ''} ${className}`}
+      className={`whot-card nf-table-card ${isWild ? 'is-wild' : ''} ${className}`}
       onClick={isPlayable ? onClick : undefined}
       style={style}
-      whileHover={isPlayable ? { scale: 1.07, y: -6 } : undefined}
-      whileTap={isPlayable   ? { scale: 0.97, y: -2 } : undefined}
+      whileHover={!reducedMotion && isPlayable ? { scale: 1.07, y: -6 } : undefined}
+      whileTap={!reducedMotion && isPlayable ? { scale: 0.97, y: -2 } : undefined}
       transition={springTransition}
     >
       <div className="whot-card-corner top-left">
         <span>{card.value}</span>
-        <ShapeIcon suit={card.suit} size={7} />
+        {!isWild && <WhotSuitGlyph suit={card.suit} className="whot-corner-svg" />}
       </div>
       <div className="whot-card-body">{renderBody()}</div>
       <div className="whot-card-corner bottom-right">
         <span>{card.value}</span>
-        <ShapeIcon suit={card.suit} size={7} />
+        {!isWild && <WhotSuitGlyph suit={card.suit} className="whot-corner-svg" />}
       </div>
+      <div className="nf-card-gloss" aria-hidden="true" />
+      <div className="nf-card-edge3d" aria-hidden="true" />
     </motion.div>
   )
 }

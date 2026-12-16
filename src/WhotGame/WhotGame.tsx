@@ -57,6 +57,7 @@ import './whot.css'
 import { useAuth } from '../auth/AuthContext'
 import PlayerIdentityBadge from './PlayerIdentityBadge'
 import useLiveUserRating from './useLiveUserRating'
+import LiquidReveal from './naija-felt/LiquidReveal'
 
 const AI_TURN_DELAY_MS = 750
 const BOT_SPEECH_GAP_MS = 300
@@ -677,7 +678,8 @@ const WhotGame: React.FC = () => {
   }
 
   return (
-    <div className="whot-page">
+    <div className="whot-page nf-shell">
+      <LiquidReveal />
       <main className="whot-wrapper">
         {/* Header */}
         <header className="whot-header glass-panel">
@@ -762,6 +764,7 @@ const WhotGame: React.FC = () => {
                       {deck.length > 6 && <div className={`whot-deck-layer whot-deck-layer-2 card-back-${profile?.cardBackId ?? 'classic'}`} />}
                       {deck.length > 1 && <div className={`whot-deck-layer whot-deck-layer-1 card-back-${profile?.cardBackId ?? 'classic'}`} />}
                       <div className={`whot-deck-top card-back-${profile?.cardBackId ?? 'classic'}`}><span>WHOT</span></div>
+                      {pendingPenalty > 0 && <div className="nf-penalty-badge">+{pendingPenalty}</div>}
                     </div>
                     <div className="panel-center-label">{deck.length} in Market</div>
                   </div>
@@ -818,6 +821,24 @@ const WhotGame: React.FC = () => {
             </div>
 
             <div className={`game-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${players.length >= 5 ? ' has-arc-layout' : ''}${players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${pendingPenalty ? ' has-pending-penalty' : ''}`}>
+              <div className="nf-table-hud">
+                <div className="nf-mono nf-hud-telemetry">
+                  Session <b>#{sessionId.toUpperCase()}</b> · Mode <b>{mode}</b> · Played <b>{cardsPlayedCount}</b> ·{' '}
+                  <span className={isHumanTurn ? 'mint' : 'gold'}>
+                    {isHumanTurn ? 'Your turn' : `${currentPlayer?.name ?? 'Bot'} playing`}
+                  </span>
+                </div>
+                <div className="nf-hud-seats" aria-label="Table seats">
+                  {players.map((seat, idx) => (
+                    <div key={seat.id} className={`nf-seat-pill ${idx === currentTurnIndex ? 'turn' : ''}`}>
+                      <span className="ava">{seat.name.charAt(0).toUpperCase()}</span>
+                      <span className="who">{seat.isHuman ? 'You' : seat.name}</span>
+                      <span className="cnt">{seat.hand.length}c</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <OpponentBar
                 opponents={opponents}
                 currentTurnIndex={currentTurnIndex}

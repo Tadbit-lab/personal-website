@@ -41,6 +41,7 @@ import { isPickableBadgeId } from '../badges/badgeCatalog'
 import EmoteWheel, { EmoteGlyph, type EmoteId } from './EmoteWheel'
 import { useAuth } from '../../auth/AuthContext'
 import { gameSocket, type GameEndedPayload, type GameStatePayload, type MatchFoundPayload, type NetworkCard, type RoomPlayer } from './GameSocket'
+import LiquidReveal from '../naija-felt/LiquidReveal'
 import '../whot.css'
 import './onlineWhot.css'
 
@@ -567,7 +568,8 @@ export default function OnlineWhotGame({
   
 
   return (
-    <div className="whot-page online-whot-page">
+    <div className="whot-page online-whot-page nf-shell">
+      <LiquidReveal />
       <main className="whot-wrapper online-whot-wrapper">
         <header className="whot-header glass-panel">
           <div className="whot-header-left">
@@ -604,6 +606,23 @@ export default function OnlineWhotGame({
         />
 
         <div className={`game-table online-bots-table table-theme-${profile?.tableThemeId ?? 'lagos_green'}${gameState.players.length >= 5 ? ' has-arc-layout' : ''}${gameState.players.some((player) => player.hand.length === 1) ? ' is-last-card-panic' : ''}${gameState.pendingPenalty ? ' has-pending-penalty' : ''}`}>
+          <div className="nf-table-hud">
+            <div className="nf-mono nf-hud-telemetry">
+              Room <b>#{matchData.roomId}</b> · Played <b>{playedCount}</b> ·{' '}
+              <span className={isLocalTurn ? 'mint' : 'gold'}>
+                {isLocalTurn ? 'Your turn' : `${currentTurnPlayer?.name ?? 'Opponent'} playing`}
+              </span>
+            </div>
+            <div className="nf-hud-seats" aria-label="Table seats">
+              {gameState.players.map((seat, idx) => (
+                <div key={seat.id} className={`nf-seat-pill ${idx === gameState.currentTurnIndex ? 'turn' : ''}`}>
+                  <span className="ava">{seat.name.charAt(0).toUpperCase()}</span>
+                  <span className="who">{seat.id === localPlayerUid ? 'You' : seat.name}</span>
+                  <span className="cnt">{seat.hand.length}c</span>
+                </div>
+              ))}
+            </div>
+          </div>
           <div className="zone-opp-top">
             <OpponentBar
               opponents={opponents}

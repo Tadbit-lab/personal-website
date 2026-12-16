@@ -52,6 +52,11 @@ const TableCenter: React.FC<TableCenterProps> = ({
           <div className={`whot-deck-top card-back-${cardBackId}`}>
             <span>WHOT</span>
           </div>
+          {pendingPenalty > 0 && (
+            <div className="nf-penalty-badge" aria-label={`Pending penalty: plus ${pendingPenalty}`}>
+              +{pendingPenalty}
+            </div>
+          )}
         </div>
         <span className="whot-deck-label">{deckCount} in Market</span>
       </motion.div>

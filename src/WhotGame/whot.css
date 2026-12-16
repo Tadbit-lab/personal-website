@@ -2544,3 +2544,383 @@
 @media (prefers-reduced-motion: reduce) {
   .whot-opponent-seat.active-turn::before { transition: none; }
 }
+
+/* ============================================================
+   NAIJA FELT — Table Scene, 3D Cream Cards, Mono HUD & Controls
+   ============================================================ */
+
+.whot-page.nf-shell {
+  background: var(--nf-ink);
+  background-image: radial-gradient(1200px 640px at 50% 10%, rgba(27, 51, 38, 0.45), var(--nf-ink) 72%);
+  color: var(--nf-text);
+}
+
+.whot-page.nf-shell::before {
+  display: none;
+}
+
+.whot-page.nf-shell .whot-header {
+  background: rgba(11, 17, 13, 0.78);
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 18px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+}
+
+.whot-page.nf-shell .whot-header-left h1 {
+  font-family: var(--nf-font-display);
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: 0.03em;
+  color: var(--nf-text);
+}
+
+.whot-page.nf-shell .whot-header-left p {
+  font-family: var(--nf-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nf-faint);
+}
+
+.whot-page.nf-shell .game-table {
+  grid-template-rows: auto auto auto 1fr auto;
+  grid-template-areas:
+    "hud        hud        hud"
+    "opp-left   opp-top    opp-right"
+    ".          center     ."
+    "seat-left  actionlog  seat-right"
+    "hand       hand       hand";
+  border-radius: 26px;
+  border: 1px solid var(--nf-line-soft);
+  background: radial-gradient(1400px 700px at 50% 20%, #1B3326, var(--nf-ink-2) 70%);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), inset 0 0 140px rgba(0, 0, 0, 0.52);
+  padding: 0 28px 28px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.nf-table-hud {
+  grid-area: hud;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 0 -28px 8px;
+  padding: 14px 26px;
+  border-bottom: 1px solid var(--nf-line-soft);
+  background: rgba(8, 13, 10, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 26px 26px 0 0;
+  flex-wrap: wrap;
+}
+
+.nf-hud-telemetry {
+  font-size: 10px;
+  color: var(--nf-muted);
+}
+
+.nf-hud-telemetry b {
+  color: var(--nf-mint);
+  font-weight: 500;
+}
+
+.nf-hud-telemetry .mint {
+  color: var(--nf-mint);
+}
+
+.nf-hud-telemetry .gold {
+  color: var(--nf-gold);
+}
+
+.nf-hud-seats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nf-seat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 999px;
+  padding: 5px 12px 5px 5px;
+  background: rgba(234, 242, 237, 0.05);
+}
+
+.nf-seat-pill .ava {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #182B21;
+  border: 1px solid var(--nf-line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--nf-font-mono);
+  font-size: 10px;
+  color: var(--nf-gold);
+}
+
+.nf-seat-pill .who {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--nf-text);
+}
+
+.nf-seat-pill .cnt {
+  font-family: var(--nf-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--nf-faint);
+}
+
+.nf-seat-pill.turn {
+  border-color: rgba(99, 214, 173, 0.65);
+  box-shadow: 0 0 18px rgba(99, 214, 173, 0.25);
+}
+
+.nf-seat-pill.turn .ava {
+  border-color: var(--nf-mint);
+  color: var(--nf-mint);
+}
+
+/* Opponent Seats as Sleek Glass Pills */
+.whot-page.nf-shell .whot-opponent-seat {
+  background: rgba(234, 242, 237, 0.045);
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 18px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.whot-page.nf-shell .whot-opponent-seat.active-turn {
+  border-color: rgba(99, 214, 173, 0.72);
+  box-shadow: 0 0 22px rgba(99, 214, 173, 0.28), 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Center Arena & Gold Penalty Badge */
+.whot-page.nf-shell .whot-center-arena {
+  background: rgba(8, 13, 10, 0.42);
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 20px;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
+}
+
+.whot-deck-stack {
+  position: relative;
+}
+
+.nf-penalty-badge {
+  position: absolute;
+  top: -14px;
+  right: -20px;
+  background: var(--nf-gold);
+  color: var(--nf-ink);
+  font-family: var(--nf-font-display);
+  font-size: 19px;
+  line-height: 1;
+  border-radius: 999px;
+  padding: 7px 14px;
+  box-shadow: 0 12px 28px rgba(201, 162, 77, 0.42);
+  z-index: 12;
+  pointer-events: none;
+}
+
+.whot-page.nf-shell .whot-active-suit-badge {
+  font-family: var(--nf-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nf-muted);
+}
+
+.whot-page.nf-shell .whot-suit-symbol {
+  color: var(--nf-mint);
+}
+
+/* Authentic Cream 3D Whot Card Faces */
+.whot-card.nf-table-card {
+  background: linear-gradient(155deg, #FBF7EA 0%, #F2EAD4 55%, #E6DABA 100%) !important;
+  border-radius: 11px;
+  color: #1B2119;
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.5),
+    0 4px 12px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 6px rgba(120, 95, 40, 0.16);
+  position: relative;
+  overflow: visible;
+}
+
+.whot-card.nf-table-card::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(27, 33, 25, 0.32);
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+.whot-card.nf-table-card.is-wild {
+  background: linear-gradient(155deg, #FBF7EA 0%, #F2EAD4 55%, #E6DABA 100%) !important;
+  border: 1.5px solid rgba(201, 162, 77, 0.72);
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(201, 162, 77, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.whot-card.nf-table-card .whot-card-corner {
+  font-family: var(--nf-font-display);
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: #1B2119;
+  background: transparent;
+  border: 0;
+  padding: 1px 2px;
+  gap: 1px;
+  position: relative;
+  z-index: 2;
+}
+
+.whot-corner-svg {
+  width: 8px;
+  height: 8px;
+  color: #1B2119;
+}
+
+.nf-pip-svg {
+  width: 12px;
+  height: 12px;
+  color: #1B2119;
+}
+
+.nf-wild-star {
+  width: 28px;
+  height: 28px;
+  color: #1B2119;
+}
+
+.whot-card.nf-table-card .whot-wild-wordmark {
+  font-family: var(--nf-font-display);
+  font-weight: 400;
+  font-size: 0.85rem;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+  color: #1B2119;
+  margin-top: 2px;
+}
+
+.whot-card.nf-table-card .whot-wild-sub {
+  font-family: var(--nf-font-mono);
+  font-size: 0.44rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(27, 33, 25, 0.62);
+}
+
+.nf-card-gloss {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.05) 28%,
+    rgba(255, 255, 255, 0) 54%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  z-index: 3;
+}
+
+.nf-card-edge3d {
+  position: absolute;
+  top: 2%;
+  bottom: 2%;
+  right: -3px;
+  width: 5px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(90deg, #D8CBA4, #B7A57B 55%, #8E7B52);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Controls & Pill Buttons */
+.whot-page.nf-shell .whot-docked-controls,
+.whot-page.nf-shell .whot-controls-bar {
+  background: rgba(11, 17, 13, 0.72);
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.whot-page.nf-shell .whot-btn {
+  border-radius: 999px;
+  font-family: var(--nf-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(234, 242, 237, 0.05);
+  border: 1px solid var(--nf-line);
+  color: var(--nf-text);
+  box-shadow: none;
+}
+
+.whot-page.nf-shell .whot-btn:hover:not(:disabled) {
+  border-color: var(--nf-mint);
+  color: var(--nf-mint);
+  transform: translateY(-1px);
+}
+
+.whot-page.nf-shell .whot-btn.primary {
+  background: var(--nf-mint);
+  border-color: var(--nf-mint);
+  color: var(--nf-ink);
+  box-shadow: 0 6px 20px rgba(99, 214, 173, 0.35);
+}
+
+.whot-page.nf-shell .whot-btn.primary:hover:not(:disabled) {
+  background: var(--nf-mint-hot);
+  color: var(--nf-ink);
+}
+
+.whot-page.nf-shell .whot-btn.alert {
+  border-color: rgba(201, 162, 77, 0.55);
+  color: var(--nf-gold);
+}
+
+.whot-page.nf-shell .whot-btn.alert.active-toggle {
+  background: var(--nf-mint);
+  border-color: var(--nf-mint);
+  color: var(--nf-ink);
+  box-shadow: 0 0 18px rgba(99, 214, 173, 0.45);
+}
+
+@media (max-width: 900px) {
+  .nf-hud-seats {
+    display: none;
+  }
+  .nf-table-hud {
+    margin: 0 0 8px;
+    border-radius: 16px 16px 0 0;
+    padding: 10px 14px;
+  }
+}
+
+@media (max-width: 767px) {
+  .whot-card.nf-table-card .nf-pip-svg {
+    width: 8px;
+    height: 8px;
+  }
+  .whot-card.nf-table-card .nf-wild-star {
+    width: 18px;
+    height: 18px;
+  }
+  .whot-card.nf-table-card .whot-card-corner {
+    font-size: 0.65rem;
+  }
+}

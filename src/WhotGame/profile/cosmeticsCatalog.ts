@@ -12,6 +12,10 @@ export const TABLE_THEMES = [
   { id: 'warri_emerald', label: 'Warri Emerald', description: 'Deep emerald with a cool edge.' },
   { id: 'royal_gold', label: 'Royal Gold', description: 'Dark felt with restrained gold accents.' },
   { id: 'night_black', label: 'Night Black', description: 'A clean charcoal table under low light.' },
+  { id: 'felt_glass', label: 'Felt Glass', description: 'Translucent obsidian glass over deep Lagos felt.' },
+  { id: 'midnight_ink', label: 'Midnight Ink', description: 'Ultra-dark ink canvas with crisp mint rail.' },
+  { id: 'lagos_night', label: 'Lagos Night', description: 'Late-night Third Mainland emerald and amber.' },
+  { id: 'adire', label: 'Adire', description: 'Indigo resist-dyed cloth weave with silver trim.' },
 ] as const
 
 export const AVATAR_FRAMES = [
@@ -20,6 +24,8 @@ export const AVATAR_FRAMES = [
   { id: 'gold_ring', label: 'Gold Ring', description: 'A fine gold avatar ring.' },
   { id: 'streak_ring', label: 'Streak Ring', description: 'A teal ring for a current win streak.' },
   { id: 'champion_laurel', label: 'Champion Laurel', description: 'A gold-laurel frame for leaderboard rank one.' },
+  { id: 'glass_ring', label: 'Glass Ring', description: 'Iridescent chrome glass ring.' },
+  { id: 'call_ring', label: 'Call Ring', description: 'Volt mint ring pulsing for Whot callers.' },
 ] as const
 
 export const TITLES = [

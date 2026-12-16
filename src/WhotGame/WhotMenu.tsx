@@ -1,8 +1,10 @@
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import PlayerIdentityBadge from './PlayerIdentityBadge'
 import useLiveUserRating from './useLiveUserRating'
 import { AnnouncementTicker } from '../components/AnnouncementBanner'
+import LiquidReveal from './naija-felt/LiquidReveal'
+import WhotCard from './naija-felt/WhotCard'
+import { NaijaTopbar, NaijaFooter } from './naija-felt/NaijaChrome'
 import './whotMenu.css'
 
 export default function WhotMenu() {
@@ -22,265 +24,312 @@ export default function WhotMenu() {
     }
   }
 
-  const displayName =
-    currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Player'
+  const wins = profile?.wins ?? 0
+
   return (
-    <div className="whot-menu-page">
-      {/* Navigation Bar */}
-      <nav className="whot-menu-nav">
-        <Link to="/whot/menu" className="menu-back-link" title="Return to Menu">
-          <span>Menu</span>
-        </Link>
+    <div className="whot-menu-page nf-shell">
+      <LiquidReveal />
+      <NaijaTopbar onLogout={handleLogout} />
 
-        <div className="menu-brand">
-          <span className="menu-brand-badge">WHOT</span>
+      <section className="nf-hero">
+        <svg className="contours" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
+          <g stroke="rgba(234,242,237,0.06)" strokeWidth="1.4" fill="none">
+            <path d="M-40,120 C220,60 380,190 640,130 C900,70 1120,200 1400,110" />
+            <path d="M-40,220 C240,150 420,290 680,220 C940,150 1160,300 1400,200" />
+            <path d="M-40,330 C260,250 460,390 720,310 C980,230 1200,380 1400,290" />
+            <path d="M-40,450 C280,360 500,500 760,410 C1020,320 1240,470 1400,380" />
+            <path d="M-40,580 C300,480 540,620 800,520 C1060,420 1280,570 1400,480" />
+          </g>
+        </svg>
+
+        <div className="nf-wrap">
+          <AnnouncementTicker />
         </div>
 
-        <div className="menu-auth-status">
-          {currentUser ? (
-            <div className={`menu-user-chip${isAdmin ? ' is-admin' : ''}`}>
-              <span title={currentUser.email ?? ''} className="menu-user-identity-wrap">
-                <PlayerIdentityBadge rating={userRating}
-                  name={displayName}
-                  isAdmin={isAdmin}
-                  className="player-identity--compact"
-                  photoURL={profile?.photoURL}
-                  avatarId={profile?.avatarId}
-                  avatarType={profile?.avatarStyle}
-                  avatarFrameId={profile?.avatarFrameId}
-                  titleId={profile?.titleId}
-                  badgeId={profile?.badgeId}
-                  showcaseBadgeIds={profile?.showcaseBadgeIds}
-                />
-              </span>
-              <button
-                type="button"
-                className="menu-logout-btn"
-                onClick={handleLogout}
-                title="Sign out"
-              >
-                Sign out
-              </button>
+        <div className="nf-wrap nf-hero-grid">
+          <div>
+            <div className="nf-eyebrow nf-mono">
+              <span className="live" />
+              Season 01 · Lagos, NG · The Games Lobby
             </div>
-          ) : (
-            <Link to="/login" className="menu-login-btn">
-              Sign In
-            </Link>
-          )}
-        </div>
-      </nav>
-
-      {/* Main Container */}
-      <main className="whot-menu-container">
-        <AnnouncementTicker />
-        {/* Header Block */}
-        <div className="menu-header-block">
-          <span className="menu-eyebrow">CHOOSE YOUR ARENA</span>
-          <h1 className="menu-title">Naija Whot Card Game</h1>
-          <p className="menu-subtitle">
-            Play offline against bots or join real-time online multiplayer rooms.
-          </p>
-        </div>
-
-        {/* Game Mode Cards Grid */}
-        <section
-          className={`menu-cards-grid ${isAdmin ? 'has-admin' : ''}`}
-          aria-label="Game Modes"
-        >
-          {/* Card 1: Single Player */}
-          <div
-            id="mode-card-singleplayer"
-            className="mode-card singleplayer"
-            role="button"
-            tabIndex={0}
-            onClick={() => handleSelectMode('/whot/singleplayer')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                handleSelectMode('/whot/singleplayer')
-              }
-            }}
-          >
-            <div>
-              <div className="mode-pill singleplayer">
-                <span className="mode-pill-dot" />
-                <span>OFFLINE</span>
-              </div>
-
-              <div className="mode-icon-box singleplayer" aria-hidden="true">
-                <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: "'DM Mono', monospace", color: '#34d399' }}>BOT</span>
-              </div>
-
-              <h2 className="mode-title">Single Player</h2>
-              <p className="mode-desc">Play against bots</p>
-
-              <ul className="mode-features">
-                <li className="mode-feature-item">
-                  <span className="mode-feature-check">•</span>
-                  <span> Kofi Tunde and Amaka AI personalities voiced by your admin</span>
-                </li>
-                <li className="mode-feature-item">
-                  <span className="mode-feature-check">•</span>
-                  <span>Instant offline play with zero wait time</span>
-                </li>
-                <li className="mode-feature-item">
-                  <span className="mode-feature-check">•</span>
-                  <span>Authentic Nigerian card deck rules</span>
-                </li>
-              </ul>
+            <h1>
+              Naija
+              <br />
+              Whot
+              <span className="num20" aria-hidden="true">20</span>
+            </h1>
+            <svg className="signature" viewBox="0 0 230 26" fill="none" aria-hidden="true">
+              <path
+                d="M2 20 C30 6, 46 24, 72 12 S 120 22, 148 10 S 196 18, 228 6"
+                stroke="#C9A24D"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            <p className="lede">
+              One dark world, one hidden one. Move your mouse and a <b>glossy liquid</b> tears the
+              surface open — the clean deck world lives right behind this page. Whot today.{' '}
+              <b>Ayo, Ludo, Suwe</b> tomorrow.
+            </p>
+            <div className="cta-row">
+              <a className="nf-pill nf-pill-mint" href="#lobby">
+                Enter the lobby →
+              </a>
+              <Link className="nf-pill nf-pill-ghost" to={currentUser ? '/whot/profile' : '/login'}>
+                {currentUser ? 'Player ID' : 'Sign In'}
+              </Link>
             </div>
-
-            <div className="mode-cta">
-              <span>Play vs Bots</span>
-              <span className="mode-cta-arrow" aria-hidden="true">→</span>
+            <div className="nf-hero-note">
+              <div className="nf-widget">
+                <div className="k">Your rating</div>
+                <div className="v gold">
+                  {userRating} <small>CP</small>
+                </div>
+              </div>
+              <div className="nf-widget">
+                <div className="k">Wins</div>
+                <div className="v mint">
+                  {wins} <small>W</small>
+                </div>
+              </div>
+              <div className="nf-widget">
+                <div className="k">Season</div>
+                <div className="v">
+                  S1 <small>· live</small>
+                </div>
+              </div>
+            </div>
+            <div className="nf-hint-chip nf-hint-desktop-only" style={{ marginTop: 26 }}>
+              <span className="d" />
+              Move your mouse — the hidden deck appears
             </div>
           </div>
 
-          {/* Card 2: Online Multiplayer */}
-          <div
-            id="mode-card-multiplayer"
-            className="mode-card multiplayer"
-            role="button"
-            tabIndex={0}
-            onClick={() => handleSelectMode('/whot/online')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                handleSelectMode('/whot/online')
-              }
-            }}
-          >
-            <div>
-              <div className="mode-pill multiplayer">
-                <span className="mode-pill-dot" />
-                <span>ONLINE</span>
-              </div>
+          <div className="nf-card-stage">
+            <WhotCard value={20} suit="stars" size="hero" />
+            <div className="nf-chip-badge gold nf-float-a">★ Ranked ready</div>
+            <div className="nf-chip-badge mint nf-float-b">Live · 54-card deck</div>
+          </div>
+        </div>
 
-              <div className="mode-icon-box multiplayer" aria-hidden="true">
-                <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: "'DM Mono', monospace", color: '#a5b4fc' }}>NET</span>
-              </div>
+        <div className="nf-marquee" aria-hidden="true">
+          <div className="track">
+            <span>Whot</span><span className="dot">●</span><span>Ayo</span><span className="dot">●</span>
+            <span>Ludo</span><span className="dot">●</span><span>Suwe</span><span className="dot">●</span>
+            <span>Whot</span><span className="dot">●</span><span>Ayo</span><span className="dot">●</span>
+            <span>Ludo</span><span className="dot">●</span><span>Suwe</span><span className="dot">●</span>
+            <span>Whot</span><span className="dot">●</span><span>Ayo</span><span className="dot">●</span>
+            <span>Ludo</span><span className="dot">●</span><span>Suwe</span><span className="dot">●</span>
+            <span>Whot</span><span className="dot">●</span><span>Ayo</span><span className="dot">●</span>
+            <span>Ludo</span><span className="dot">●</span><span>Suwe</span><span className="dot">●</span>
+          </div>
+        </div>
+      </section>
 
-              <h2 className="mode-title">Online Multiplayer</h2>
-              <p className="mode-desc">Find real opponents</p>
-
-              <ul className="mode-features">
-                <li className="mode-feature-item">
-                  <span className="mode-feature-check">•</span>
-                  <span>2 to 6 player multiplayer rooms</span>
-                </li>
-                <li className="mode-feature-item">
-                  <span className="mode-feature-check">•</span>
-                  <span>Live matchmaking queue and room hosting</span>
-                </li>
-                <li className="mode-feature-item">
-                  <span className="mode-feature-check">•</span>
-                  <span>Integrated real-time spatial voice chat</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="mode-cta">
-              <span>Find Match</span>
-              <span className="mode-cta-arrow" aria-hidden="true">→</span>
-            </div>
+      <section id="lobby" className="nf-lobby-section">
+        <div className="nf-wrap">
+          <div className="nf-sec-head">
+            <span className="no">02 /</span>
+            <h2>The Lobby</h2>
+            <span className="flex-rule" />
+            <span className="side">Choose your arena</span>
           </div>
 
-          {/* Card 3: Admin Panel (only if isAdmin) */}
-          {isAdmin && (
+          <div className="nf-arena-rows" role="list" aria-label="Game Modes">
             <div
-              id="mode-card-admin"
-              className="mode-card admin"
+              id="mode-card-singleplayer"
+              className="nf-arena-row active"
               role="button"
               tabIndex={0}
-              onClick={() => handleSelectMode('/whot/admin')}
+              onClick={() => handleSelectMode('/whot/singleplayer')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
-                  handleSelectMode('/whot/admin')
+                  handleSelectMode('/whot/singleplayer')
                 }
               }}
             >
-              <div>
-                <div className="mode-pill admin">
-                  <span className="mode-pill-dot" />
-                  <span>ADMIN</span>
-                </div>
-
-                <div className="mode-icon-box admin" aria-hidden="true">
-                  <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: "'DM Mono', monospace", color: '#fbbf24' }}>ADM</span>
-                </div>
-
-                <h2 className="mode-title">Admin Panel</h2>
-                <p className="mode-desc">Monitor rooms and queue</p>
-
-                <ul className="mode-features">
-                  <li className="mode-feature-item">
-                    <span className="mode-feature-check">•</span>
-                    <span>Inspect active rooms and match states</span>
-                  </li>
-                  <li className="mode-feature-item">
-                    <span className="mode-feature-check">•</span>
-                    <span>Live matchmaking queue monitor</span>
-                  </li>
-                  <li className="mode-feature-item">
-                    <span className="mode-feature-check">•</span>
-                    <span>Server uptime and health status</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="mode-cta">
-                <span>Open Dashboard</span>
-                <span className="mode-cta-arrow" aria-hidden="true">→</span>
-              </div>
+              <span className="rid">A—01</span>
+              <span className="rt">Single Player</span>
+              <span className="rd">
+                Kofi, Tunde, and Amaka across the felt. Instant games, zero wait — AI personalities keep the table warm.
+              </span>
+              <span className="rmeta">
+                <span className="nf-tag mint">● Offline</span>
+                <span className="num">3 bots</span>
+                <span className="go" aria-hidden="true">→</span>
+              </span>
             </div>
-          )}
-        </section>
 
-        {currentUser && (
-          <nav className="menu-player-links" aria-label="Player pages">
-            <Link to="/whot/profile">Player Profile</Link>
-            <Link to="/whot/leaderboard">Leaderboard</Link>
-            <Link to="/whot/tournament">Tournament</Link>
-            <Link to="/whot/roadmap">Roadmap</Link>
-          </nav>
-        )}
+            <div
+              id="mode-card-multiplayer"
+              className="nf-arena-row"
+              role="button"
+              tabIndex={0}
+              onClick={() => handleSelectMode('/whot/online')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  handleSelectMode('/whot/online')
+                }
+              }}
+            >
+              <span className="rid">A—02</span>
+              <span className="rt">Online Multiplayer</span>
+              <span className="rd">
+                Two to six players, live matchmaking queue, and spatial voice chat. Real hands, real table talk.
+              </span>
+              <span className="rmeta">
+                <span className="nf-tag gold">★ Ranked</span>
+                <span className="num">2–6 seats</span>
+                <span className="go" aria-hidden="true">→</span>
+              </span>
+            </div>
 
-        {/* Quick Reference Rules Pill */}
-        <section className="menu-rules-card" aria-label="Special Rules Quick Reference">
-          <div className="menu-rules-heading">
-            <span className="menu-rules-badge">SPECIAL CARDS</span>
-            <span>Rules Cheat Sheet</span>
+            <div
+              className="nf-arena-row"
+              role="button"
+              tabIndex={0}
+              onClick={() => handleSelectMode('/whot/tournament')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  handleSelectMode('/whot/tournament')
+                }
+              }}
+            >
+              <span className="rid">A—03</span>
+              <span className="rt">Tournaments</span>
+              <span className="rd">
+                Season one competitive series. Golden laurels for the top of the table — the rest fight for CP.
+              </span>
+              <span className="rmeta">
+                <span className="nf-tag ghost">S1 · Live</span>
+                <span className="num">Bracket</span>
+                <span className="go" aria-hidden="true">→</span>
+              </span>
+            </div>
+
+            <div
+              className="nf-arena-row"
+              role="button"
+              tabIndex={0}
+              onClick={() => handleSelectMode('/whot/profile')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  handleSelectMode('/whot/profile')
+                }
+              }}
+            >
+              <span className="rid">A—04</span>
+              <span className="rt">Player Profile</span>
+              <span className="rd">
+                Your license, your laurels, your table cosmetics, and your match replay ledger.
+              </span>
+              <span className="rmeta">
+                <span className="nf-tag ghost">ID</span>
+                <span className="num">{userRating} CP</span>
+                <span className="go" aria-hidden="true">→</span>
+              </span>
+            </div>
+
+            <div
+              className="nf-arena-row"
+              role="button"
+              tabIndex={0}
+              onClick={() => handleSelectMode('/whot/leaderboard')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  handleSelectMode('/whot/leaderboard')
+                }
+              }}
+            >
+              <span className="rid">A—05</span>
+              <span className="rt">Leaderboard</span>
+              <span className="rd">
+                The Champion&apos;s Hand — live season Elo standings, win rates, and active streaks.
+              </span>
+              <span className="rmeta">
+                <span className="nf-tag gold">Standings</span>
+                <span className="num">Season 01</span>
+                <span className="go" aria-hidden="true">→</span>
+              </span>
+            </div>
+
+            <div
+              className="nf-arena-row"
+              role="button"
+              tabIndex={0}
+              onClick={() => handleSelectMode('/whot/roadmap')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  handleSelectMode('/whot/roadmap')
+                }
+              }}
+            >
+              <span className="rid">A—06</span>
+              <span className="rt">Roadmap &amp; Votes</span>
+              <span className="rd">
+                Vote on Jackpot Teams, Spectator Mode, Custom House Rules, and upcoming Nigerian classics.
+              </span>
+              <span className="rmeta">
+                <span className="nf-tag ghost">Community</span>
+                <span className="num">Vote</span>
+                <span className="go" aria-hidden="true">→</span>
+              </span>
+            </div>
+
+            {isAdmin && (
+              <div
+                id="mode-card-admin"
+                className="nf-arena-row is-admin-row"
+                role="button"
+                tabIndex={0}
+                onClick={() => handleSelectMode('/whot/admin')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    handleSelectMode('/whot/admin')
+                  }
+                }}
+              >
+                <span className="rid">A—07</span>
+                <span className="rt">Admin Panel</span>
+                <span className="rd">
+                  Inspect active rooms, live matchmaking queue monitor, and server health telemetry.
+                </span>
+                <span className="rmeta">
+                  <span className="nf-tag gold">★ Admin</span>
+                  <span className="num">Console</span>
+                  <span className="go" aria-hidden="true">→</span>
+                </span>
+              </div>
+            )}
           </div>
 
-          <ul className="menu-rules-list">
-            <li className="menu-rule-tag">
-              <span className="menu-rule-key">20</span>
-              <span>Whot (Call Suit)</span>
-            </li>
-            <li className="menu-rule-tag">
-              <span className="menu-rule-key">2</span>
-              <span>Pick Two</span>
-            </li>
-            <li className="menu-rule-tag">
-              <span className="menu-rule-key">5</span>
-              <span>Pick Three</span>
-            </li>
-            <li className="menu-rule-tag">
-              <span className="menu-rule-key">14</span>
-              <span>General Market</span>
-            </li>
-            <li className="menu-rule-tag">
-              <span className="menu-rule-key">8</span>
-              <span>Suspension</span>
-            </li>
-            <li className="menu-rule-tag">
-              <span className="menu-rule-key">1</span>
-              <span>Hold On</span>
-            </li>
-          </ul>
-        </section>
-      </main>
+          <section className="nf-rules-strip" aria-label="Special Rules Quick Reference">
+            <div className="nf-rules-strip-head">
+              <span className="nf-tag mint">Special Cards</span>
+              <span className="nf-mono" style={{ fontSize: 10, color: 'var(--nf-faint)' }}>
+                Rules cheat sheet
+              </span>
+            </div>
+            <ul className="nf-rules-strip-chips">
+              <li className="nf-tag ink">20 · Whot (Call Suit)</li>
+              <li className="nf-tag ink">2 · Pick Two</li>
+              <li className="nf-tag ink">5 · Pick Three</li>
+              <li className="nf-tag ink">14 · General Market</li>
+              <li className="nf-tag ink">8 · Suspension</li>
+              <li className="nf-tag ink">1 · Hold On</li>
+            </ul>
+          </section>
+        </div>
+      </section>
+
+      <NaijaFooter />
     </div>
   )
 }

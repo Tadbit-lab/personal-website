@@ -35,6 +35,8 @@
 .player-avatar-frame.is-gold_ring { border-color: #d4af37; }
 .player-avatar-frame.is-streak_ring { border-color: #52cdb0; }
 .player-avatar-frame.is-champion_laurel { border-color: #d4af37; box-shadow: 0 0 0 2px rgba(212,175,55,.25); }
+.player-avatar-frame.is-glass_ring { border-color: rgba(234,242,237,.65); box-shadow: 0 0 0 2px rgba(99,214,173,.35); }
+.player-avatar-frame.is-call_ring { border-color: #63D6AD; box-shadow: 0 0 12px rgba(99,214,173,.45); }
 
 .player-identity.is-admin .player-identity-avatar {
   border: 1.75px solid var(--admin-gold);

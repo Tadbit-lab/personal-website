@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore'
 import { db } from '../../firebase'
 import { useAuth } from '../../auth/AuthContext'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
+import PlayerAvatar from '../profile/PlayerAvatar'
 import { getRankTier } from '../rankTiers'
 import { isBadgeUnlocked, isPickableBadgeId, type BadgeId } from '../badges/badgeCatalog'
+import LiquidReveal from '../naija-felt/LiquidReveal'
+import { NaijaTopbar, NaijaFooter } from '../naija-felt/NaijaChrome'
 import '../profile.css'
 
 interface RankedPlayer {
@@ -28,7 +30,7 @@ interface RankedPlayer {
 }
 
 type LeaderboardTab = 'elo' | 'wins' | 'winRate' | 'streak' | 'matches'
-
+type ViewMode = 'cards' | 'table'
 
 const tabs: Array<{ id: LeaderboardTab; label: string }> = [
   { id: 'elo', label: 'Elo Rating' },
@@ -78,8 +80,6 @@ function avatarColor(avatarId: string): string {
   return `hsl(${hue} 34% 34%)`
 }
 
-
-
 function sortForTab(players: RankedPlayer[], tab: LeaderboardTab): RankedPlayer[] {
   return [...players].sort((a, b) => {
     if (tab === 'elo') return b.rating - a.rating || compareDefault(a, b)
@@ -90,24 +90,32 @@ function sortForTab(players: RankedPlayer[], tab: LeaderboardTab): RankedPlayer[
   })
 }
 
+function podiumSubLine(player: RankedPlayer): string {
+  if (player.winStreak >= 2) return `${player.rating} CP · ${player.winStreak}W Streak`
+  if (player.matchesPlayed < 10) return `${player.rating} CP · Provisional`
+  return `${player.rating} CP · ${getWinRate(player).toFixed(1)}%`
+}
+
 function PlayerRow({
   player,
   rank,
   isViewer,
-  mobile = false,
   systemBadgeId,
 }: {
   player: RankedPlayer
   rank: number
   isViewer: boolean
-  mobile?: boolean
   systemBadgeId?: BadgeId
 }) {
+  const tier = getRankTier(player.rating)
+  const winRateText = formatWinRate(player)
+  const isProvisional = winRateText === 'Provisional'
+
   const identity = (
     <PlayerIdentityBadge
       name={player.displayName}
       isAdmin={player.isAdmin}
-      className={mobile ? 'player-identity--compact leaderboard-player-identity' : 'leaderboard-player-identity'}
+      className="leaderboard-player-identity"
       suffix={isViewer ? 'YOU' : undefined}
       badgeId={player.badgeId}
       photoURL={player.photoURL}
@@ -122,41 +130,32 @@ function PlayerRow({
     />
   )
 
-  if (mobile) {
-    return (
-      <article
-        id={isViewer ? 'leaderboard-self-row' : undefined}
-        className={`leaderboard-mobile-card${rank <= 3 ? ' is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}
-      >
-        <span className="leaderboard-mobile-rank">{String(rank).padStart(2, '0')}</span>
-        {identity}
-        <span className="leaderboard-mobile-stats">
-          <span style={{ color: '#f5f0e8' }}><strong>{player.rating}</strong> Elo</span>
-          <span style={{ color: '#f5f0e8' }}><strong>{player.wins}</strong> wins</span>
-          <span style={{ color: '#f5f0e8' }}><strong>{player.losses}</strong> losses</span>
-          <span style={{ color: '#f5f0e8' }}><strong>{formatWinRate(player)}</strong> win rate</span>
-          <span style={{ color: '#f5f0e8' }}><strong>{player.matchesPlayed}</strong> games</span>
-          <span style={{ color: '#f5f0e8' }}><strong>{player.winStreak}</strong> streak</span>
-        </span>
-      </article>
-    )
-  }
-
-  const tier = getRankTier(player.rating)
-
   return (
     <tr
       id={isViewer ? 'leaderboard-self-row' : undefined}
-      className={`${rank <= 3 ? 'is-top-three' : ''}${isViewer ? ' is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`}
+      className={`${rank <= 3 ? `r${rank} is-top-three` : ''}${isViewer ? ' you is-self' : ''}${player.winStreak >= 3 ? ' is-on-fire' : ''}`.trim()}
     >
-      <td className="rank-cell">{String(rank).padStart(2, '0')}</td>
-      <td>{identity}</td>
-      <td className="number-cell" style={{ fontWeight: 700, color: tier.color }}>{player.rating}</td>
-      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.wins}</td>
-      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.losses}</td>
-      <td className="number-cell" style={{ color: '#f5f0e8' }}>{formatWinRate(player)}</td>
-      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.matchesPlayed}</td>
-      <td className="number-cell" style={{ color: '#f5f0e8' }}>{player.winStreak}</td>
+      <td>
+        <span className="nf-rank-t">{String(rank).padStart(2, '0')}</span>
+      </td>
+      <td>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {identity}
+          {rank === 1 && <span className="nf-crown" aria-label="Rank 1 Champion">♛</span>}
+        </div>
+      </td>
+      <td className="num" style={{ fontWeight: 700, color: rank === 1 ? 'var(--nf-gold)' : tier.color }}>
+        {player.rating}
+      </td>
+      <td className="num" style={{ color: player.wins > 0 ? 'var(--nf-mint)' : undefined }}>{player.wins}</td>
+      <td className="num">{player.losses}</td>
+      <td className="num">
+        {isProvisional ? <span className="nf-prov">Provisional</span> : winRateText}
+      </td>
+      <td className="num">{player.matchesPlayed}</td>
+      <td className="num" style={{ color: player.winStreak > 0 ? 'var(--nf-mint)' : undefined, fontWeight: player.winStreak > 0 ? 800 : undefined }}>
+        {player.winStreak}
+      </td>
     </tr>
   )
 }
@@ -167,6 +166,7 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [activeTab, setActiveTab] = useState<LeaderboardTab>('elo')
+  const [viewMode, setViewMode] = useState<ViewMode>('cards')
 
   useEffect(() => {
     let active = true
@@ -241,93 +241,261 @@ export default function LeaderboardPage() {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
-  return (
-    <main className="whot-leaderboard-page">
-      <section className="whot-leaderboard-panel">
-        <header className="whot-leaderboard-header">
-          <div>
-            <Link className="whot-profile-back" to="/whot/menu">Back to menu</Link>
-            <span className="whot-profile-kicker" style={{ display: 'block', marginTop: 20 }}>SEASON STANDINGS</span>
-            <h1>Leaderboard</h1>
-            <p>Season standings from real online matches.</p>
-          </div>
-          <div className="leaderboard-summary" aria-label="Leaderboard summary">
-            <span className="leaderboard-summary-label">Ranked players</span>
-            <strong>{defaultRanked.length}</strong>
-          </div>
-        </header>
+  const topThree = visiblePlayers.slice(0, 3)
+  // Podium order: #2 left, #1 center elevated, #3 right
+  const podiumOrder: Array<{ player: RankedPlayer; rank: number; slotClass: 'p1' | 'p2' | 'p3' }> = []
+  if (topThree[1]) podiumOrder.push({ player: topThree[1], rank: 2, slotClass: 'p2' })
+  if (topThree[0]) podiumOrder.push({ player: topThree[0], rank: 1, slotClass: 'p1' })
+  if (topThree[2]) podiumOrder.push({ player: topThree[2], rank: 3, slotClass: 'p3' })
 
+  const thePack = visiblePlayers.slice(3)
+
+  return (
+    <div className="whot-leaderboard-page nf-shell">
+      <LiquidReveal />
+      <NaijaTopbar />
+
+      <div className="nf-wrap nf-page-head">
+        <div className="nf-lb-top">
+          <div className="nf-lb-intro">
+            <div className="psub">Season standings</div>
+            <h1>
+              Leader
+              <br />
+              board
+            </h1>
+            <p>
+              Season standings from real online matches. The top three are dealt as cards — the rest sit in the pack.
+            </p>
+          </div>
+          <div className="nf-lb-count" aria-label="Leaderboard summary">
+            <div className="k">Ranked players</div>
+            <div className="v">{defaultRanked.length}</div>
+          </div>
+        </div>
+      </div>
+
+      <main className="nf-wrap" style={{ paddingTop: 8, paddingBottom: 48 }}>
         {viewer && (
-          <aside className="leaderboard-self-summary" aria-label="Your leaderboard summary">
-            <div className="leaderboard-self-heading">
-              <span className="leaderboard-summary-label">Your season</span>
-              <strong>{viewerRank ? `Rank ${viewerRank}` : 'Unranked'}</strong>
+          <aside className="nf-your-season" aria-label="Your leaderboard summary">
+            <div className="who">
+              <div className="k">Your season</div>
+              <div className="rank">
+                {viewerRank ? `Rank ${String(viewerRank).padStart(2, '0')}` : 'Unranked'}
+              </div>
             </div>
-            <div className="leaderboard-self-stats">
-              <span><strong style={{ color: '#f3bd61' }}>{viewer.rating}</strong><small>Rating</small></span>
-              <span><strong>{viewer.wins}</strong><small>Wins</small></span>
-              <span><strong>{viewer.losses}</strong><small>Losses</small></span>
-              <span><strong>{formatWinRate(viewer)}</strong><small>Win rate</small></span>
-              <span><strong>{viewer.matchesPlayed}</strong><small>Games played</small></span>
+            <div className="stats">
+              <div className="st">
+                <div className="n gold">{viewer.rating}</div>
+                <div className="l">Rating</div>
+              </div>
+              <div className="st">
+                <div className="n mint">{viewer.wins}</div>
+                <div className="l">Wins</div>
+              </div>
+              <div className="st">
+                <div className="n">{viewer.losses}</div>
+                <div className="l">Losses</div>
+              </div>
+              <div className="st">
+                <div className="n">{formatWinRate(viewer)}</div>
+                <div className="l">Win rate</div>
+              </div>
+              <div className="st">
+                <div className="n">{viewer.matchesPlayed}</div>
+                <div className="l">Games played</div>
+              </div>
             </div>
           </aside>
         )}
 
-        <div className="leaderboard-tabs" role="tablist" aria-label="Leaderboard ranking">
-          {tabs.map((tab) => (
+        <div className="nf-lb-bar">
+          <div className="nf-lb-filters" role="tablist" aria-label="Leaderboard ranking">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={`f ${activeTab === tab.id ? 'on' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+                {tab.id === 'winRate' && <small>10+ games</small>}
+              </button>
+            ))}
+          </div>
+
+          <div className="nf-view-toggle" role="group" aria-label="Leaderboard view">
             <button
-              key={tab.id}
               type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              className={activeTab === tab.id ? 'is-active' : ''}
-              onClick={() => setActiveTab(tab.id)}
+              className={viewMode === 'cards' ? 'on' : ''}
+              onClick={() => setViewMode('cards')}
             >
-              {tab.label}{tab.id === 'winRate' && <span>10+ games</span>}
+              Cards
             </button>
-          ))}
+            <button
+              type="button"
+              className={viewMode === 'table' ? 'on' : ''}
+              onClick={() => setViewMode('table')}
+            >
+              Table
+            </button>
+          </div>
         </div>
 
-        <div className="whot-leaderboard-content">
-          {loading ? (
-            <div aria-label="Loading leaderboard" aria-busy="true">
-              {Array.from({ length: 6 }, (_, index) => <div className="leaderboard-skeleton" key={index} />)}
-            </div>
-          ) : error ? (
-            <div className="whot-leaderboard-message is-error" role="alert">
-              Could not load leaderboard: {error}
-            </div>
-          ) : defaultRanked.length === 0 ? (
-            <div className="whot-leaderboard-message">
-              No ranked players yet. Win online matches to appear here.
-            </div>
-          ) : visiblePlayers.length === 0 ? (
-            <div className="whot-leaderboard-message">
-              No players have completed enough matches for this ranking yet.
-            </div>
-          ) : (
-            <>
-              <table className="whot-leaderboard-table">
-                <thead>
-                  <tr>
-                    <th>Rank</th><th>Player</th><th className="number-cell">Rating</th><th className="number-cell">Wins</th>
-                    <th className="number-cell">Losses</th><th className="number-cell">Win rate</th>
-                    <th className="number-cell">Games played</th><th className="number-cell">Streak</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visiblePlayers.map((player, index) => (
-                    <PlayerRow
+        {loading ? (
+          <div className="nf-lb-table-wrap" aria-label="Loading leaderboard" aria-busy="true">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div className="leaderboard-skeleton" key={index} />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="whot-leaderboard-message is-error" role="alert">
+            Could not load leaderboard: {error}
+          </div>
+        ) : defaultRanked.length === 0 ? (
+          <div className="whot-leaderboard-message">
+            No ranked players yet. Win online matches to appear here.
+          </div>
+        ) : visiblePlayers.length === 0 ? (
+          <div className="whot-leaderboard-message">
+            No players have completed enough matches for this ranking yet.
+          </div>
+        ) : viewMode === 'cards' ? (
+          <div>
+            {/* THE CHAMPION'S HAND (01 - 03) */}
+            <div className="nf-champ-hand">
+              <div className="vign" />
+              <div className="nf-hand-cap">
+                <span className="nf-mono">
+                  The champion&apos;s hand · <b>Season 01</b>
+                </span>
+                <span className="nf-mono">Cards 01 — 0{topThree.length}</span>
+              </div>
+
+              <div className="nf-podium">
+                {podiumOrder.map(({ player, rank, slotClass }) => {
+                  const isViewer = player.uid === currentUser?.uid
+                  return (
+                    <div
                       key={player.uid}
-                      player={player}
-                      rank={index + 1}
-                      systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
-                      isViewer={player.uid === currentUser?.uid}
-                    />
-                  ))}
-                </tbody>
-              </table>
-              <div className="leaderboard-mobile-list">
+                      id={isViewer ? 'leaderboard-self-row' : undefined}
+                      className={`nf-plcard ${slotClass}`}
+                    >
+                      <div className="face">
+                        {rank === 1 && <div className="ribbon">♛ Champion</div>}
+                        <span className="idx">{String(rank).padStart(2, '0')}</span>
+                        <div className="pav" style={{ background: avatarColor(player.avatarId) }}>
+                          <PlayerAvatar
+                            name={player.displayName}
+                            photoURL={player.photoURL}
+                            avatarId={player.avatarId}
+                            avatarStyle={player.avatarStyle}
+                            frameId={player.avatarFrameId}
+                          />
+                        </div>
+                        <div className="band">
+                          <div className="nm">
+                            {player.displayName}
+                            {isViewer ? ' · YOU' : ''}
+                          </div>
+                          <div className="rl">{podiumSubLine(player)}</div>
+                        </div>
+                        <span className="idx b">{String(rank).padStart(2, '0')}</span>
+                      </div>
+                      <div className="gloss" />
+                      <div className="rail" />
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* THE PACK (04+) */}
+            {thePack.length > 0 && (
+              <>
+                <div className="nf-pack-head">
+                  <h3>The Pack</h3>
+                  <span className="nf-mono" style={{ fontSize: 9, color: 'var(--nf-faint)' }}>
+                    Cards 04 — {String(visiblePlayers.length).padStart(2, '0')} · hover to peek
+                  </span>
+                </div>
+
+                <div className="nf-pack">
+                  {thePack.map((player, idx) => {
+                    const rank = idx + 4
+                    const isViewer = player.uid === currentUser?.uid
+                    const tier = getRankTier(player.rating)
+                    return (
+                      <div
+                        key={player.uid}
+                        id={isViewer ? 'leaderboard-self-row' : undefined}
+                        className={`nf-pk ${isViewer ? 'is-self' : ''}`}
+                      >
+                        <span className="ghost-rank">{String(rank).padStart(2, '0')}</span>
+                        <span className="rank">{String(rank).padStart(2, '0')}</span>
+                        <div className="pav" style={{ background: avatarColor(player.avatarId) }}>
+                          <PlayerAvatar
+                            name={player.displayName}
+                            photoURL={player.photoURL}
+                            avatarId={player.avatarId}
+                            avatarStyle={player.avatarStyle}
+                            frameId={player.avatarFrameId}
+                          />
+                        </div>
+                        <div className="meta">
+                          <div className="n">
+                            <span>{player.displayName}</span>
+                            {isViewer && <span className="nf-tag mint" style={{ padding: '3px 7px', fontSize: 7.5 }}>You</span>}
+                            <span
+                              className="nf-tag ghost"
+                              style={{
+                                padding: '3px 7px',
+                                fontSize: 7.5,
+                                color: tier.color,
+                                borderColor: tier.border,
+                              }}
+                            >
+                              {tier.title}
+                            </span>
+                          </div>
+                          <div className="sub">
+                            {player.rating} CP ·{' '}
+                            {player.winStreak >= 1 ? (
+                              <span className="dot">{player.winStreak}W streak</span>
+                            ) : (
+                              `${player.matchesPlayed} ${player.matchesPlayed === 1 ? 'game' : 'games'}`
+                            )}
+                          </div>
+                        </div>
+                        <div className="right">
+                          <div className="v">{player.rating}</div>
+                          <div className="l">Rating</div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="nf-lb-table-wrap">
+            <table className="nf-lb">
+              <thead>
+                <tr>
+                  <th style={{ width: 70 }}>Rank</th>
+                  <th>Player</th>
+                  <th className="num">Rating</th>
+                  <th className="num">Wins</th>
+                  <th className="num">Losses</th>
+                  <th className="num">Win rate</th>
+                  <th className="num">Games played</th>
+                  <th className="num">Streak</th>
+                </tr>
+              </thead>
+              <tbody>
                 {visiblePlayers.map((player, index) => (
                   <PlayerRow
                     key={player.uid}
@@ -335,14 +503,14 @@ export default function LeaderboardPage() {
                     rank={index + 1}
                     systemBadgeId={!player.isAdmin && index === 0 ? 'chairman' : !player.isAdmin && index === 2 ? 'kingpin' : undefined}
                     isViewer={player.uid === currentUser?.uid}
-                    mobile
                   />
                 ))}
-              </div>
-            </>
-          )}
-        </div>
-      </section>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+
       {viewer && viewerRank > 0 && scrolled && (
         <button
           type="button"
@@ -353,6 +521,8 @@ export default function LeaderboardPage() {
           Jump to my rank (#{viewerRank})
         </button>
       )}
-    </main>
+
+      <NaijaFooter />
+    </div>
   )
 }
