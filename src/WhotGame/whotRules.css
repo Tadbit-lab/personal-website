@@ -1,0 +1,162 @@
+.whot-rules-page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--nf-ink);
+  overflow-x: clip;
+}
+
+.whot-rules-main { flex: 1; padding-top: 40px; padding-bottom: 72px; }
+.whot-rules-hero {
+  position: relative;
+  margin: 0 0 52px;
+  padding: clamp(30px, 6vw, 76px);
+  overflow: hidden;
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(99, 214, 173, .15), transparent 42%),
+    linear-gradient(135deg, rgba(20, 35, 27, .94), rgba(11, 17, 13, .96));
+  box-shadow: inset 0 1px rgba(234, 242, 237, .06), 0 28px 80px rgba(0, 0, 0, .28);
+}
+.whot-rules-hero::after {
+  position: absolute;
+  right: -50px;
+  bottom: -160px;
+  width: 440px;
+  height: 300px;
+  border: 1px solid rgba(234, 242, 237, .07);
+  border-radius: 50%;
+  box-shadow: 0 0 0 28px rgba(234, 242, 237, .018), 0 0 0 58px rgba(234, 242, 237, .014);
+  content: '';
+  pointer-events: none;
+}
+.whot-rules-kicker {
+  margin: 0 0 8px;
+  color: var(--nf-mint);
+  font: 500 10px/1.4 var(--nf-font-mono);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.whot-rules-hero h1 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  color: #F4F1E6;
+  font: 400 clamp(44px, 8vw, 98px)/.91 var(--nf-font-display);
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+.whot-rules-hero h1 em { color: var(--nf-mint); font-style: normal; }
+.whot-rules-hero > p:last-child { max-width: 520px; margin: 18px 0 0; color: var(--nf-muted); font-size: 15px; line-height: 1.65; }
+
+.whot-rules-section { margin-top: 54px; }
+.whot-rules-section-head { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+.whot-rules-index { color: var(--nf-gold); font: 400 34px/1 var(--nf-font-display); }
+.whot-rules-section-head .whot-rules-kicker { margin-bottom: 3px; }
+.whot-rules-section-head h2 { margin: 0; color: #F4F1E6; font: 400 clamp(25px, 4vw, 38px)/1 var(--nf-font-display); text-transform: uppercase; }
+
+.whot-rules-tabs, .whot-rules-mode-switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.whot-rules-tabs { margin-bottom: 12px; }
+.whot-rules-tabs button, .whot-rules-mode-switch button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--nf-line);
+  border-radius: 999px;
+  background: rgba(234, 242, 237, .035);
+  color: var(--nf-muted);
+  font: 500 10px/1 var(--nf-font-mono);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+.whot-rules-tabs button:hover, .whot-rules-mode-switch button:hover { border-color: var(--nf-mint); color: var(--nf-mint); }
+.whot-rules-tabs button.is-active, .whot-rules-mode-switch button.is-active { border-color: var(--nf-mint); background: var(--nf-mint); color: var(--nf-ink); }
+.whot-rules-tabs button:active, .whot-rules-mode-switch button:active { transform: scale(.97); }
+.whot-rules-arena-panel {
+  min-height: 176px;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 22px;
+  background: var(--nf-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.whot-rules-arena-panel h3 { margin: 10px 0 8px; color: var(--nf-text); font: 400 26px/1.1 var(--nf-font-display); text-transform: uppercase; }
+.whot-rules-arena-panel p { max-width: 760px; margin: 0; color: var(--nf-muted); font-size: 14px; line-height: 1.65; }
+.whot-rules-arena-panel .nf-pill { margin-top: 16px; min-height: 44px; }
+.whot-rules-mode-switch { margin-bottom: 18px; }
+
+.whot-rules-bots { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin-top: 16px; padding: 22px 24px; border: 1px solid var(--nf-line-soft); border-radius: 18px; background: rgba(234, 242, 237, .025); }
+.whot-rules-bots h3 { margin: 0; color: var(--nf-text); font: 400 22px/1 var(--nf-font-display); text-transform: uppercase; }
+.whot-rules-bot-list { display: flex; gap: 10px; }
+.whot-rules-bot-list article { display: grid; grid-template-columns: 9px auto; align-items: center; column-gap: 8px; min-width: 120px; padding: 10px 12px; border: 1px solid var(--nf-line-soft); border-radius: 12px; background: var(--nf-glass); }
+.whot-rules-bot-list b { color: var(--nf-text); font-size: 12px; }
+.whot-rules-bot-list small { grid-column: 2; color: var(--nf-faint); font: 9px var(--nf-font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.bot-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--nf-mint); box-shadow: 0 0 12px currentColor; }
+.bot-dot.sharp { color: #a4c7eb; background: #a4c7eb; }
+.bot-dot.ruthless { color: var(--nf-gold); background: var(--nf-gold); }
+
+.whot-rules-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.whot-rules-step { min-width: 0; border: 1px solid var(--nf-line-soft); border-radius: 16px; background: var(--nf-glass); overflow: hidden; }
+.whot-rules-step summary { display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 14px 18px; color: var(--nf-text); font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; }
+.whot-rules-step summary::-webkit-details-marker, .whot-rules-card summary::-webkit-details-marker { display: none; }
+.whot-rules-step summary .step-number { color: var(--nf-mint); font: 10px var(--nf-font-mono); letter-spacing: .14em; }
+.whot-rules-step summary i, .whot-rules-card summary > i { margin-left: auto; color: var(--nf-mint); font: 400 22px/1 var(--nf-font-body); font-style: normal; transition: transform 180ms ease; }
+.whot-rules-step[open] summary i, .whot-rules-card[open] summary > i { transform: rotate(45deg); }
+.whot-rules-step > p { margin: 0; padding: 0 18px 18px 48px; color: var(--nf-muted); font-size: 13px; line-height: 1.6; }
+
+.whot-rules-intro { margin: -8px 0 18px; color: var(--nf-muted); font-size: 13px; line-height: 1.6; }
+.whot-rules-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.whot-rules-card { min-width: 0; border: 1px solid var(--nf-line-soft); border-radius: 18px; background: linear-gradient(145deg, rgba(234, 242, 237, .055), rgba(234, 242, 237, .025)); overflow: hidden; }
+.whot-rules-card summary { display: flex; align-items: center; gap: 16px; min-height: 102px; padding: 12px 16px; color: var(--nf-text); cursor: pointer; list-style: none; }
+.whot-rules-card summary > .nf-wcard { --cw: 58px !important; width: 58px; flex: 0 0 58px; }
+.whot-rules-card .face { border-radius: 6px; }
+.whot-rules-card .face::before { inset: 3px; border-radius: 4px; }
+.whot-rules-card .idx { font-size: 9px; }
+.whot-rules-card .idx-pip { width: 4px; height: 4px; }
+.whot-rules-card .pips { inset: 14px 13px; }
+.whot-rules-card .pips svg { max-height: 8px; }
+.whot-rules-card .wm { font-size: 8px; }
+.whot-rules-card .call { font-size: 4px; }
+.whot-rules-card .gloss, .whot-rules-card .edge3d { display: none; }
+.whot-rules-card .card-copy { display: grid; gap: 5px; min-width: 0; }
+.whot-rules-card .card-copy small { color: var(--nf-faint); font: 9px var(--nf-font-mono); letter-spacing: .14em; }
+.whot-rules-card .card-copy b { color: #F4F1E6; font: 400 19px/1.05 var(--nf-font-display); text-transform: uppercase; }
+.whot-rules-card .card-copy span { color: var(--nf-muted); font: 9px var(--nf-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.whot-rules-card > p { margin: -4px 16px 16px 90px; color: var(--nf-muted); font-size: 12px; line-height: 1.55; }
+.last-card-mark { display: grid; place-items: center; width: 58px; height: 88px; flex: 0 0 58px; border: 1px solid rgba(99, 214, 173, .35); border-radius: 8px; background: linear-gradient(145deg, #193528, #101914); color: var(--nf-mint); font: 400 34px var(--nf-font-display); }
+.whot-rules-footnote { margin: 14px 0 0; color: var(--nf-faint); font: 10px/1.6 var(--nf-font-mono); letter-spacing: .08em; }
+
+.whot-rules-brutality { margin-top: 56px; padding: clamp(22px, 4vw, 36px); border: 1px solid rgba(99, 214, 173, .26); border-radius: 22px; background: radial-gradient(800px 360px at 90% 0, rgba(99, 214, 173, .09), transparent 65%), rgba(15, 23, 18, .72); }
+.whot-rules-brutality h2 { margin: 14px 0 8px; color: #F4F1E6; font: 400 clamp(25px, 4vw, 38px)/1 var(--nf-font-display); text-transform: uppercase; }
+.whot-rules-brutality > p { margin: 0 0 18px; color: var(--nf-muted); font-size: 14px; }
+.whot-rules-challenge-outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.whot-rules-challenge-outcomes article { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--nf-line-soft); border-radius: 14px; background: rgba(5, 10, 7, .35); }
+.whot-rules-challenge-outcomes b { color: var(--nf-mint); font: 500 10px var(--nf-font-mono); letter-spacing: .13em; text-transform: uppercase; }
+.whot-rules-challenge-outcomes span { color: var(--nf-muted); font-size: 12px; line-height: 1.55; }
+.whot-rules-bottom-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.whot-rules-bottom-links .nf-pill { min-height: 46px; }
+
+.whot-rules-page :is(button, a, summary):focus-visible { outline: 2px solid var(--nf-mint); outline-offset: 3px; }
+.whot-rules-page summary:active { background: rgba(99, 214, 173, .07); }
+
+@media (max-width: 720px) {
+  .whot-rules-main { padding-top: 22px; padding-bottom: 44px; }
+  .whot-rules-hero { margin-bottom: 36px; border-radius: 20px; }
+  .whot-rules-section { margin-top: 40px; }
+  .whot-rules-bots { align-items: stretch; flex-direction: column; padding: 18px; }
+  .whot-rules-bot-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .whot-rules-bot-list article { min-width: 0; padding: 9px 7px; }
+}
+@media (max-width: 520px) {
+  .whot-rules-steps, .whot-rules-card-grid, .whot-rules-challenge-outcomes { grid-template-columns: 1fr; }
+  .whot-rules-tabs button { flex: 1 1 auto; padding-inline: 12px; }
+  .whot-rules-card summary { min-height: 96px; padding: 9px 12px; gap: 12px; }
+  .whot-rules-card > p { margin-left: 82px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .whot-rules-tabs button, .whot-rules-mode-switch button,
+  .whot-rules-step summary i, .whot-rules-card summary > i { transition: none; }
+}

@@ -11,6 +11,7 @@ import './index.css'
 const Craps = lazy(() => import('./pages/Craps'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const WhotMenu = lazy(() => import('./WhotGame/WhotMenu'))
+const WhotRulesPage = lazy(() => import('./WhotGame/WhotRulesPage'))
 const WhotGame = lazy(() => import('./WhotGame/WhotGame'))
 const LoginScreen = lazy(() => import('./auth/LoginScreen'))
 const MatchmakingScreen = lazy(() => import('./WhotGame/multiplayer/MatchmakingScreen'))
@@ -46,6 +47,7 @@ function App() {
 
             {/* Whot Game Mode Menu */}
             <Route path="/whot/menu" element={<WhotMenu />} />
+            <Route path="/whot/rules" element={<WhotRulesPage />} />
 
             {/* Single-player Whot (vs Bots) — public, no login required */}
             <Route path="/whot/singleplayer" element={<WhotGame />} />

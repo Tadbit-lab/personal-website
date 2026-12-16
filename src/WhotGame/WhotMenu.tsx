@@ -327,6 +327,7 @@ export default function WhotMenu() {
               <span className="nf-mono" style={{ fontSize: 10, color: 'var(--nf-faint)' }}>
                 Rules cheat sheet
               </span>
+              <Link className="nf-pill nf-pill-ghost nf-pill-sm" to="/whot/rules">Interactive rules →</Link>
             </div>
             <ul className="nf-rules-strip-chips">
               <li className="nf-tag ink">20 · Whot (Call Suit)</li>

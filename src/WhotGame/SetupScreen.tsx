@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { BotTier, GameMode } from './whotDeck'
 
 interface SetupScreenProps {
@@ -49,7 +50,10 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
           </button>
           <h2>Whot Setup & Rules</h2>
         </div>
-        <p className="whot-tagline">54 cards. No mercy. Whot!</p>
+        <p className="whot-tagline">
+          54 cards. No mercy. Whot!
+          <Link to="/whot/rules" style={{ color: '#63D6AD', marginLeft: 10, textUnderlineOffset: 3 }}>Interactive rules →</Link>
+        </p>
       </div>
 
       {/* Mode Selection */}
