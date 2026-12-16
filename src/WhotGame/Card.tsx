@@ -32,6 +32,8 @@ const Card: React.FC<CardProps> = ({ card, onClick, isPlayable = true, className
   const reducedMotion = useReducedMotion()
   const isWild = card.isWild || card.value === 20
   const pipCount = Math.min(Math.max(card.value, 1), 14)
+  const pipColumns = pipCount <= 3 ? 1 : pipCount <= 8 ? 2 : 3
+  const pipRows = Math.ceil(pipCount / pipColumns)
 
   const renderBody = () => {
     if (isWild) {
@@ -46,7 +48,17 @@ const Card: React.FC<CardProps> = ({ card, onClick, isPlayable = true, className
     const pips = Array.from({ length: pipCount }).map((_, i) => (
       <WhotSuitGlyph key={i} suit={card.suit} className="nf-pip-svg" />
     ))
-    return <div className={`whot-pip-grid count-${pipCount}`}>{pips}</div>
+    return (
+      <div
+        className={`whot-pip-grid count-${pipCount}`}
+        style={{
+          gridTemplateColumns: `repeat(${pipColumns}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${pipRows}, minmax(0, 1fr))`,
+        }}
+      >
+        {pips}
+      </div>
+    )
   }
 
   return (

@@ -2608,3 +2608,16 @@
   .admin-command-palette button,
   .admin-replay-drawer button { transition: none; }
 }
+
+/* Admin market tiles use same portrait card ratio and never flex-stretch. */
+.admin-market-carousel { align-items: flex-start; }
+.admin-market-card {
+  flex: 0 0 64px;
+  width: 64px;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 0.66;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.admin-ghost-board .admin-ghost-hand > strong { overflow-wrap: anywhere; }

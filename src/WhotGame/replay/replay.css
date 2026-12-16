@@ -332,3 +332,16 @@
     border-radius: 18px;
   }
 }
+
+/* Replay hand shares fixed-size cards; wrap rows without cross-axis stretching. */
+.whot-replay-hand-cards {
+  align-items: flex-start;
+}
+.whot-replay-hand-cards > .whot-card {
+  flex: 0 0 90px;
+  width: 90px;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 0.66;
+  align-self: flex-start;
+}

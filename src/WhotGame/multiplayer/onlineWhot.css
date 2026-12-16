@@ -305,7 +305,8 @@
     width: clamp(52px, 16vw, 62px);
     height: auto;
     min-height: 0;
-    aspect-ratio: 5 / 7;
+    flex: 0 0 56px;
+    aspect-ratio: 0.66;
   }
   .online-whot-page.nf-shell .whot-hand-scroll-row .whot-card-wrapper.selected {
     transform: translateY(-10px);

@@ -11,7 +11,10 @@
 
 .whot-card {
   width: 90px;
-  aspect-ratio: 5 / 7;
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  aspect-ratio: 0.66;
   background-color: #f2ede4;
   background-image: none;
   color: #1a1e1d;
@@ -131,6 +134,9 @@
 
 .whot-card-body {
   flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -145,6 +151,11 @@
   padding: 4px 8px;
   align-items: center;
   justify-items: center;
+  grid-auto-rows: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .whot-pip-grid.count-1  { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 .whot-pip-grid.count-2  { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
@@ -638,6 +649,7 @@
     box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.4);
   }
 }
+
 
 .whot-opponent-seat.active-turn {
   border-color: var(--teal);
@@ -3125,4 +3137,39 @@
   .whot-page.nf-shell .whot-mobile-layout,
   .whot-page.nf-shell .whot-game-panel,
   .whot-page.nf-shell .panel-action-log { transition: none !important; }
+}
+
+/* Keep each rendered card independent from pip-grid intrinsic height. */
+.whot-page.nf-shell .whot-card {
+  width: 90px;
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  aspect-ratio: 0.66;
+}
+.whot-page.nf-shell .whot-card-body {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.whot-page.nf-shell .whot-pip-grid {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.whot-page.nf-shell .whot-pip-grid .nf-pip-svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+@media (max-width: 767px) {
+  .whot-page.nf-shell .whot-hand-scroll-row .whot-card {
+    width: 56px;
+    height: auto;
+    min-height: 0;
+    flex: 0 0 56px;
+    aspect-ratio: 0.66;
+  }
 }

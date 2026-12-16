@@ -93,6 +93,7 @@ export default function WhotCard({
   const isWild = value === 20 || suit === 'whot'
   const pipCount = Math.min(Math.max(value, 1), 14)
   const cols = pipCount >= 10 ? 3 : pipCount >= 5 ? 2 : Math.max(pipCount, 1)
+  const rows = Math.ceil(pipCount / cols)
 
   return (
     <motion.div
@@ -126,7 +127,13 @@ export default function WhotCard({
               <span>{value}</span>
               <WhotSuitGlyph suit={suit} className="idx-pip" />
             </span>
-            <div className="pips" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+            <div
+              className="pips"
+              style={{
+                gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+              }}
+            >
               {Array.from({ length: pipCount }, (_, i) => (
                 <WhotSuitGlyph key={i} suit={suit} />
               ))}
