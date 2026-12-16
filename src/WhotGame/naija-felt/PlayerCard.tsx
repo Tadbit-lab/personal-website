@@ -59,8 +59,8 @@ export default function PlayerCard({
         role="button"
         tabIndex={0}
         aria-pressed={flipped}
-        aria-label={`Player card for ${name}. ${flipped ? 'Showing stats back' : 'Showing front'}. Click or hover to flip.`}
-        title="Click or hover to flip"
+        aria-label={`Player card for ${name}. ${flipped ? 'Showing stats back' : 'Showing front'}. Tap or press Enter to flip.`}
+        title="Tap or press Enter to flip"
         onClick={() => setFlipped((prev) => !prev)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -137,7 +137,7 @@ export default function PlayerCard({
       </div>
 
       <div className="nf-flip-hint nf-mono" style={{ fontSize: '8.5px', letterSpacing: '0.28em', color: 'var(--nf-faint)' }}>
-        {flipped ? 'Back · tap or hover to flip' : 'Front · hover or tap to flip'}
+        {flipped ? 'Back · tap to flip' : 'Front · tap to flip'}
       </div>
     </div>
   )

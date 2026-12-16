@@ -15,6 +15,8 @@ import {
   type ReplayTurnPayload,
 } from '../multiplayer/GameSocket'
 import { analyzeMatch, type AnalysisCard, type AnalyzableTurn, type MoveGrade, type PlayerAnalysis } from '../analysis/GameAnalysisEngine'
+import LiquidReveal from '../naija-felt/LiquidReveal'
+import { NaijaTopbar, NaijaFooter } from '../naija-felt/NaijaChrome'
 import '../whot.css'
 import './replay.css'
 
@@ -597,21 +599,38 @@ export default function MatchReplayPage() {
     return []
   }, [currentTurn, currentUser])
 
-  if (loading) return <main className="whot-replay-page"><section className="whot-replay-panel" role="status">Loading match replay…</section></main>
+  if (loading) {
+    return (
+      <div className="whot-replay-page nf-shell">
+        <NaijaTopbar />
+        <main className="nf-wrap nf-replay-wrap">
+          <section className="whot-replay-panel" role="status">Loading match replay…</section>
+        </main>
+        <NaijaFooter />
+      </div>
+    )
+  }
   if (error || !match) {
     return (
-      <main className="whot-replay-page">
-        <section className="whot-replay-panel">
-          <p className="whot-replay-error" role="alert">{error || 'Replay unavailable.'}</p>
-          <Link to="/whot/profile">Back to profile</Link>
-        </section>
-      </main>
+      <div className="whot-replay-page nf-shell">
+        <NaijaTopbar />
+        <main className="nf-wrap nf-replay-wrap">
+          <section className="whot-replay-panel">
+            <p className="whot-replay-error" role="alert">{error || 'Replay unavailable.'}</p>
+            <Link className="nf-pill nf-pill-ghost nf-pill-sm" to="/whot/profile">← Back to profile</Link>
+          </section>
+        </main>
+        <NaijaFooter />
+      </div>
     )
   }
 
   return (
-    <main className="whot-replay-page">
-      <section className="whot-replay-panel">
+    <div className="whot-replay-page nf-shell">
+      <LiquidReveal />
+      <NaijaTopbar />
+      <main className="nf-wrap nf-replay-wrap">
+        <section className="whot-replay-panel">
         <div className="whot-replay-sticky-bar">
           <div><strong>{match.roomId || match.id.slice(0, 8)}</strong><span>Turn {index} of {Math.max(0, turns.length - 1)}</span></div>
           <input
@@ -829,6 +848,8 @@ export default function MatchReplayPage() {
           </div>
         </section>}
       </section>
-    </main>
+      </main>
+      <NaijaFooter />
+    </div>
   )
 }

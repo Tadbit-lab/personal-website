@@ -1,13 +1,175 @@
-.whot-tournament-page { min-height: 100svh; padding: 80px 18px 32px; display: grid; place-items: center; color: #e7eee9; background: #0b1210; font-family: var(--font-body, var(--font-body)); }
-.whot-tournament-panel { width: min(100%, 1100px); padding: clamp(20px,4vw,36px); border: 1px solid rgba(148,163,184,.18); border-radius: 16px; background: #141d19; box-shadow: 0 24px 70px rgba(0,0,0,.4); }
-.whot-tournament-panel > a { color: #8cdbba; font-size: 12px; }
-.whot-tournament-kicker { margin: 24px 0 6px; color: #8cdbba; font: 600 10px var(--font-mono); letter-spacing: .14em; }
-.whot-tournament-panel h1 { margin: 0; font-size: clamp(26px,4vw,38px); }
-.whot-tournament-copy { color: #a8b4ae; font-size: 13px; }
-.whot-tournament-bracket { display: grid; grid-template-columns: repeat(3,minmax(190px,1fr)); gap: 22px; overflow-x: auto; margin-top: 28px; padding: 10px 2px 16px; }
-.whot-tournament-round { display: grid; align-content: space-around; gap: 18px; }
-.whot-tournament-round h2 { color: #84968d; font: 600 10px var(--font-mono); letter-spacing: .1em; }
-.whot-tournament-match { display: grid; padding: 10px; border: 1px solid rgba(148,163,184,.18); border-radius: 8px; background: #101714; }
-.whot-tournament-match span { padding: 8px 4px; color: #c4d0c9; font-size: 11px; }
-.whot-tournament-match span + span { border-top: 1px solid rgba(148,163,184,.12); }
-@media (max-width: 720px) { .whot-tournament-bracket { grid-template-columns: repeat(3,210px); } }
+/* ============================================================
+   NAIJA FELT — Tournament Bracket Preview
+   ============================================================ */
+
+.whot-tournament-page.nf-shell {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--nf-ink);
+  color: var(--nf-text);
+  padding: 0;
+}
+
+.nf-tourn-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 48px 0 32px;
+}
+
+.nf-tourn-contours {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.nf-tourn-head-grid {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.whot-tournament-kicker {
+  margin: 0 0 8px;
+  color: var(--nf-mint);
+  font-family: var(--nf-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.nf-tourn-title {
+  margin: 0;
+  font-family: var(--nf-font-display);
+  font-weight: 400;
+  font-size: clamp(46px, 6.5vw, 88px);
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: #F4F1E6;
+}
+
+.whot-tournament-copy {
+  margin: 14px 0 0;
+  max-width: 540px;
+  color: var(--nf-muted);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.nf-tourn-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.whot-tournament-panel {
+  width: 100%;
+  padding: clamp(22px, 3.5vw, 38px);
+  border: 1px solid var(--nf-line-soft);
+  border-radius: 26px;
+  background: radial-gradient(1200px 620px at 50% 12%, #1B3326, var(--nf-ink-2) 72%);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.5), inset 0 0 120px rgba(0, 0, 0, 0.45);
+}
+
+.nf-tourn-panel-cap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--nf-line-soft);
+}
+
+.nf-tourn-panel-cap .nf-mono {
+  font-size: 9.5px;
+  color: var(--nf-faint);
+}
+
+.nf-tourn-panel-cap .nf-mono b {
+  color: var(--nf-gold);
+  font-weight: 500;
+}
+
+.whot-tournament-bracket {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 26px;
+  overflow-x: auto;
+  margin-top: 26px;
+  padding: 8px 2px 12px;
+}
+
+.whot-tournament-round {
+  display: grid;
+  align-content: space-around;
+  gap: 18px;
+}
+
+.whot-tournament-round h2 {
+  margin: 0;
+  color: var(--nf-faint);
+  font-family: var(--nf-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.whot-tournament-round.is-final h2 {
+  color: var(--nf-gold);
+}
+
+.whot-tournament-match {
+  display: grid;
+  padding: 6px 14px;
+  border: 1px solid var(--nf-line);
+  border-radius: 16px;
+  background: rgba(11, 17, 13, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.whot-tournament-round.is-final .whot-tournament-match {
+  border-color: rgba(201, 162, 77, 0.45);
+  box-shadow: 0 0 28px rgba(201, 162, 77, 0.14);
+}
+
+.nf-tourn-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  color: var(--nf-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nf-tourn-slot + .nf-tourn-slot {
+  border-top: 1px dashed var(--nf-line-soft);
+}
+
+.nf-tourn-seed {
+  font-style: normal;
+  font-family: var(--nf-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--nf-faint);
+}
+
+.whot-tournament-round.is-final .nf-tourn-seed {
+  color: var(--nf-gold);
+}
+
+@media (max-width: 760px) {
+  .nf-tourn-actions {
+    align-items: flex-start;
+  }
+  .whot-tournament-bracket {
+    grid-template-columns: repeat(3, 220px);
+  }
+}

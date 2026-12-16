@@ -1,6 +1,6 @@
 import React from 'react'
 import { Volume2, VolumeX, HelpCircle } from 'lucide-react'
-import { toggleMute } from './audio/soundEngine'
+import { playConfirm, toggleMute } from './audio/soundEngine'
 
 interface GameControlsProps {
   isPlayerTurn: boolean
@@ -34,12 +34,17 @@ const GameControls: React.FC<GameControlsProps> = ({
     onMuteChange(next)
   }
 
+  const confirm = (action: () => void) => () => {
+    playConfirm()
+    action()
+  }
+
   return (
     <div className="whot-controls-bar glass-panel">
       <button
         type="button"
         className="whot-btn primary"
-        onClick={onDrawCard}
+        onClick={confirm(onDrawCard)}
         disabled={!isPlayerTurn || hasDrawnThisTurn}
       >
         {pendingPenalty > 0 ? `Draw Penalty (${pendingPenalty})` : 'Pick Card'}
@@ -48,7 +53,7 @@ const GameControls: React.FC<GameControlsProps> = ({
       <button
         type="button"
         className="whot-btn"
-        onClick={onPassTurn}
+        onClick={confirm(onPassTurn)}
         disabled={!isPlayerTurn || !hasDrawnThisTurn}
       >
         Pass Turn
@@ -58,7 +63,7 @@ const GameControls: React.FC<GameControlsProps> = ({
       <button
         type="button"
         className={`whot-btn alert ${calledLastCard ? 'active-toggle' : ''}`}
-        onClick={onToggleLastCard}
+        onClick={confirm(onToggleLastCard)}
         title="Must call before playing your second-to-last card (when holding 2 cards)"
         disabled={playerHandCount > 2 || playerHandCount <= 0}
       >
@@ -69,7 +74,7 @@ const GameControls: React.FC<GameControlsProps> = ({
       <button
         type="button"
         className="whot-btn"
-        onClick={onOpenRules}
+        onClick={confirm(onOpenRules)}
         title="How to play"
       >
         <HelpCircle size={15} />

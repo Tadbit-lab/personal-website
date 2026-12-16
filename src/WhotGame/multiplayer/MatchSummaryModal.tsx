@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import type { MatchTurningPoint, ServerMoveGrade } from "./GameSocket";
+import { playMatchResult } from "../audio/soundEngine";
 
 export interface MatchSummaryData {
   matchId?: string | null;
@@ -73,6 +75,7 @@ const GRADE_PILLS: Array<{ key: ServerMoveGrade; label: string; color: string }>
 ];
 
 export default function MatchSummaryModal({ summary, onNextMatch, onClose }: MatchSummaryModalProps) {
+  useEffect(() => { playMatchResult(summary.isWinner) }, [summary.isWinner]);
   const isPositive = summary.ratingDelta >= 0;
   const breakdown = summary.breakdown || {};
   const turningPoints = summary.turningPoints || [];

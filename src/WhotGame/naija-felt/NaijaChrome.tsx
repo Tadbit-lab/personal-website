@@ -1,7 +1,10 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useState } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import PlayerIdentityBadge from '../PlayerIdentityBadge'
 import useLiveUserRating from '../useLiveUserRating'
+import { isMuted, toggleMute } from '../audio/soundEngine'
 
 interface NaijaTopbarProps {
   onLogout?: () => void
@@ -17,6 +20,7 @@ export function NaijaTopbar({
   const { pathname } = useLocation()
   const { currentUser, profile, logout, isAdmin } = useAuth()
   const userRating = useLiveUserRating(profile)
+  const [muted, setMuted] = useState(() => isMuted())
   const displayName =
     profile?.displayName ||
     currentUser?.displayName ||
@@ -66,6 +70,17 @@ export function NaijaTopbar({
         </nav>
 
         <div className="nf-topbar-right">
+          <button
+            type="button"
+            className="nf-sound-toggle"
+            onClick={() => setMuted(toggleMute())}
+            aria-label={muted ? 'Unmute Whot sounds' : 'Mute Whot sounds'}
+            title={muted ? 'Unmute Whot sounds' : 'Mute Whot sounds'}
+            aria-pressed={muted}
+          >
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            <span>{muted ? 'Muted' : 'Sound'}</span>
+          </button>
           {currentUser ? (
             <div className={`menu-user-chip nf-topbar-user${isAdmin ? ' is-admin' : ''}`}>
               <span title={currentUser.email ?? ''} className="menu-user-identity-wrap">
@@ -93,9 +108,14 @@ export function NaijaTopbar({
               </button>
             </div>
           ) : (
-            <Link to="/login" className="nf-pill nf-pill-ghost nf-pill-sm">
-              Sign In
-            </Link>
+            <>
+              <Link to="/login" className="nf-pill nf-pill-ghost nf-pill-sm">
+                Sign in
+              </Link>
+              <Link to="/login" className="nf-pill nf-pill-gold nf-pill-sm nf-hide-xs">
+                Create account
+              </Link>
+            </>
           )}
           <Link className="nf-pill nf-pill-mint nf-pill-sm" to={playTo}>
             {playLabel}

@@ -6,16 +6,12 @@ let activeRevealOwner: symbol | null = null
 
 function shouldDisableOverlay(): boolean {
   if (typeof window === 'undefined') return true
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const coarseOnly =
-    window.matchMedia('(pointer: coarse)').matches &&
-    !window.matchMedia('(pointer: fine)').matches
-  return reduced || coarseOnly
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /**
  * LiquidReveal — renders the GPU stable-fluids hidden-world tear overlay.
- * Mounts once per Whot screen, auto-disables on touch and prefers-reduced-motion.
+ * Mounts once per Whot screen; disabled for reduced-motion preference.
  */
 export default function LiquidReveal() {
   const canvasRef = useRef<HTMLCanvasElement>(null)

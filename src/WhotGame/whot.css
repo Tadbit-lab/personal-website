@@ -2443,6 +2443,20 @@
   .whot-hand-fanned .whot-card-wrapper:first-child { flex: 0 0 auto; margin-left: 0; }
 }
 
+.whot-page.nf-shell :is(button, a, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--nf-mint);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .whot-page.nf-shell { overflow-x: clip; }
+  .whot-page.nf-shell .whot-wrapper { width: 100%; max-width: 100%; padding-inline: 10px; }
+  .whot-page.nf-shell .whot-header-actions .whot-btn { min-height: 44px; min-width: 44px; }
+  .whot-page.nf-shell .whot-controls-bar .whot-btn,
+  .whot-page.nf-shell .whot-docked-controls .whot-btn { min-height: 44px; }
+  .whot-page.nf-shell .whot-card-wrapper { touch-action: manipulation; }
+}
+
 .game-table.is-last-card-panic { animation: last-card-pulse 1.7s ease-in-out infinite; }
 .game-table.is-last-card-panic::after {
   position: absolute; inset: 0; z-index: 0; border-radius: inherit; content: '';

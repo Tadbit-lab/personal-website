@@ -147,8 +147,8 @@ export default function LoginScreen() {
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
+    <div className={`auth-page nf-shell auth-mode-${mode}`}>
+      <div className="auth-card nf-auth-card">
         {/* Top bar */}
         <div className="auth-top-bar">
           <Link to="/whot/menu" className="auth-back-link">
