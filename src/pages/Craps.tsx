@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import BettingTable from '../components/BettingTable'
 import { init as initDiceRoller, rollTwo } from '../dice/DiceRoller'
 import '../CrapsGame/CrapsGame.css'
+import { isMuted } from '../WhotGame/audio/soundEngine'
 
 
 type BetType = 'pass' | 'dontpass' | 'field' | 'place6' | 'place8'
@@ -24,21 +25,15 @@ function Craps() {
 
   // Synchronous locks to prevent double-fire bugs
   const isRollingActive = useRef(false)
-  const welcomePlayed = useRef(false)
 
   useEffect(() => {
     // 1. Preload audio
     ;['dice-roll', 'dice-hit', 'win', 'lose', 'welcome', 'chip'].forEach((name) => {
       const sound = new Audio(`${soundBase}${name}.mp3`)
       sound.preload = 'auto'
+      sound.volume = 0.12
       audio.current[name] = sound
     })
-
-    // Play welcome once (guards against React Strict Mode double-mount)
-    if (!welcomePlayed.current && audio.current['welcome']) {
-      audio.current['welcome'].play().catch(() => undefined)
-      welcomePlayed.current = true
-    }
 
     // 2. Initialize 3D dice container after layout settles
     let isMounted = true
@@ -64,10 +59,12 @@ function Craps() {
   }, [soundBase])
 
   const play = (name: string) => {
+    if (isMuted()) return
     const sound = audio.current[name]
     if (sound) {
       sound.currentTime = 0
       void sound.play().catch(() => undefined)
+      window.setTimeout(() => sound.pause(), 350)
     }
   }
 

@@ -31,6 +31,8 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID: string
   // Multiplayer & Admin
   readonly VITE_GAME_SERVER_URL?: string
+  readonly VITE_GOOGLE_MAPS_EMBED_API_KEY?: string
+  readonly VITE_GOOGLE_MAPS_3D_API_KEY?: string
   readonly VITE_ADMIN_EMAIL?: string
   readonly VITE_ADMIN_KEY?: string
   readonly VITE_CLOUDINARY_CLOUD_NAME?: string

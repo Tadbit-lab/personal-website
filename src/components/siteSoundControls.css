@@ -1,0 +1,22 @@
+.site-sound-toggle {
+  position: fixed;
+  z-index: 1200;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  border-radius: 999px;
+  color: #f5f0e8;
+  background: rgba(18, 25, 23, 0.94);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.24);
+  font: 500 13px/1 var(--font-body, sans-serif);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.site-sound-toggle:hover { border-color: rgba(212, 175, 55, 0.78); }
+.site-sound-toggle:focus-visible { outline: 2px solid #d4af37; outline-offset: 3px; }

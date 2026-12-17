@@ -27,7 +27,7 @@ function getInitialVolume(): number {
   } catch {
     // fallback
   }
-  return 0.28
+  return 0.12
 }
 
 let masterVolumeState = getInitialVolume()
@@ -79,9 +79,10 @@ if (typeof window !== 'undefined') {
 export function isMuted(): boolean {
   if (typeof window === 'undefined') return false
   try {
-    return localStorage.getItem(STORAGE_KEY_MUTED) === 'true'
+    const saved = localStorage.getItem(STORAGE_KEY_MUTED)
+    return saved === null || saved === 'true'
   } catch {
-    return false
+    return true
   }
 }
 
@@ -93,6 +94,7 @@ export function setMuted(muted: boolean): void {
     // ignore
   }
   updateOutputGain()
+  window.dispatchEvent(new Event('whot-sound-change'))
 }
 
 export function toggleMute(): boolean {
@@ -412,35 +414,9 @@ export function playChallenge(): void {
   osc.stop(now + 0.2)
 }
 
-/** Ascending three-note victory fanfare (C5, E5, G5) */
+/** Small warm success chime. */
 export function playWin(): void {
-  if (isMuted()) return
-  const ctx = getAudioContext()
-  if (!ctx || !masterGainNode) return
-
-  const notes = [523.25, 659.25, 783.99]
-  const noteDuration = 0.15
-  const gap = 0.12
-
-  notes.forEach((freq, i) => {
-    if (!ctx || !masterGainNode) return
-    const start = ctx.currentTime + i * gap
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-
-    osc.type = 'triangle'
-    osc.frequency.setValueAtTime(freq, start)
-
-    gain.gain.setValueAtTime(0.001, start)
-    gain.gain.linearRampToValueAtTime(0.35, start + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.001, start + noteDuration)
-
-    osc.connect(gain)
-    gain.connect(masterGainNode)
-
-    osc.start(start)
-    osc.stop(start + noteDuration)
-  })
+  playConfirm()
 }
 
 /** Celebratory whoosh / chime when 20 Whot card is played */
@@ -489,6 +465,53 @@ export function playConfirm(): void {
   osc.stop(now + 0.12)
 }
 
+/** Short, soft click for general interface controls. */
+export function playSoftClick(): void {
+  if (isMuted()) return
+  const ctx = getAudioContext()
+  if (!ctx || !masterGainNode) return
+  const now = ctx.currentTime
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(920, now)
+  osc.frequency.exponentialRampToValueAtTime(620, now + 0.035)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.linearRampToValueAtTime(0.07, now + 0.004)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045)
+  osc.connect(gain)
+  gain.connect(masterGainNode)
+  osc.start(now)
+  osc.stop(now + 0.05)
+}
+
+/** Tiny filtered-noise sweep for a deliberate page or section change. */
+export function playSoftWhoosh(): void {
+  if (isMuted()) return
+  const ctx = getAudioContext()
+  if (!ctx || !masterGainNode) return
+  const now = ctx.currentTime
+  const duration = 0.14
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate)
+  const samples = buffer.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.setValueAtTime(450, now)
+  filter.frequency.linearRampToValueAtTime(1500, now + duration)
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.linearRampToValueAtTime(0.065, now + 0.045)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+  source.connect(filter)
+  filter.connect(gain)
+  gain.connect(masterGainNode)
+  source.start(now)
+  source.stop(now + duration)
+}
+
 export const playMatchFound = playTurnChime
 export function playMatchResult(won: boolean): void {
   if (won) {
@@ -526,6 +549,8 @@ export const soundEngine = {
   playWin,
   playWhot,
   playConfirm,
+  playSoftClick,
+  playSoftWhoosh,
   playMatchFound,
   playMatchResult,
   playChallenge,

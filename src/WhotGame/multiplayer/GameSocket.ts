@@ -648,6 +648,27 @@ class GameSocket {
     return () => socket.off('disconnect', cb)
   }
 
+  onPlayerAreaRevoked(cb: (payload: { uid?: string }) => void): () => void {
+    const socket = this.connect()
+    socket.on('player_area_revoked', cb)
+    return () => socket.off('player_area_revoked', cb)
+  }
+
+  async subscribePlayerAreaRevocations(): Promise<void> {
+    const user = auth.currentUser
+    if (!user) throw new Error('Admin authentication is required.')
+    const idToken = await user.getIdToken()
+    const socket = this.connect()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Area revocation subscription timed out.')), 7000)
+      socket.emit('subscribe_player_area_revocations', { idToken }, (response: { error?: string }) => {
+        window.clearTimeout(timeout)
+        if (response?.error) reject(new Error(response.error))
+        else resolve()
+      })
+    })
+  }
+
   async requestAdminData(): Promise<AdminDataResponse> {
     const user = auth.currentUser
     if (!user) throw new Error('Admin authentication is required.')

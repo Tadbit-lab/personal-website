@@ -9,6 +9,7 @@ import { adminRequest, AdminRequestError, type AdminMatch, type AdminPlayer, typ
 import CommandPalette from './CommandPalette'
 import LiveTelemetryChart from './LiveTelemetryChart'
 import RoomPodMatrix from './RoomPodMatrix'
+import PlayerAreaPanel from './PlayerAreaPanel'
 import {
   CircleDashed,
   Users,
@@ -1096,6 +1097,8 @@ OPERATOR FLOW
               </div>
             </article>
           </section>
+
+          <PlayerAreaPanel players={ensureArray<AdminPlayer>(snapshot.players)} />
 
           <AdminLivePresencePanel
             rooms={ensureArray<AdminRoom>(snapshot.rooms)}

@@ -6,6 +6,7 @@ import Landing from './pages/Landing'
 import { AuthProvider } from './auth/AuthContext'
 import ProtectedRoute from './auth/ProtectedRoute'
 import AnnouncementBanner from './components/AnnouncementBanner'
+import SiteSoundControls from './components/SiteSoundControls'
 import './index.css'
 
 const Craps = lazy(() => import('./pages/Craps'))
@@ -36,6 +37,7 @@ function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <AnnouncementBanner />
+        <SiteSoundControls />
         <Suspense fallback={<PageFallback />}>
           <AdminDirectWarning />
           <BirthdayGreeting />

@@ -24,6 +24,7 @@ import PlayerAvatar from './profile/PlayerAvatar'
 import { uploadImage } from '../utils/uploadImage'
 import ProfileBadgePicker from './profile/ProfileBadgePicker'
 import ProfileShowcase from './profile/ProfileShowcase'
+import PlayerAreaSharing from './profile/PlayerAreaSharing'
 import { AvatarFramePicker, CardBackPicker, TableFeltPicker } from './profile/ProfileThemePicker'
 import { gameSocket } from './multiplayer/GameSocket'
 import LiquidReveal from './naija-felt/LiquidReveal'
@@ -233,6 +234,7 @@ function ProfileForm({
       </div>
 
       <main className="nf-wrap" style={{ paddingTop: 28, paddingBottom: 48 }}>
+        <PlayerAreaSharing />
         <div className="nf-ph-grid">
           {/* Left: Identity & Telemetry */}
           <div>

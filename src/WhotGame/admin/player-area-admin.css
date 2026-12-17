@@ -1,0 +1,23 @@
+.player-area-admin-controls,
+.player-area-views { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; }
+.player-area-admin-controls select { min-width: min(100%, 280px); min-height: 44px; padding: 8px 12px; }
+.player-area-admin-controls label { color: var(--admin-muted, #aab7b1); }
+.player-area-views button[aria-pressed="true"] { border-color: #63d6ad; color: #63d6ad; }
+.player-area-map { width: 100%; min-height: 380px; overflow: hidden; border: 1px solid rgba(99, 214, 173, .28); border-radius: 12px; background: #0c1916; }
+.player-area-map iframe,
+.player-area-3d-host,
+.player-area-3d-host gmp-map-3d { display: block; width: 100%; height: 380px; border: 0; }
+.player-area-admin-error { color: #ffb4a8; }
+.player-area-admin-notice { color: #8de0ba; }
+.player-area-admin button:focus-visible,
+.player-area-admin select:focus-visible { outline: 3px solid #c9a24d; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .player-area-admin-controls { align-items: stretch; flex-direction: column; }
+  .player-area-admin-controls select,
+  .player-area-admin-controls button,
+  .player-area-views button { width: 100%; min-height: 44px; }
+  .player-area-map { min-height: 320px; }
+  .player-area-map iframe,
+  .player-area-3d-host,
+  .player-area-3d-host gmp-map-3d { height: 320px; }
+}

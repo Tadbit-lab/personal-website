@@ -96,5 +96,9 @@ service cloud.firestore {
     match /adminConfig/{configId} {
       allow read, write: if false;
     }
+
+    match /playerAreas/{playerUid} {
+      allow read, write: if false;
+    }
   }
 }
