@@ -1,6 +1,6 @@
 import React from 'react'
 import { Volume2, VolumeX, HelpCircle } from 'lucide-react'
-import { playConfirm, toggleMute } from './audio/soundEngine'
+import { toggleMute } from './audio/soundEngine'
 
 interface GameControlsProps {
   isPlayerTurn: boolean
@@ -34,10 +34,7 @@ const GameControls: React.FC<GameControlsProps> = ({
     onMuteChange(next)
   }
 
-  const confirm = (action: () => void) => () => {
-    playConfirm()
-    action()
-  }
+  const confirm = (action: () => void) => () => action()
 
   return (
     <div className="whot-controls-bar glass-panel">
@@ -84,7 +81,7 @@ const GameControls: React.FC<GameControlsProps> = ({
       {/* Sound Toggle Button with Volume Icon */}
       <button
         type="button"
-        className={`whot-btn ${muted ? 'alert' : ''}`}
+        className={`whot-btn whot-sound-toggle-btn ${muted ? 'alert' : ''}`}
         onClick={handleToggleMute}
         title={muted ? 'Unmute game sounds' : 'Mute game sounds'}
       >

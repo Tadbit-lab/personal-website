@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import BettingTable from '../components/BettingTable'
 import { init as initDiceRoller, rollTwo } from '../dice/DiceRoller'
 import '../CrapsGame/CrapsGame.css'
-import { isMuted } from '../WhotGame/audio/soundEngine'
+import { playWin } from '../WhotGame/audio/soundEngine'
 
 
 type BetType = 'pass' | 'dontpass' | 'field' | 'place6' | 'place8'
@@ -20,22 +20,11 @@ function Craps() {
   const [diceReady, setDiceReady] = useState(false)
   const [showRules, setShowRules] = useState(false)
 
-  const audio = useRef<Record<string, HTMLAudioElement>>({})
-  const soundBase = `${import.meta.env.BASE_URL}sounds/`
-
   // Synchronous locks to prevent double-fire bugs
   const isRollingActive = useRef(false)
 
   useEffect(() => {
-    // 1. Preload audio
-    ;['dice-roll', 'dice-hit', 'win', 'lose', 'welcome', 'chip'].forEach((name) => {
-      const sound = new Audio(`${soundBase}${name}.mp3`)
-      sound.preload = 'auto'
-      sound.volume = 0.12
-      audio.current[name] = sound
-    })
-
-    // 2. Initialize 3D dice container after layout settles
+    // Initialize 3D dice container after layout settles.
     let isMounted = true
 
     async function setupDice() {
@@ -56,24 +45,13 @@ function Craps() {
     return () => {
       isMounted = false
     }
-  }, [soundBase])
-
-  const play = (name: string) => {
-    if (isMuted()) return
-    const sound = audio.current[name]
-    if (sound) {
-      sound.currentTime = 0
-      void sound.play().catch(() => undefined)
-      window.setTimeout(() => sound.pause(), 350)
-    }
-  }
+  }, [])
 
   const roll = async () => {
     if (isRollingActive.current || rolling || balance < amount) return
 
     isRollingActive.current = true
     setRolling(true)
-    play('dice-roll')
 
     const d1 = Math.floor(Math.random() * 6) + 1
     const d2 = Math.floor(Math.random() * 6) + 1
@@ -87,7 +65,6 @@ function Craps() {
 
     const total = next[0] + next[1]
     setDice(next)
-    play('dice-hit')
 
     let won: boolean | null = null
     let text = `Rolled ${total}.`
@@ -150,11 +127,10 @@ function Craps() {
     if (won === true) {
       const winnings = amount * payoutMultiplier
       setBalance((value) => value + winnings)
-      play('win')
+      playWin()
       text += payoutMultiplier > 1 ? ` You win DOUBLE ($${winnings})!` : ' You win.'
     } else if (won === false) {
       setBalance((value) => value - amount)
-      play('lose')
       text += ' Wager lost.'
     }
 
@@ -264,7 +240,6 @@ function Craps() {
             selectedBet={bet}
             onSelectBet={(value) => {
               setBet(value as BetType)
-              play('chip')
             }}
             amount={amount}
             onAmountChange={setAmount}

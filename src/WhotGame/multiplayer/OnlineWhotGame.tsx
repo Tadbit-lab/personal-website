@@ -30,7 +30,6 @@ import {
   stopHeartbeat,
   playPenaltyHit,
   playWhot,
-  playWin,
   isMuted,
   toggleMute,
 } from '../audio/soundEngine'
@@ -362,6 +361,7 @@ export default function OnlineWhotGame({
         : confirmedState.current.players.find((player) => player.id === localPlayerUid)?.hand ?? []
       const next = stateFromSnapshot(snapshot, gameSetup, localPlayerUid, localHand, confirmedState.current)
       if (acknowledgedMove) {
+        playCardSlap()
         pendingMoveRef.current = null
         if (moveAckTimerRef.current !== null) window.clearTimeout(moveAckTimerRef.current)
         moveAckTimerRef.current = null
@@ -494,9 +494,6 @@ export default function OnlineWhotGame({
       showNotice('Move was not confirmed. Please try again.')
     }, 5000)
     setGameState(optimisticState)
-    if (card.isWild || card.value === 20) playWhot()
-    else playCardSlap()
-    if (localHand.length === 1) playWin()
     gameSocket.playCard({
       roomId: gameSetup.roomId,
       cardId: card.id,
